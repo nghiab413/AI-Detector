@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.security import is_common_password
+
 
 def _reject_null_byte(value: str) -> str:
     if "\x00" in value:
@@ -29,9 +31,14 @@ class RegisterRequest(BaseModel):
 
     @field_validator("password", mode="after")
     @classmethod
-    def validate_password_no_null(cls, value: str) -> str:
-        """Reject null bytes without stripping leading/trailing spaces."""
-        return _reject_null_byte(value)
+    def validate_password_strength(cls, value: str) -> str:
+        """Reject null bytes and weak/common passwords without stripping whitespace."""
+        _reject_null_byte(value)
+        if is_common_password(value):
+            raise ValueError(
+                "Mật khẩu quá phổ biến hoặc quá đơn giản, vui lòng chọn mật khẩu mạnh hơn."
+            )
+        return value
 
 
 class LoginRequest(BaseModel):
@@ -78,3 +85,24 @@ class UserPublic(BaseModel):
     email: EmailStr
     role: Literal["user", "admin"]
     created_at: datetime
+
+
+class RegisterResponse(BaseModel):
+    """Uniform anti-enumeration registration response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["accepted"] = "accepted"
+    message: str
+
+
+class AuthTokenResponse(BaseModel):
+    """Access token response (refresh token is delivered strictly via HttpOnly cookie)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"  # noqa: S105
+    expires_in: int
+    user: UserPublic
+    csrf_token: str
