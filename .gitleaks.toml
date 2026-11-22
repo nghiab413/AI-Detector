@@ -1,0 +1,13 @@
+title = "AIDetector gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Ignore gitignored local runtime artifacts and vendor directories during --no-git scans"
+paths = [
+  '''(?:^|/)secrets/''',
+  '''(?:^|/)nginx/certs/''',
+  '''(?:^|/)frontend/node_modules/''',
+  '''(?:^|/)backend/\.venv/''',
+]
