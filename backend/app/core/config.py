@@ -1,0 +1,152 @@
+"""Application configuration with strict secret validation."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+from urllib.parse import quote_plus
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_WEAK_PLACEHOLDERS = frozenset(
+    {
+        "changeme",
+        "secret",
+        "password",
+        "replace-with-deepseek-api-key",
+        "test",
+        "123456",
+    }
+)
+_MIN_JWT_SECRET_LEN = 32
+_MIN_CREDENTIAL_LEN = 8
+
+
+def _resolve_secrets_dir() -> str | None:
+    """Return /run/secrets when mounted in Docker, otherwise None."""
+    default_dir = Path("/run/secrets")
+    return str(default_dir) if default_dir.is_dir() else None
+
+
+class Settings(BaseSettings):
+    """Typed runtime settings loaded from Docker secrets and environment."""
+
+    model_config = SettingsConfigDict(
+        env_file=None,
+        case_sensitive=False,
+        extra="ignore",
+        secrets_dir=_resolve_secrets_dir(),
+    )
+
+    app_env: Literal["dev", "test", "prod"] = "dev"
+    app_version: str = "0.1.0"
+    public_origin: str = "https://localhost"
+    allowed_origins: list[str] = Field(default_factory=lambda: ["https://localhost"])
+
+    # Database
+    postgres_host: str = "postgres"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
+    postgres_db: str = "aidetector"
+    postgres_user: str = "aidetector"
+    db_password: SecretStr
+
+    # Redis
+    redis_host: str = "redis"
+    redis_port: int = Field(default=6379, ge=1, le=65535)
+    redis_password: SecretStr
+
+    # Auth / JWT
+    jwt_secret: SecretStr
+    jwt_issuer: str = "aidetector"
+    jwt_audience: str = "aidetector-api"
+    jwt_access_ttl_minutes: int = Field(default=15, ge=10, le=15)
+    jwt_refresh_ttl_days: int = Field(default=14, ge=7, le=30)
+
+    # RustFS
+    rustfs_internal_endpoint: str = "http://rustfs:9000"
+    rustfs_public_endpoint: str = "https://localhost/storage"
+    rustfs_bucket: str = "uploads"
+    rustfs_app_access_key: SecretStr
+    rustfs_app_secret_key: SecretStr
+
+    # DeepSeek
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-chat"
+    deepseek_api_key: SecretStr
+
+    # HTTP middleware limits
+    max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=10_485_760)
+    request_timeout_seconds: float = Field(default=30.0, gt=0.1, le=300.0)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def validate_jwt_secret(cls, value: SecretStr) -> SecretStr:
+        """Enforce >= 256-bit (32-character minimum) non-trivial JWT signing key."""
+        raw = value.get_secret_value().strip()
+        if len(raw) < _MIN_JWT_SECRET_LEN:
+            raise ValueError(f"jwt_secret must be at least {_MIN_JWT_SECRET_LEN} characters long")
+        if len(set(raw)) < 8:
+            raise ValueError("jwt_secret has insufficient entropy")
+        return SecretStr(raw)
+
+    @field_validator(
+        "db_password",
+        "redis_password",
+        "rustfs_app_access_key",
+        "rustfs_app_secret_key",
+        "deepseek_api_key",
+    )
+    @classmethod
+    def validate_required_secret(cls, value: SecretStr) -> SecretStr:
+        """Ensure required secrets are present and non-empty."""
+        raw = value.get_secret_value().strip()
+        if len(raw) < _MIN_CREDENTIAL_LEN:
+            raise ValueError(f"secret must be at least {_MIN_CREDENTIAL_LEN} characters long")
+        return SecretStr(raw)
+
+    @model_validator(mode="after")
+    def validate_production_guards(self) -> "Settings":
+        """Reject placeholder credentials and insecure origins in production."""
+        if self.app_env != "prod":
+            return self
+        for name in (
+            "db_password",
+            "redis_password",
+            "jwt_secret",
+            "rustfs_app_secret_key",
+            "deepseek_api_key",
+        ):
+            raw = getattr(self, name).get_secret_value().lower()
+            if raw in _WEAK_PLACEHOLDERS or "placeholder" in raw:
+                raise ValueError(f"{name} cannot use a placeholder value in production")
+        if any(origin == "*" for origin in self.allowed_origins):
+            raise ValueError("wildcard CORS origin is forbidden in production")
+        return self
+
+    def build_database_url(self, *, database_override: str | None = None) -> str:
+        """Assemble asyncpg SQLAlchemy DSN without storing raw credentials on self."""
+        user = quote_plus(self.postgres_user)
+        password = quote_plus(self.db_password.get_secret_value())
+        db_name = database_override or self.postgres_db
+        return (
+            f"postgresql+asyncpg://{user}:{password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{db_name}"
+        )
+
+    def secret_values(self) -> tuple[str, ...]:
+        """Return all configured secret strings for runtime log redaction."""
+        return (
+            self.db_password.get_secret_value(),
+            self.redis_password.get_secret_value(),
+            self.jwt_secret.get_secret_value(),
+            self.rustfs_app_access_key.get_secret_value(),
+            self.rustfs_app_secret_key.get_secret_value(),
+            self.deepseek_api_key.get_secret_value(),
+        )
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached validated application settings."""
+    return Settings()
