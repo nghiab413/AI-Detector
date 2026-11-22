@@ -54,7 +54,7 @@ Mọi lỗi (`4xx`, `5xx`) trả JSON theo cấu trúc duy nhất:
 | Method | Path | Auth | Request Schema | Response (Status) | Mã lỗi chính | Rate Limit |
 |---|---|---|---|---|---|---|
 | `GET` | `/api/v1/health` | Công khai | — | `200 HealthResponse` | `503` | 60 req/phút/IP |
-| `POST` | `/api/v1/auth/register` | Công khai | `RegisterRequest` | `201 AuthTokenResponse` (hoặc phản hồi đồng nhất chống enumeration — xem `06-security-spec.md`) | `422`, `429` | 5 req/15 phút/IP |
+| `POST` | `/api/v1/auth/register` | Công khai | `RegisterRequest` | `202 RegisterResponse` (phản hồi & thời gian đồng nhất cho email mới/trùng để chống account enumeration) | `422`, `429` | 5 req/15 phút/IP |
 | `POST` | `/api/v1/auth/login` | Công khai | `LoginRequest` | `200 AuthTokenResponse` + Set-Cookie `refresh_token` | `401`, `422`, `429` | 10 req/15 phút/IP & 5 lần sai/email → khóa lũy tiến |
 | `POST` | `/api/v1/auth/refresh` | Cookie `refresh_token` + CSRF | — | `200 AuthTokenResponse` + Set-Cookie mới | `401`, `403`, `429` | 30 req/15 phút/IP |
 | `POST` | `/api/v1/auth/logout` | Cookie `refresh_token` + CSRF (hoặc Bearer) | — | `204 No Content` + Xóa cookie | `401`, `403` | 30 req/15 phút/IP |

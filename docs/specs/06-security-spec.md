@@ -41,7 +41,7 @@ Quy tắc chung: `anonymous` không truy cập được bất kỳ tài nguyên 
 - Băm mật khẩu: **Argon2id** (`argon2-cffi`), tham số production tối thiểu `memory_cost=65536` (64 MiB), `time_cost=3`, `parallelism=4`.
 - Chống account enumeration:
   - `POST /auth/login`: Khi email không tồn tại, vẫn chạy hàm verify Argon2id trên một **dummy hash** cố định để cân bằng thời gian phản hồi và luôn trả cùng mã `401 AUTH_INVALID_CREDENTIALS` (*"Email hoặc mật khẩu không đúng"*).
-  - `POST /auth/register`: Không trả thông báo cụ thể kiểu *"Email này đã được đăng ký"* kèm lộ trạng thái chi tiết; nếu trùng email (không phân biệt hoa thường), trả mã/thông điệp đồng nhất đã quy chuẩn theo thiết kế đăng ký an toàn (và chạy hash giả để thời gian tương đương).
+  - `POST /auth/register`: Trả đồng nhất `202 Accepted` với cùng nội dung `RegisterResponse` cho cả email mới lẫn email trùng (không phân biệt hoa thường), đồng thời chạy Argon2id giả trên nhánh trùng để cân bằng thời gian và không ghi đè mật khẩu cũ. Người dùng đăng nhập tiếp bằng `POST /api/v1/auth/login`.
 
 ### 3.2 Đặc tả JWT Access Token
 - Thuật toán: cố định `HS256` với khóa bí mật ≥ 256-bit (≥ 32 byte ngẫu nhiên từ `/run/secrets/jwt_secret`; Phase 11 bổ sung `kid` để xoay vòng không downtime).
