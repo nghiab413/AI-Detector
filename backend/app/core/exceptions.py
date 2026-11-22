@@ -39,6 +39,7 @@ class AppError(Exception):
         message: str,
         details: list[ErrorDetail] | None = None,
         headers: dict[str, str] | None = None,
+        clear_cookies: tuple[tuple[str, str], ...] = (),
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
@@ -46,6 +47,7 @@ class AppError(Exception):
         self.message = message
         self.details = details
         self.headers = headers
+        self.clear_cookies = clear_cookies
 
 
 def _request_id(request: Request) -> str:
@@ -61,6 +63,7 @@ def _error_json(
     message: str,
     details: list[ErrorDetail] | None = None,
     headers: dict[str, str] | None = None,
+    clear_cookies: tuple[tuple[str, str], ...] = (),
 ) -> JSONResponse:
     rid = _request_id(request)
     payload = ErrorResponse(
@@ -74,11 +77,20 @@ def _error_json(
     response_headers = {"X-Request-ID": rid}
     if headers:
         response_headers.update(headers)
-    return JSONResponse(
+    response = JSONResponse(
         status_code=status_code,
         content=payload.model_dump(exclude_none=True),
         headers=response_headers,
     )
+    for cookie_name, cookie_path in clear_cookies:
+        response.delete_cookie(
+            key=cookie_name,
+            path=cookie_path,
+            httponly=(cookie_name == "refresh_token"),
+            secure=True,
+            samesite="strict",
+        )
+    return response
 
 
 def _extract_validation_details(errors: Any) -> list[ErrorDetail]:  # Pydantic error list is untyped
@@ -104,6 +116,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             message=exc.message,
             details=exc.details,
             headers=exc.headers,
+            clear_cookies=exc.clear_cookies,
         )
 
     @app.exception_handler(RequestValidationError)

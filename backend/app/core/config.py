@@ -61,6 +61,20 @@ class Settings(BaseSettings):
     jwt_audience: str = "aidetector-api"
     jwt_access_ttl_minutes: int = Field(default=15, ge=10, le=15)
     jwt_refresh_ttl_days: int = Field(default=14, ge=7, le=30)
+    jwt_clock_skew_seconds: int = Field(default=10, ge=0, le=30)
+
+    # Argon2id parameters (OWASP defaults for dev/prod; lowerable in test env)
+    argon2_time_cost: int = Field(default=3, ge=1, le=10)
+    argon2_memory_cost: int = Field(default=65536, ge=8192, le=524288)
+    argon2_parallelism: int = Field(default=4, ge=1, le=16)
+
+    # Auth rate limit & progressive lockout windows (seconds)
+    auth_login_ip_limit: int = Field(default=10, ge=1, le=1000)
+    auth_login_window_seconds: int = Field(default=900, ge=1, le=86400)
+    auth_lockout_threshold: int = Field(default=5, ge=2, le=50)
+    auth_lockout_base_seconds: int = Field(default=300, ge=1, le=86400)
+    auth_register_ip_limit: int = Field(default=5, ge=1, le=1000)
+    auth_refresh_ip_limit: int = Field(default=30, ge=1, le=1000)
 
     # RustFS
     rustfs_internal_endpoint: str = "http://rustfs:9000"
