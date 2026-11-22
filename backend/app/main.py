@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from app.api.auth import account_router, auth_router
+from app.api.files import files_router
 from app.api.health import router as health_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
@@ -15,6 +16,7 @@ from app.core.middleware import register_middlewares
 from app.core.rate_limit import AuthRateLimiter, create_redis_client
 from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
+from app.services.storage import StorageService
 
 
 def create_app(
@@ -53,12 +55,14 @@ def create_app(
     application.state.password_service = PasswordService(cfg)
     application.state.token_service = TokenService(cfg)
     application.state.auth_rate_limiter = AuthRateLimiter(active_redis, cfg)
+    application.state.storage_service = StorageService(cfg)
 
     register_exception_handlers(application)
     register_middlewares(application, cfg)
     application.include_router(health_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(account_router, prefix="/api/v1")
+    application.include_router(files_router, prefix="/api/v1")
     return application
 
 

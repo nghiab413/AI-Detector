@@ -13,6 +13,8 @@ from app.db.session import get_db_session
 from app.models.user import User
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
+from app.services.files import FileService
+from app.services.storage import StorageService
 
 REFRESH_COOKIE_NAME = "refresh_token"
 CSRF_COOKIE_NAME = "csrf_token"
@@ -43,11 +45,27 @@ def get_auth_service(request: Request) -> AuthService:
     passwords: PasswordService = request.app.state.password_service
     tokens: TokenService = request.app.state.token_service
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
+    storage: StorageService = request.app.state.storage_service
     audit = AuditService(ip_hash_salt=settings.jwt_secret.get_secret_value())
     return AuthService(
         settings=settings,
         passwords=passwords,
         tokens=tokens,
+        rate_limiter=rate_limiter,
+        audit=audit,
+        storage=storage,
+    )
+
+
+def get_file_service(request: Request) -> FileService:
+    """Assemble FileService from initialized app-level singletons."""
+    settings: Settings = request.app.state.settings
+    storage: StorageService = request.app.state.storage_service
+    rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
+    audit = AuditService(ip_hash_salt=settings.jwt_secret.get_secret_value())
+    return FileService(
+        settings=settings,
+        storage=storage,
         rate_limiter=rate_limiter,
         audit=audit,
     )

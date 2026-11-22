@@ -24,6 +24,7 @@ from app.models.user import User
 from app.schemas.audit import AuditEventCreate, AuditOutcome
 from app.schemas.user import AuthTokenResponse, RegisterResponse, UserPublic
 from app.services.audit import AuditService, hash_ip_address
+from app.services.storage import StorageService
 
 _INVALID_CREDENTIALS_MSG = "Email hoặc mật khẩu không đúng."
 _REGISTER_ACCEPTED_MSG = "Yêu cầu đăng ký đã được tiếp nhận. Vui lòng đăng nhập để tiếp tục."
@@ -69,12 +70,14 @@ class AuthService:
         tokens: TokenService,
         rate_limiter: AuthRateLimiter,
         audit: AuditService,
+        storage: StorageService | None = None,
     ) -> None:
         self._settings = settings
         self._passwords = passwords
         self._tokens = tokens
         self._rate_limiter = rate_limiter
         self._audit = audit
+        self._storage = storage
 
     async def _enforce_ip_limit(
         self, *, namespace: str, ip_address: str | None, limit: int, window_seconds: int
@@ -442,6 +445,8 @@ class AuthService:
         await self._record_event(
             session, event_type="account.deleted", outcome="success", ctx=ctx, user_id=user.id
         )
+        if self._storage is not None:
+            await self._storage.delete_prefix(f"users/{user.id}/")
         await session.delete(user)
         await session.commit()
 
