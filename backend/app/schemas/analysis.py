@@ -1,0 +1,94 @@
+"""Analysis result and detection signal Pydantic v2 schemas."""
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+AnalysisStatus = Literal["queued", "running", "done", "failed"]
+VerdictLevel = Literal["low", "medium", "high"]
+SignalAxis = Literal["ai", "manipulation", "both"]
+SignalStatus = Literal["ok", "n/a", "error"]
+
+
+class CreateAnalysisRequest(BaseModel):
+    """Request schema to enqueue an analysis for a ready file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: uuid.UUID
+
+
+class SignalOut(BaseModel):
+    """Individual normalized detection signal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    signal_name: str
+    display_name: str
+    target_axis: SignalAxis
+    value: float | None = Field(default=None, ge=0.0, le=1.0)
+    weight: float = Field(ge=0.0, le=1.0)
+    effective_weight: float = Field(ge=0.0, le=1.0)
+    status: SignalStatus
+    evidence: str
+    details: dict[str, object] = Field(default_factory=dict)
+
+
+class RemediationStepOut(BaseModel):
+    """Actionable verification or remediation suggestion."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str
+    description: str
+    priority: Literal["low", "medium", "high"]
+
+
+class SuspiciousSpanOut(BaseModel):
+    """Highlighted document text span with rationale."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    reason: str
+    severity: Literal["low", "medium", "high"]
+
+
+class DerivedArtifactOut(BaseModel):
+    """Short-lived presigned visual overlay artifact (e.g., ELA heatmap)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    label: str
+    url: str
+    expires_at: datetime
+
+
+class AnalysisResult(BaseModel):
+    """Standard analysis API response with mandatory disclaimer and limitations."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    file_id: uuid.UUID
+    status: AnalysisStatus
+    progress: int = Field(ge=0, le=100)
+    algorithm_version: str
+    ai_probability: float | None = Field(default=None, ge=0.0, le=100.0)
+    manipulation_probability: float | None = Field(default=None, ge=0.0, le=100.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=100.0)
+    verdict_level: VerdictLevel | None = None
+    disclaimer: str
+    signals: list[SignalOut] = Field(default_factory=list)
+    explanation: str | None = None
+    remediation: list[RemediationStepOut] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    suspicious_spans: list[SuspiciousSpanOut] = Field(default_factory=list)
+    artifacts: list[DerivedArtifactOut] = Field(default_factory=list)
+    error_code: str | None = None
+    created_at: datetime
+    completed_at: datetime | None = None
