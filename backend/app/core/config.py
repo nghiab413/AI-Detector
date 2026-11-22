@@ -79,9 +79,18 @@ class Settings(BaseSettings):
     # RustFS
     rustfs_internal_endpoint: str = "http://rustfs:9000"
     rustfs_public_endpoint: str = "https://localhost/storage"
+    rustfs_region: str = "us-east-1"
     rustfs_bucket: str = "uploads"
     rustfs_app_access_key: SecretStr
     rustfs_app_secret_key: SecretStr
+    presign_put_ttl_seconds: int = Field(default=300, ge=30, le=300)
+    presign_get_ttl_seconds: int = Field(default=120, ge=15, le=120)
+    file_ttl_days: int = Field(default=30, ge=1, le=365)
+    file_pending_ttl_minutes: int = Field(default=60, ge=5, le=1440)
+    user_max_files: int = Field(default=100, ge=1, le=10000)
+    user_max_storage_bytes: int = Field(default=524_288_000, ge=1_048_576, le=10_737_418_240)
+    files_presign_rate_limit: int = Field(default=20, ge=1, le=1000)
+    files_rate_window_seconds: int = Field(default=600, ge=1, le=86400)
 
     # DeepSeek
     deepseek_base_url: str = "https://api.deepseek.com"

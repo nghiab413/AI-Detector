@@ -111,6 +111,8 @@ services:
         condition: service_healthy
       rustfs:
         condition: service_healthy
+      rustfs-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
         [
@@ -170,6 +172,8 @@ services:
         condition: service_healthy
       rustfs:
         condition: service_healthy
+      rustfs-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
         [
@@ -281,6 +285,35 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  rustfs-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["python", "/scripts/init-rustfs.py"]
+    restart: "no"
+    networks:
+      - internal
+    environment:
+      RUSTFS_INTERNAL_ENDPOINT: ${RUSTFS_INTERNAL_ENDPOINT:-http://rustfs:9000}
+      RUSTFS_BUCKET: ${RUSTFS_BUCKET:-uploads}
+      FILE_TTL_DAYS: ${FILE_TTL_DAYS:-30}
+    secrets:
+      - rustfs_root_user
+      - rustfs_root_password
+      - rustfs_app_access_key
+      - rustfs_app_secret_key
+    volumes:
+      - ./scripts/init-rustfs.py:/scripts/init-rustfs.py:ro
+    read_only: true
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      rustfs:
+        condition: service_healthy
 
 networks:
   edge:
