@@ -53,6 +53,7 @@ flowchart LR
 - **PostgreSQL 16**: Lưu thông tin người dùng, refresh token băm, metadata tệp, phiên phân tích, tín hiệu, phiên chat, audit logs.
 - **Redis 7**: Hàng đợi job cho `arq` (DB 0), bộ đếm rate-limit & khóa tạm thời đăng nhập (DB 1), cache kết quả DeepSeek ngắn hạn nếu cần (DB 2).
 - **RustFS**: Lưu trữ object nhị phân trong bucket `uploads` chế độ `private` theo prefix `users/{user_id}/{uuid4}` và ảnh dẫn xuất `users/{user_id}/derived/{analysis_id}/...`.
+  - **Cơ chế ký Presigned URL qua Nginx `/storage/` (không lộ `rustfs:9000`)**: `StorageService` dùng endpoint nội bộ `http://rustfs:9000` cho `HEAD`/`DELETE`/`LIST`/`GET` từ backend/worker; khi ký presigned URL cho trình duyệt, `botocore` ký theo origin công khai (`https://<public_host>`) với path-style `/uploads/users/...` (khớp `Host: $http_host` mà Nginx giữ nguyên và khớp Canonical URI sau khi Nginx áp dụng `rewrite ^/storage/(.*)$ /$1 break;`), sau đó chèn tiền tố `/storage` vào đường dẫn URL trả cho client (`https://<public_host>/storage/uploads/users/...`).
 
 ---
 
