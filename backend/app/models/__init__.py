@@ -1,1 +1,19 @@
-"""SQLAlchemy ORM models package."""
+"""Re-export all ORM models so Alembic metadata discovery sees every table."""
+
+from app.models.analysis import Analysis, AnalysisSignal
+from app.models.audit_log import AuditLog
+from app.models.chat import ChatMessage, ChatSession
+from app.models.file import FileRecord
+from app.models.refresh_token import RefreshToken
+from app.models.user import User
+
+__all__ = [
+    "Analysis",
+    "AnalysisSignal",
+    "AuditLog",
+    "ChatMessage",
+    "ChatSession",
+    "FileRecord",
+    "RefreshToken",
+    "User",
+]
