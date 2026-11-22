@@ -13,7 +13,7 @@ secrets:
 	bash scripts/init-dev-secrets.sh
 
 test:
-	docker compose exec -T -e COVERAGE_FILE=/tmp/.coverage backend pytest -o cache_dir=/tmp/.pytest_cache
+	docker compose exec -T -e COVERAGE_FILE=/tmp/.coverage -e RUN_DB_INTEGRATION=1 backend pytest -o cache_dir=/tmp/.pytest_cache --cov-fail-under=85
 	docker run --rm -v "$(CURDIR)/frontend:/app" -v aidetector_fe_node_modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci --no-audit --no-fund && npm run test"
 
 lint:
@@ -29,7 +29,7 @@ gitleaks:
 	docker run --rm -v "$(CURDIR):/repo" zricethezav/gitleaks:latest detect --source=/repo --config=/repo/.gitleaks.toml --no-git --verbose
 
 migrate:
-	@echo "Alembic migrations will be enabled in Phase 2."
+	docker compose exec -T backend alembic upgrade head
 
 seed-dev:
-	@echo "Dev seed script will be enabled in Phase 2/3."
+	@echo "Dev seed script will be enabled in Phase 3."

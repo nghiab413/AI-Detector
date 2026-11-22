@@ -26,7 +26,8 @@ RUN groupadd --gid 1000 appuser \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
-COPY --chown=appuser:appuser pyproject.toml ./
+COPY --chown=appuser:appuser pyproject.toml alembic.ini ./
+COPY --chown=appuser:appuser alembic ./alembic
 COPY --chown=appuser:appuser app ./app
 COPY --chown=appuser:appuser tests ./tests
 
