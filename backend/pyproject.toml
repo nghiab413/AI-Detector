@@ -12,6 +12,9 @@ dependencies = [
     "asyncpg>=0.30.0,<1.0.0",
     "alembic>=1.15.0,<2.0.0",
     "structlog>=25.0.0,<27.0.0",
+    "argon2-cffi>=23.1.0,<26.0.0",
+    "PyJWT>=2.10.0,<3.0.0",
+    "redis>=5.2.0,<6.0.0",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +25,7 @@ dev = [
     "httpx>=0.28.0,<1.0.0",
     "ruff>=0.11.0,<1.0.0",
     "mypy>=1.15.0,<3.0.0",
+    "bandit>=1.8.0,<2.0.0",
 ]
 
 [tool.ruff]
@@ -44,7 +48,7 @@ disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["asyncpg.*"]
+module = ["asyncpg.*", "argon2.*", "redis.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -53,3 +57,6 @@ asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-q --cov=app --cov-report=term-missing"
+
+[tool.coverage.run]
+concurrency = ["greenlet", "thread"]
