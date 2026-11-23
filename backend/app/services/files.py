@@ -29,6 +29,7 @@ from app.schemas.file import (
 )
 from app.services.audit import AuditService
 from app.services.auth import RequestContext
+from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
 _BIDI_AND_CONTROL_CHARS = frozenset(
@@ -81,11 +82,13 @@ class FileService:
         storage: StorageService,
         rate_limiter: AuthRateLimiter,
         audit: AuditService,
+        queue: JobQueueService | None = None,
     ) -> None:
         self._settings = settings
         self._storage = storage
         self._rate_limiter = rate_limiter
         self._audit = audit
+        self._queue = queue
 
     async def _enforce_user_limit(self, *, namespace: str, user_id: uuid.UUID) -> None:
         result = await self._rate_limiter.check_rate_limit(
@@ -245,6 +248,8 @@ class FileService:
         record.etag = head.etag
         record.status = "uploaded"
         await session.commit()
+        if self._queue is not None:
+            await self._queue.enqueue_file_validation(str(record.id))
         return FileOut.model_validate(record)
 
     async def list_files(

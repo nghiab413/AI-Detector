@@ -14,6 +14,7 @@ from app.models.user import User
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
 from app.services.files import FileService
+from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
 REFRESH_COOKIE_NAME = "refresh_token"
@@ -46,7 +47,7 @@ def get_auth_service(request: Request) -> AuthService:
     tokens: TokenService = request.app.state.token_service
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
     storage: StorageService = request.app.state.storage_service
-    audit = AuditService(ip_hash_salt=settings.jwt_secret.get_secret_value())
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
     return AuthService(
         settings=settings,
         passwords=passwords,
@@ -62,12 +63,14 @@ def get_file_service(request: Request) -> FileService:
     settings: Settings = request.app.state.settings
     storage: StorageService = request.app.state.storage_service
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
-    audit = AuditService(ip_hash_salt=settings.jwt_secret.get_secret_value())
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
     return FileService(
         settings=settings,
         storage=storage,
         rate_limiter=rate_limiter,
         audit=audit,
+        queue=queue,
     )
 
 

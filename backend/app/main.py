@@ -16,6 +16,7 @@ from app.core.middleware import register_middlewares
 from app.core.rate_limit import AuthRateLimiter, create_redis_client
 from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
+from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
 
@@ -23,6 +24,7 @@ def create_app(
     settings: Settings | None = None,
     *,
     redis_client: Redis | None = None,
+    job_queue: JobQueueService | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
@@ -31,6 +33,12 @@ def create_app(
 
     active_redis = redis_client or create_redis_client(cfg, db=1)
     owns_redis = redis_client is None
+    active_queue = (
+        job_queue
+        if job_queue is not None
+        else (JobQueueService(cfg, db=0) if cfg.app_env != "test" else None)
+    )
+    owns_queue = job_queue is None and active_queue is not None
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -39,6 +47,8 @@ def create_app(
             yield
         finally:
             await dispose_db()
+            if owns_queue and active_queue is not None:
+                await active_queue.close()
             if owns_redis:
                 await active_redis.aclose()
 
@@ -56,6 +66,7 @@ def create_app(
     application.state.token_service = TokenService(cfg)
     application.state.auth_rate_limiter = AuthRateLimiter(active_redis, cfg)
     application.state.storage_service = StorageService(cfg)
+    application.state.job_queue_service = active_queue
 
     register_exception_handlers(application)
     register_middlewares(application, cfg)

@@ -1,51 +1,83 @@
-"""Minimal worker process scaffold for Phase 1.
+"""arq worker entrypoint and WorkerSettings configuration."""
 
-Full arq queue & validation tasks are implemented starting in Phase 5.
-"""
+import uuid
+from typing import Any, ClassVar
 
-import asyncio
-import os
-import signal
-import tempfile
-from pathlib import Path
+import structlog
+from arq import cron
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging, register_redacted_secrets
+from app.db.session import create_engine_from_settings
+from app.services.queue import build_arq_redis_settings
+from app.services.storage import StorageService
+from app.workers.tasks import process_file_validation, run_scheduled_cleanup
 
-def get_heartbeat_path() -> Path:
-    """Return path for the container liveness heartbeat file."""
-    configured = os.getenv("WORKER_HEARTBEAT_PATH")
-    if configured:
-        return Path(configured)
-    return Path(tempfile.gettempdir()) / "worker-healthy"
-
-
-async def run_worker(
-    stop_event: asyncio.Event | None = None,
-    interval_seconds: float = 5.0,
-) -> None:
-    """Keep the worker container alive and refresh a local health marker."""
-    heartbeat_file = get_heartbeat_path()
-    heartbeat_file.parent.mkdir(parents=True, exist_ok=True)
-
-    active_stop = stop_event or asyncio.Event()
-    if stop_event is None:
-        loop = asyncio.get_running_loop()
-        for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(sig, active_stop.set)
-
-    while not active_stop.is_set():
-        heartbeat_file.write_text("ok", encoding="utf-8")
-        try:
-            await asyncio.wait_for(active_stop.wait(), timeout=interval_seconds)
-        except TimeoutError:
-            continue
-
-    heartbeat_file.unlink(missing_ok=True)
+logger = structlog.get_logger(__name__)
 
 
-def main() -> None:  # pragma: no cover
-    """Entrypoint for the Phase 1 worker container."""
-    asyncio.run(run_worker())
+async def validate_and_extract_file(
+    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+    file_id: str,
+) -> str:
+    """arq task wrapper that validates and extracts an uploaded file."""
+    return await process_file_validation(
+        file_id=uuid.UUID(file_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+    )
 
 
-if __name__ == "__main__":  # pragma: no cover
-    main()
+async def run_storage_cleanup(
+    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+) -> dict[str, int]:
+    """arq cron job removing stale pending uploads, TTL-expired files, and orphans."""
+    return await run_scheduled_cleanup(
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+    )
+
+
+async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
+    """Initialize DB engine, StorageService, and redacted logging for the worker."""
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    register_redacted_secrets(settings.secret_values())
+    engine = create_engine_from_settings(settings)
+    ctx["settings"] = settings
+    ctx["engine"] = engine
+    ctx["session_factory"] = async_sessionmaker(
+        bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
+    )
+    ctx["storage"] = StorageService(settings)
+    logger.info("worker_started", role=settings.app_role)
+
+
+async def shutdown(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
+    """Dispose worker DB engine cleanly."""
+    engine: AsyncEngine | None = ctx.get("engine")
+    if engine is not None:
+        await engine.dispose()
+    logger.info("worker_stopped")
+
+
+def _worker_redis_settings() -> Any:  # arq expects RedisSettings class attribute
+    settings: Settings = get_settings()
+    return build_arq_redis_settings(settings, db=0)
+
+
+class WorkerSettings:
+    """arq worker configuration loaded by `arq app.workers.main.WorkerSettings`."""
+
+    functions: ClassVar[list[Any]] = [validate_and_extract_file]  # arq expects heterogeneous fns
+    cron_jobs: ClassVar[list[Any]] = [cron(run_storage_cleanup, minute=15)]  # arq CronJob list
+    on_startup = startup
+    on_shutdown = shutdown
+    redis_settings = _worker_redis_settings()
+    max_jobs = 4
+    job_timeout = 60
+    max_tries = 2
+    health_check_interval = 10
