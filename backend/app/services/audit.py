@@ -14,7 +14,8 @@ def hash_ip_address(ip_address: str | None, *, salt: str) -> str | None:
     """Hash client IP with HMAC-SHA256 so raw IPs are not stored in audit_logs."""
     if not ip_address:
         return None
-    digest = hmac.new(salt.encode("utf-8"), ip_address.strip().encode("utf-8"), hashlib.sha256)
+    digest = hmac.new(salt.encode("utf-8"),
+                      ip_address.strip().encode("utf-8"), hashlib.sha256)
     return digest.hexdigest()
 
 
