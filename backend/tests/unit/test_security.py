@@ -64,7 +64,7 @@ def test_jwt_rejects_expired_nbf_bad_sig_alg_none_and_claim_tampering() -> None:
     """TokenService blocks expired, future nbf, bad signature, alg=none, HS<->RS, bad claims."""
     settings = make_test_settings()
     tokens = TokenService(settings)
-    secret = settings.jwt_secret.get_secret_value()
+    secret = settings.require_jwt_secret()
     uid = uuid.uuid4()
     now = datetime.now(UTC)
 
