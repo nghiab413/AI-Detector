@@ -104,7 +104,7 @@ class TokenService:
     """JWT access token issuer/verifier with fixed HS256 and strict claim checks."""
 
     def __init__(self, settings: Settings) -> None:
-        self._secret = settings.jwt_secret.get_secret_value()
+        self._secret = settings.require_jwt_secret()
         self._issuer = settings.jwt_issuer
         self._audience = settings.jwt_audience
         self._access_ttl_seconds = settings.jwt_access_ttl_minutes * 60

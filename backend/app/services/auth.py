@@ -236,9 +236,7 @@ class AuthService:
             token_hash=hash_refresh_token(raw_refresh),
             family_id=family_id,
             expires_at=now + timedelta(days=self._settings.jwt_refresh_ttl_days),
-            ip_hash=hash_ip_address(
-                ctx.ip_address, salt=self._settings.jwt_secret.get_secret_value()
-            ),
+            ip_hash=hash_ip_address(ctx.ip_address, salt=self._settings.require_jwt_secret()),
             user_agent_short=_sanitize_user_agent(ctx.user_agent),
         )
         session.add(token_record)

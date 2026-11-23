@@ -57,7 +57,7 @@ class AuthRateLimiter:
     def __init__(self, redis: Redis, settings: Settings) -> None:
         self._redis = redis
         self._settings = settings
-        self._salt = settings.jwt_secret.get_secret_value()
+        self._salt = settings.require_jwt_secret()
 
     def _key(self, namespace: str, identifier: str) -> str:
         hashed = _hash_identifier(identifier, salt=self._salt)

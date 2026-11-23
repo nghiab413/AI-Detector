@@ -1,5 +1,6 @@
 """Application configuration with strict secret validation."""
 
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -28,6 +29,11 @@ def _resolve_secrets_dir() -> str | None:
     return str(default_dir) if default_dir.is_dir() else None
 
 
+def _default_worker_temp_dir() -> str:
+    """Return a subdirectory inside the platform temp root for isolated job scratch."""
+    return str(Path(tempfile.gettempdir()) / "aidetector-work")
+
+
 class Settings(BaseSettings):
     """Typed runtime settings loaded from Docker secrets and environment."""
 
@@ -39,6 +45,7 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["dev", "test", "prod"] = "dev"
+    app_role: Literal["api", "worker"] = "api"
     app_version: str = "0.1.0"
     public_origin: str = "https://localhost"
     allowed_origins: list[str] = Field(default_factory=lambda: ["https://localhost"])
@@ -55,8 +62,8 @@ class Settings(BaseSettings):
     redis_port: int = Field(default=6379, ge=1, le=65535)
     redis_password: SecretStr
 
-    # Auth / JWT
-    jwt_secret: SecretStr
+    # Auth / JWT (required for API; omitted on worker for least privilege)
+    jwt_secret: SecretStr | None = None
     jwt_issuer: str = "aidetector"
     jwt_audience: str = "aidetector-api"
     jwt_access_ttl_minutes: int = Field(default=15, ge=10, le=15)
@@ -102,10 +109,19 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = Field(default=30.0, gt=0.1, le=300.0)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
+    # Worker validation & extraction limits
+    worker_temp_dir: str = Field(default_factory=_default_worker_temp_dir)
+    worker_validate_timeout_seconds: float = Field(default=30.0, gt=0.1, le=120.0)
+    worker_job_timeout_seconds: int = Field(default=60, ge=5, le=300)
+    enable_ocr: bool = False
+    ocr_timeout_seconds: float = Field(default=15.0, gt=0.5, le=60.0)
+
     @field_validator("jwt_secret")
     @classmethod
-    def validate_jwt_secret(cls, value: SecretStr) -> SecretStr:
-        """Enforce >= 256-bit (32-character minimum) non-trivial JWT signing key."""
+    def validate_jwt_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        """Enforce >= 256-bit (32-character minimum) non-trivial JWT signing key when provided."""
+        if value is None:
+            return None
         raw = value.get_secret_value().strip()
         if len(raw) < _MIN_JWT_SECRET_LEN:
             raise ValueError(f"jwt_secret must be at least {_MIN_JWT_SECRET_LEN} characters long")
@@ -129,8 +145,10 @@ class Settings(BaseSettings):
         return SecretStr(raw)
 
     @model_validator(mode="after")
-    def validate_production_guards(self) -> "Settings":
-        """Reject placeholder credentials and insecure origins in production."""
+    def validate_role_and_production_guards(self) -> "Settings":
+        """Require jwt_secret on API role and reject weak placeholders in production."""
+        if self.app_role == "api" and self.jwt_secret is None:
+            raise ValueError("jwt_secret is required when app_role='api'")
         if self.app_env != "prod":
             return self
         for name in (
@@ -140,12 +158,21 @@ class Settings(BaseSettings):
             "rustfs_app_secret_key",
             "deepseek_api_key",
         ):
-            raw = getattr(self, name).get_secret_value().lower()
+            secret_val: SecretStr | None = getattr(self, name)
+            if secret_val is None:
+                continue
+            raw = secret_val.get_secret_value().lower()
             if raw in _WEAK_PLACEHOLDERS or "placeholder" in raw:
                 raise ValueError(f"{name} cannot use a placeholder value in production")
         if any(origin == "*" for origin in self.allowed_origins):
             raise ValueError("wildcard CORS origin is forbidden in production")
         return self
+
+    def require_jwt_secret(self) -> str:
+        """Return JWT signing key string, raising if accessed without jwt_secret."""
+        if self.jwt_secret is None:
+            raise RuntimeError("jwt_secret is not configured for this process")
+        return self.jwt_secret.get_secret_value()
 
     def build_database_url(self, *, database_override: str | None = None) -> str:
         """Assemble asyncpg SQLAlchemy DSN without storing raw credentials on self."""
@@ -159,14 +186,16 @@ class Settings(BaseSettings):
 
     def secret_values(self) -> tuple[str, ...]:
         """Return all configured secret strings for runtime log redaction."""
-        return (
+        values = [
             self.db_password.get_secret_value(),
             self.redis_password.get_secret_value(),
-            self.jwt_secret.get_secret_value(),
             self.rustfs_app_access_key.get_secret_value(),
             self.rustfs_app_secret_key.get_secret_value(),
             self.deepseek_api_key.get_secret_value(),
-        )
+        ]
+        if self.jwt_secret is not None:
+            values.append(self.jwt_secret.get_secret_value())
+        return tuple(values)
 
 
 @lru_cache(maxsize=1)
