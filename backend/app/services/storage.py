@@ -272,3 +272,20 @@ class StorageService:
                 if not chunk:
                     break
                 yield bytes(chunk)
+
+    async def put_bytes(
+        self,
+        *,
+        object_key: str,
+        data: bytes,
+        content_type: str,
+    ) -> None:
+        """Upload internal derived bytes (e.g., forensics heatmap) under `users/`."""
+        safe_key = validate_object_key(object_key)
+        async with self._internal_client() as client:
+            await client.put_object(
+                Bucket=self._bucket,
+                Key=safe_key,
+                Body=data,
+                ContentType=content_type,
+            )

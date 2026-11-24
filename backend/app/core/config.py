@@ -116,6 +116,11 @@ class Settings(BaseSettings):
     enable_ocr: bool = False
     ocr_timeout_seconds: float = Field(default=15.0, gt=0.5, le=60.0)
 
+    # Image forensics limits (Phase 6)
+    forensics_signal_timeout_seconds: float = Field(default=8.0, gt=0.1, le=60.0)
+    forensics_total_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)
+    forensics_max_working_dim: int = Field(default=2048, ge=256, le=4096)
+
     @field_validator("jwt_secret")
     @classmethod
     def validate_jwt_secret(cls, value: SecretStr | None) -> SecretStr | None:
