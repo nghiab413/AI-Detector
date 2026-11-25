@@ -91,9 +91,11 @@ def redact_secrets_processor(
 
 
 def configure_logging(log_level: str = "INFO") -> None:
-    """Configure structlog to emit redacted JSON logs to stdout."""
+    """Configure structlog to emit redacted JSON logs to dynamic stdout."""
     numeric_level = getattr(logging, log_level.upper(), logging.INFO)
-    logging.basicConfig(format="%(message)s", stream=sys.stdout, level=numeric_level, force=True)
+    logging.basicConfig(
+        format="%(message)s", stream=sys.__stdout__, level=numeric_level, force=True
+    )
 
     structlog.configure(
         processors=[
@@ -105,6 +107,6 @@ def configure_logging(log_level: str = "INFO") -> None:
         ],
         wrapper_class=structlog.make_filtering_bound_logger(numeric_level),
         context_class=dict,
-        logger_factory=structlog.PrintLoggerFactory(file=sys.stdout),
+        logger_factory=structlog.PrintLoggerFactory(),
         cache_logger_on_first_use=False,
     )

@@ -103,6 +103,13 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
     deepseek_api_key: SecretStr
+    deepseek_timeout_seconds: float = Field(default=30.0, gt=0.5, le=120.0)
+    deepseek_max_retries: int = Field(default=3, ge=0, le=6)
+    deepseek_max_concurrency: int = Field(default=4, ge=1, le=32)
+    deepseek_circuit_failure_threshold: int = Field(default=5, ge=2, le=20)
+    deepseek_circuit_recovery_seconds: float = Field(default=60.0, gt=0.5, le=600.0)
+    deepseek_daily_token_budget_per_user: int = Field(default=50_000, ge=500, le=5_000_000)
+    algorithm_version: str = "v1.0.0"
 
     # HTTP middleware limits
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=10_485_760)
