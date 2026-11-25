@@ -10,6 +10,8 @@ AnalysisStatus = Literal["queued", "running", "done", "failed"]
 VerdictLevel = Literal["low", "medium", "high"]
 SignalAxis = Literal["ai", "manipulation", "both"]
 SignalStatus = Literal["ok", "n/a", "error"]
+AnalysisSortBy = Literal["created_at", "ai_probability", "manipulation_probability"]
+SortOrder = Literal["asc", "desc"]
 
 
 class CreateAnalysisRequest(BaseModel):
@@ -92,3 +94,35 @@ class AnalysisResult(BaseModel):
     error_code: str | None = None
     created_at: datetime
     completed_at: datetime | None = None
+
+
+class AnalysisListItem(BaseModel):
+    """Compact owner-scoped analysis item returned by `GET /api/v1/analyses`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    file_id: uuid.UUID
+    file_category: Literal["image", "pdf", "docx"]
+    original_filename: str
+    status: AnalysisStatus
+    progress: int = Field(ge=0, le=100)
+    algorithm_version: str
+    ai_probability: float | None = Field(default=None, ge=0.0, le=100.0)
+    manipulation_probability: float | None = Field(default=None, ge=0.0, le=100.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=100.0)
+    verdict_level: VerdictLevel | None = None
+    error_code: str | None = None
+    created_at: datetime
+    completed_at: datetime | None = None
+
+
+class PaginatedAnalyses(BaseModel):
+    """Paginated list of analyses owned strictly by the authenticated user."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[AnalysisListItem]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=100)
+    offset: int = Field(ge=0)

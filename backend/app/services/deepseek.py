@@ -625,6 +625,8 @@ class FakeDeepSeekClient:
 
         if self._json_handler is not None:
             payload = self._json_handler(messages)
+        elif "remediation" in response_model.model_fields:
+            payload = _default_fake_explainer_payload(messages)
         else:
             payload = _default_fake_judge_payload(messages)
 
@@ -710,4 +712,34 @@ def _default_fake_judge_payload(messages: Sequence[ChatMessage]) -> dict[str, ob
         ),
         "suspicious_spans": spans,
         "edit_signs": [],
+    }
+
+
+def _default_fake_explainer_payload(messages: Sequence[ChatMessage]) -> dict[str, object]:
+    """Deterministic explanation payload for FakeDeepSeekClient when explaining JSON signals."""
+    del messages
+    return {
+        "explanation": (
+            "Kết quả ước lượng tổng hợp từ nhiều tín hiệu độc lập cho thấy cần đối chiếu thêm "
+            "nguồn gốc tệp và bối cảnh thực tế. Đây là ước lượng xác suất, không phải bằng chứng "
+            "pháp lý."
+        ),
+        "remediation": [
+            {
+                "title": "Đối chiếu tệp gốc và lịch sử chỉnh sửa",
+                "description": (
+                    "Yêu cầu nguồn cung cấp tệp gốc chưa qua nén hoặc kiểm tra lịch sử phiên bản "
+                    "để xác minh thêm."
+                ),
+                "priority": "high",
+            },
+            {
+                "title": "Kiểm chứng chéo bằng nguồn độc lập",
+                "description": (
+                    "Kết hợp tìm kiếm ảnh ngược, kiểm tra trích dẫn và bối cảnh thực tế trước "
+                    "khi đưa ra kết luận."
+                ),
+                "priority": "medium",
+            },
+        ],
     }

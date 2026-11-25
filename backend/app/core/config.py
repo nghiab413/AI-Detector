@@ -99,6 +99,13 @@ class Settings(BaseSettings):
     files_presign_rate_limit: int = Field(default=20, ge=1, le=1000)
     files_rate_window_seconds: int = Field(default=600, ge=1, le=86400)
 
+    # Analyses rate limits & daily quota (04-api-spec & 06-security-spec)
+    analyses_create_rate_limit: int = Field(default=15, ge=1, le=1000)
+    analyses_create_window_seconds: int = Field(default=600, ge=1, le=86400)
+    analyses_daily_limit: int = Field(default=50, ge=1, le=10000)
+    analyses_list_rate_limit: int = Field(default=60, ge=1, le=2000)
+    analyses_get_rate_limit: int = Field(default=120, ge=1, le=5000)
+
     # DeepSeek
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"

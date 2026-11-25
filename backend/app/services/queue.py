@@ -38,6 +38,16 @@ class JobQueueService:
         )
         return str(job.job_id) if job is not None else None
 
+    async def enqueue_analysis(self, analysis_id: str) -> str | None:
+        """Enqueue an analysis job for worker-side forensics/scoring execution."""
+        pool = await self._get_pool()
+        job = await pool.enqueue_job(
+            "run_analysis_job",
+            analysis_id,
+            _job_id=f"analyze:{analysis_id}",
+        )
+        return str(job.job_id) if job is not None else None
+
     async def close(self) -> None:
         """Close the underlying Redis pool cleanly on shutdown."""
         if self._pool is not None:
