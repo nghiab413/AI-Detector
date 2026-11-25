@@ -43,8 +43,9 @@ async def test_unknown_api_route_returns_404_without_docs_exposure() -> None:
 
 
 def test_arq_worker_settings_registers_validation_and_cleanup_jobs() -> None:
-    """WorkerSettings registers file validation task and storage cleanup cron."""
+    """WorkerSettings registers file validation, analysis job, and storage cleanup cron."""
     fn_names = [fn.__name__ for fn in WorkerSettings.functions]
     assert "validate_and_extract_file" in fn_names
+    assert "run_analysis_job" in fn_names
     assert len(WorkerSettings.cron_jobs) >= 1
     assert WorkerSettings.job_timeout > 0
