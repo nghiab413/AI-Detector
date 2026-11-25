@@ -14,7 +14,7 @@ secrets:
 
 test:
 	docker compose exec -T -e COVERAGE_FILE=/tmp/.coverage -e RUN_DB_INTEGRATION=1 backend pytest -o cache_dir=/tmp/.pytest_cache --cov-fail-under=85
-	docker run --rm -v "$(CURDIR)/frontend:/app" -v aidetector_fe_node_modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci --no-audit --no-fund && npm run test"
+	docker run --rm -v "$(CURDIR)/frontend:/app" -v aidetector_fe_node_modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci --no-audit --no-fund && npm run test && npm run build && npm run check:bundle"
 
 lint:
 	docker compose exec -T -e RUFF_CACHE_DIR=/tmp/.ruff_cache backend ruff check app tests alembic
