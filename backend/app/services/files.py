@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.exceptions import AppError
 from app.core.rate_limit import AuthRateLimiter
+from app.models.analysis import Analysis
 from app.models.file import FileRecord
 from app.models.user import User
 from app.schemas.audit import AuditEventCreate
@@ -318,10 +319,23 @@ class FileService:
         file_id: uuid.UUID,
         ctx: RequestContext,
     ) -> None:
-        """Delete an owned file from RustFS and PostgreSQL (cascades analyses/chats)."""
+        """Delete an owned file, all derived analysis overlays in RustFS, and DB rows."""
         record = await self._get_owned_file(
             session, file_id=file_id, owner_id=user.id, for_update=True
         )
+        analyses_stmt = select(Analysis).where(
+            Analysis.file_id == record.id,
+            Analysis.owner_id == user.id,
+        )
+        linked_analyses = (await session.execute(analyses_stmt)).scalars().all()
+        for analysis in linked_analyses:
+            derived_prefix = f"users/{user.id}/derived/{analysis.id}/"
+            await self._storage.delete_prefix(derived_prefix)
+            for entry in analysis.derived_artifacts or []:
+                key = entry.get("object_key") if isinstance(entry, dict) else None
+                if isinstance(key, str) and key.startswith(derived_prefix):
+                    await self._storage.delete_object(key)
+
         object_key = record.object_key
         await self._storage.delete_object(object_key)
         await self._audit.record(

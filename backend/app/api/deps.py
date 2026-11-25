@@ -11,6 +11,7 @@ from app.core.rate_limit import AuthRateLimiter
 from app.core.security import PasswordService, TokenService, constant_time_equals
 from app.db.session import get_db_session
 from app.models.user import User
+from app.services.analyses import AnalysisService
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
 from app.services.files import FileService
@@ -66,6 +67,22 @@ def get_file_service(request: Request) -> FileService:
     queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
     audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
     return FileService(
+        settings=settings,
+        storage=storage,
+        rate_limiter=rate_limiter,
+        audit=audit,
+        queue=queue,
+    )
+
+
+def get_analysis_service(request: Request) -> AnalysisService:
+    """Assemble AnalysisService from initialized app-level singletons."""
+    settings: Settings = request.app.state.settings
+    storage: StorageService = request.app.state.storage_service
+    rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    return AnalysisService(
         settings=settings,
         storage=storage,
         rate_limiter=rate_limiter,

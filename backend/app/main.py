@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
+from app.api.analyses import analyses_router
 from app.api.auth import account_router, auth_router
 from app.api.files import files_router
 from app.api.health import router as health_router
@@ -74,6 +75,7 @@ def create_app(
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(account_router, prefix="/api/v1")
     application.include_router(files_router, prefix="/api/v1")
+    application.include_router(analyses_router, prefix="/api/v1")
     return application
 
 
