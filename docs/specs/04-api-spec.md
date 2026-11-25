@@ -175,4 +175,185 @@ Mọi lỗi (`4xx`, `5xx`) trả JSON theo cấu trúc duy nhất:
 }
 ```
 
-> *Ghi chú*: Ở Phase 8, ví dụ JSON chạy thực tế từ pipeline hoàn chỉnh sẽ được đối chiếu và cập nhật bổ sung vào mục này theo Definition of Done của Phase 8.
+> *Đã cập nhật ở Phase 8*: Dưới đây là 2 ví dụ JSON kết quả chạy thực tế từ pipeline hoàn chỉnh (`GET /api/v1/analyses/{id}`).
+
+### 5.1 Ví dụ kết quả thực tế — Ảnh JPEG nghi vá ghép (có ELA heatmap presigned URL)
+
+```json
+{
+  "id": "b1f2c3d4-0000-4000-8000-000000000001",
+  "file_id": "a1b2c3d4-0000-4000-8000-000000000002",
+  "status": "done",
+  "progress": 100,
+  "algorithm_version": "v1.0.0",
+  "ai_probability": 0.0,
+  "manipulation_probability": 59.0,
+  "confidence": 34.03,
+  "verdict_level": "medium",
+  "disclaimer": "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý.",
+  "signals": [
+    {
+      "signal_name": "img_ai_metadata_sig",
+      "display_name": "Chữ ký công cụ AI trong siêu dữ liệu",
+      "target_axis": "ai",
+      "value": 0.0,
+      "weight": 0.1,
+      "effective_weight": 0.2222,
+      "status": "ok",
+      "evidence": "Không tìm thấy chữ ký công cụ tạo ảnh AI trong thông tin đi kèm tệp (lưu ý: thông tin này dễ bị xóa khi ảnh gửi qua mạng xã hội).",
+      "details": { "matched_tools": [], "metadata_tag_count": 0 }
+    },
+    {
+      "signal_name": "img_c2pa",
+      "display_name": "Chứng thực nguồn gốc Content Credentials (C2PA)",
+      "target_axis": "both",
+      "value": null,
+      "weight": 0.2,
+      "effective_weight": 0.0,
+      "status": "n/a",
+      "evidence": "Ảnh không gắn chứng thực nguồn gốc Content Credentials (C2PA); đa số ảnh thông thường hiện nay chưa có thông tin này.",
+      "details": { "present": false, "verified": false, "source": "none" }
+    },
+    {
+      "signal_name": "img_metadata_edit",
+      "display_name": "Dấu vết chỉnh sửa trong thông tin tệp (EXIF)",
+      "target_axis": "manipulation",
+      "value": 0.45,
+      "weight": 0.2,
+      "effective_weight": 0.2,
+      "status": "ok",
+      "evidence": "Ảnh không còn thông tin máy ảnh gốc (EXIF). Dấu hiệu này chỉ ở mức trung bình vì ảnh nhắn tin hoặc chụp màn hình cũng mất EXIF.",
+      "details": { "has_exif": false, "editors": [], "has_camera_info": false }
+    },
+    {
+      "signal_name": "img_ela",
+      "display_name": "Phân tích mức sai lệch nén ảnh (ELA)",
+      "target_axis": "manipulation",
+      "value": 1.0,
+      "weight": 0.28,
+      "effective_weight": 0.28,
+      "status": "ok",
+      "evidence": "Phát hiện một số vùng trên ảnh có mức sai lệch khi nén lại cao bất thường so với phần nền xung quanh — dấu hiệu thường gặp khi có vùng bị cắt ghép hoặc chèn thêm.",
+      "details": {
+        "median_block_error": 0.2493,
+        "p98_zscore": 14.747,
+        "peak_to_median_ratio": 10.8216,
+        "hotspot_fraction": 0.1111,
+        "has_heatmap": true
+      }
+    }
+  ],
+  "explanation": "Kết quả ước lượng tổng hợp từ nhiều tín hiệu độc lập cho thấy cần đối chiếu thêm nguồn gốc tệp và bối cảnh thực tế. Đây là ước lượng xác suất, không phải bằng chứng pháp lý.",
+  "remediation": [
+    {
+      "title": "Đối chiếu tệp gốc và lịch sử chỉnh sửa",
+      "description": "Yêu cầu nguồn cung cấp tệp gốc chưa qua nén hoặc kiểm tra lịch sử phiên bản để xác minh thêm.",
+      "priority": "high"
+    },
+    {
+      "title": "Kiểm chứng chéo bằng nguồn độc lập",
+      "description": "Kết hợp tìm kiếm ảnh ngược, kiểm tra trích dẫn và bối cảnh thực tế trước khi đưa ra kết luận.",
+      "priority": "medium"
+    }
+  ],
+  "limitations": [
+    "Không thấy chữ ký AI trong metadata; ảnh tải qua mạng xã hội hoặc chụp màn hình thường bị xóa sạch thông tin này.",
+    "Ảnh thiếu thông tin máy ảnh (EXIF); điều này thường gặp ở ảnh chụp màn hình hoặc ảnh gửi qua mạng xã hội (Zalo, Facebook).",
+    "Mức sai lệch nén toàn ảnh rất phẳng (thường do ảnh bị nén lại nhiều lần hoặc nén chất lượng thấp), làm giảm độ tin cậy của ELA."
+  ],
+  "suspicious_spans": [],
+  "artifacts": [
+    {
+      "kind": "ela_heatmap",
+      "label": "Bản đồ nhiệt vùng nghi chỉnh sửa (ELA)",
+      "url": "https://localhost/storage/uploads/users/<user_id>/derived/<analysis_id>/ela_heatmap.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=120",
+      "expires_at": "2026-11-25T17:32:07Z"
+    }
+  ],
+  "error_code": null,
+  "created_at": "2026-11-25T17:32:07Z",
+  "completed_at": "2026-11-25T17:32:07Z"
+}
+```
+
+### 5.2 Ví dụ kết quả thực tế — Tài liệu DOCX tiếng Việt (có `suspicious_spans` & tín hiệu chỉnh sửa)
+
+```json
+{
+  "id": "b1f2c3d4-0000-4000-8000-000000000009",
+  "file_id": "a1b2c3d4-0000-4000-8000-000000000010",
+  "status": "done",
+  "progress": 100,
+  "algorithm_version": "v1.0.0",
+  "ai_probability": 59.88,
+  "manipulation_probability": 59.12,
+  "confidence": 74.31,
+  "verdict_level": "medium",
+  "disclaimer": "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý.",
+  "signals": [
+    {
+      "signal_name": "txt_burstiness",
+      "display_name": "Độ biến thiên độ dài câu (Burstiness)",
+      "target_axis": "ai",
+      "value": 1.0,
+      "weight": 0.18,
+      "effective_weight": 0.18,
+      "status": "ok",
+      "evidence": "Độ dài các câu trong văn bản khá đều đặn, ít có sự thay đổi nhịp điệu giữa câu ngắn và câu dài — đặc trưng hay gặp ở văn bản sinh tự động.",
+      "details": { "sentence_count": 7, "mean_sentence_words": 24.86, "length_cv": 0.1084 }
+    },
+    {
+      "signal_name": "txt_template_markers",
+      "display_name": "Mật độ cụm từ nối khuôn mẫu",
+      "target_axis": "ai",
+      "value": 1.0,
+      "weight": 0.12,
+      "effective_weight": 0.12,
+      "status": "ok",
+      "evidence": "Xuất hiện mật độ cao các cụm từ chuyển ý khuôn mẫu hay gặp ở AI ('tóm lại', 'bên cạnh đó', 'đóng vai trò quan trọng', 'một cách toàn diện').",
+      "details": { "language": "vi", "marker_hits": 11, "hits_per_300_words": 18.97 }
+    },
+    {
+      "signal_name": "txt_deepseek_judge",
+      "display_name": "Đánh giá phong cách văn bản bổ trợ (DeepSeek)",
+      "target_axis": "ai",
+      "value": 0.72,
+      "weight": 0.4,
+      "effective_weight": 0.4,
+      "status": "ok",
+      "evidence": "Đánh giá ước lượng phong cách văn bản dựa trên mức độ khuôn mẫu và tính biến thiên câu.",
+      "details": { "chunks_analyzed": 1, "total_tokens": 350, "suspicious_span_count": 1, "edit_signs_count": 0 }
+    }
+  ],
+  "explanation": "Kết quả ước lượng tổng hợp từ nhiều tín hiệu độc lập cho thấy cần đối chiếu thêm nguồn gốc tệp và bối cảnh thực tế. Đây là ước lượng xác suất, không phải bằng chứng pháp lý.",
+  "remediation": [
+    {
+      "title": "Đối chiếu tệp gốc và lịch sử chỉnh sửa",
+      "description": "Yêu cầu nguồn cung cấp tệp gốc chưa qua nén hoặc kiểm tra lịch sử phiên bản để xác minh thêm.",
+      "priority": "high"
+    },
+    {
+      "title": "Kiểm chứng chéo bằng nguồn độc lập",
+      "description": "Kết hợp tìm kiếm ảnh ngược, kiểm tra trích dẫn và bối cảnh thực tế trước khi đưa ra kết luận.",
+      "priority": "medium"
+    }
+  ],
+  "limitations": [
+    "Văn bản hành chính, pháp lý hoặc báo cáo kỹ thuật của con người cũng thường có độ dài câu khá đều nhau.",
+    "Bài viết lặp lại thuật ngữ chuyên ngành hoặc do người không phải bản ngữ viết có thể cho độ đa dạng từ vựng thấp tự nhiên.",
+    "Hợp đồng, biểu mẫu chuẩn hóa hoặc giáo trình liệt kê có cấu trúc lặp tự nhiên."
+  ],
+  "suspicious_spans": [
+    {
+      "start": 0,
+      "end": 120,
+      "reason": "Đoạn văn sử dụng nhiều cụm từ nối khuôn mẫu và cấu trúc lập luận cân đối.",
+      "severity": "medium"
+    }
+  ],
+  "artifacts": [],
+  "error_code": null,
+  "created_at": "2026-11-25T17:32:07Z",
+  "completed_at": "2026-11-25T17:32:07Z"
+}
+```
