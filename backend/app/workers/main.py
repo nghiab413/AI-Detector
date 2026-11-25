@@ -5,13 +5,19 @@ from typing import Any, ClassVar
 
 import structlog
 from arq import cron
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, register_redacted_secrets
+from app.core.rate_limit import create_redis_client
 from app.db.session import create_engine_from_settings
+from app.services.analysis_cache import RedisAnalysisCache
+from app.services.deepseek import HttpDeepSeekClient, RedisTokenBudgetTracker
+from app.services.document_scoring import DocumentScoringReport
 from app.services.queue import build_arq_redis_settings
 from app.services.storage import StorageService
+from app.workers.analysis_task import process_analysis_job
 from app.workers.tasks import process_file_validation, run_scheduled_cleanup
 
 logger = structlog.get_logger(__name__)
@@ -30,6 +36,21 @@ async def validate_and_extract_file(
     )
 
 
+async def run_analysis_job(
+    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+    analysis_id: str,
+) -> str:
+    """arq task wrapper executing image forensics or document scoring & report explanation."""
+    return await process_analysis_job(
+        analysis_id=uuid.UUID(analysis_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+        deepseek_client=ctx["deepseek"],
+        analysis_cache=ctx["analysis_cache"],
+    )
+
+
 async def run_storage_cleanup(
     ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
 ) -> dict[str, int]:
@@ -42,22 +63,32 @@ async def run_storage_cleanup(
 
 
 async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
-    """Initialize DB engine, StorageService, and redacted logging for the worker."""
+    """Initialize DB engine, Redis cache/budget, StorageService, and DeepSeek client."""
     settings = get_settings()
     configure_logging(settings.log_level)
     register_redacted_secrets(settings.secret_values())
     engine = create_engine_from_settings(settings)
+    redis_client = create_redis_client(settings, db=1)
+    budget = RedisTokenBudgetTracker(
+        redis_client, daily_limit=settings.deepseek_daily_token_budget_per_user
+    )
     ctx["settings"] = settings
     ctx["engine"] = engine
+    ctx["redis"] = redis_client
     ctx["session_factory"] = async_sessionmaker(
         bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
     )
     ctx["storage"] = StorageService(settings)
+    ctx["deepseek"] = HttpDeepSeekClient.from_settings(settings, budget_tracker=budget)
+    ctx["analysis_cache"] = RedisAnalysisCache[DocumentScoringReport](redis_client)
     logger.info("worker_started", role=settings.app_role)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
-    """Dispose worker DB engine cleanly."""
+    """Dispose worker DB engine and Redis client cleanly."""
+    redis_client: Redis | None = ctx.get("redis")
+    if redis_client is not None:
+        await redis_client.aclose()
     engine: AsyncEngine | None = ctx.get("engine")
     if engine is not None:
         await engine.dispose()
@@ -72,12 +103,15 @@ def _worker_redis_settings() -> Any:  # arq expects RedisSettings class attribut
 class WorkerSettings:
     """arq worker configuration loaded by `arq app.workers.main.WorkerSettings`."""
 
-    functions: ClassVar[list[Any]] = [validate_and_extract_file]  # arq expects heterogeneous fns
+    functions: ClassVar[list[Any]] = [
+        validate_and_extract_file,
+        run_analysis_job,
+    ]  # arq expects heterogeneous fns
     cron_jobs: ClassVar[list[Any]] = [cron(run_storage_cleanup, minute=15)]  # arq CronJob list
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = _worker_redis_settings()
     max_jobs = 4
-    job_timeout = 60
+    job_timeout = 90
     max_tries = 2
     health_check_interval = 10
