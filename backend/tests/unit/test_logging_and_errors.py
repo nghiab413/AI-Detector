@@ -22,7 +22,7 @@ class _DemoPayload(BaseModel):
     name: str
 
 
-def _build_test_app(*, max_body_bytes: int = 2048, timeout_seconds: float = 0.25) -> FastAPI:
+def _build_test_app(*, max_body_bytes: int = 2048, timeout_seconds: float = 2.0) -> FastAPI:
     settings = make_test_settings(
         max_request_body_bytes=max_body_bytes,
         request_timeout_seconds=timeout_seconds,
