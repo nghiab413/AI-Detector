@@ -1,13 +1,15 @@
 """FastAPI app factory with core config, logging, middleware, auth, and DB/Redis lifespan."""
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi import FastAPI
 from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.analyses import analyses_router
 from app.api.auth import account_router, auth_router
+from app.api.chat import chat_router
 from app.api.files import files_router
 from app.api.health import router as health_router
 from app.core.config import Settings, get_settings
@@ -17,6 +19,13 @@ from app.core.middleware import register_middlewares
 from app.core.rate_limit import AuthRateLimiter, create_redis_client
 from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
+from app.services.chat import ConcurrentStreamLimiter
+from app.services.deepseek import (
+    DeepSeekClient,
+    HttpDeepSeekClient,
+    RedisTokenBudgetTracker,
+    TokenBudgetTracker,
+)
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
@@ -26,6 +35,9 @@ def create_app(
     *,
     redis_client: Redis | None = None,
     job_queue: JobQueueService | None = None,
+    deepseek_client: DeepSeekClient | None = None,
+    budget_tracker: TokenBudgetTracker | None = None,
+    db_session_factory: Callable[[], AbstractAsyncContextManager[AsyncSession]] | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
@@ -61,6 +73,12 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
+    active_budget: TokenBudgetTracker = budget_tracker or RedisTokenBudgetTracker(
+        active_redis, daily_limit=cfg.deepseek_daily_token_budget_per_user
+    )
+    active_deepseek: DeepSeekClient = deepseek_client or HttpDeepSeekClient.from_settings(
+        cfg, budget_tracker=active_budget
+    )
     application.state.settings = cfg
     application.state.redis = active_redis
     application.state.password_service = PasswordService(cfg)
@@ -68,6 +86,12 @@ def create_app(
     application.state.auth_rate_limiter = AuthRateLimiter(active_redis, cfg)
     application.state.storage_service = StorageService(cfg)
     application.state.job_queue_service = active_queue
+    application.state.deepseek_budget_tracker = active_budget
+    application.state.deepseek_client = active_deepseek
+    application.state.chat_stream_limiter = ConcurrentStreamLimiter(
+        active_redis, max_concurrent=cfg.chat_max_concurrent_streams_per_user
+    )
+    application.state.db_session_factory = db_session_factory
 
     register_exception_handlers(application)
     register_middlewares(application, cfg)
@@ -76,6 +100,7 @@ def create_app(
     application.include_router(account_router, prefix="/api/v1")
     application.include_router(files_router, prefix="/api/v1")
     application.include_router(analyses_router, prefix="/api/v1")
+    application.include_router(chat_router, prefix="/api/v1")
     return application
 
 

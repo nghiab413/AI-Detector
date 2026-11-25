@@ -1,5 +1,7 @@
 """Shared FastAPI HTTP dependencies for authentication, CSRF, and service wiring."""
 
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from typing import Annotated
 
 from fastapi import Depends, Request, status
@@ -9,11 +11,13 @@ from app.core.config import Settings
 from app.core.exceptions import AppError
 from app.core.rate_limit import AuthRateLimiter
 from app.core.security import PasswordService, TokenService, constant_time_equals
-from app.db.session import get_db_session
+from app.db.session import get_db_session, get_session_factory
 from app.models.user import User
 from app.services.analyses import AnalysisService
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
+from app.services.chat import ChatService, ConcurrentStreamLimiter
+from app.services.deepseek import DeepSeekClient, TokenBudgetTracker
 from app.services.files import FileService
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
@@ -89,6 +93,36 @@ def get_analysis_service(request: Request) -> AnalysisService:
         audit=audit,
         queue=queue,
     )
+
+
+def get_chat_service(request: Request) -> ChatService:
+    """Assemble ChatService from initialized app-level singletons."""
+    settings: Settings = request.app.state.settings
+    rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
+    stream_limiter: ConcurrentStreamLimiter = request.app.state.chat_stream_limiter
+    deepseek_client: DeepSeekClient = request.app.state.deepseek_client
+    budget_tracker: TokenBudgetTracker | None = getattr(
+        request.app.state, "deepseek_budget_tracker", None
+    )
+    return ChatService(
+        settings=settings,
+        rate_limiter=rate_limiter,
+        stream_limiter=stream_limiter,
+        deepseek_client=deepseek_client,
+        budget_tracker=budget_tracker,
+    )
+
+
+def get_db_session_factory(
+    request: Request,
+) -> Callable[[], AbstractAsyncContextManager[AsyncSession]]:
+    """Return async session factory for background SSE persistence."""
+    override: Callable[[], AbstractAsyncContextManager[AsyncSession]] | None = getattr(
+        request.app.state, "db_session_factory", None
+    )
+    if override is not None:
+        return override
+    return get_session_factory()
 
 
 def verify_csrf(request: Request) -> None:
