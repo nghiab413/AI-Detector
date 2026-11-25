@@ -106,6 +106,16 @@ class Settings(BaseSettings):
     analyses_list_rate_limit: int = Field(default=60, ge=1, le=2000)
     analyses_get_rate_limit: int = Field(default=120, ge=1, le=5000)
 
+    # Chatbot SSE limits (04-api-spec & 06-security-spec)
+    chat_session_rate_limit: int = Field(default=20, ge=1, le=1000)
+    chat_session_window_seconds: int = Field(default=600, ge=1, le=86400)
+    chat_message_rate_limit: int = Field(default=10, ge=1, le=1000)
+    chat_message_window_seconds: int = Field(default=60, ge=1, le=3600)
+    chat_max_concurrent_streams_per_user: int = Field(default=2, ge=1, le=20)
+    chat_heartbeat_interval_seconds: float = Field(default=15.0, gt=0.05, le=60.0)
+    chat_stream_max_duration_seconds: float = Field(default=90.0, gt=0.2, le=300.0)
+    chat_history_max_tokens: int = Field(default=2400, ge=100, le=16000)
+
     # DeepSeek
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"

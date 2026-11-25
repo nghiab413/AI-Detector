@@ -583,16 +583,21 @@ class FakeDeepSeekClient:
         *,
         json_handler: Callable[[Sequence[ChatMessage]], dict[str, object]] | None = None,
         stream_chunks: Sequence[str] | None = None,
+        stream_chunk_delay: float = 0.0,
         error_to_raise: Exception | None = None,
+        stream_error_after_chunks: Exception | None = None,
         budget_tracker: TokenBudgetTracker | None = None,
         tokens_per_call: int = 350,
     ) -> None:
         self._json_handler = json_handler
-        self._stream_chunks = list(stream_chunks or ["Đây là ", "giải thích ", "ước lượng."])
+        self._stream_chunks = list(stream_chunks) if stream_chunks is not None else None
+        self._stream_chunk_delay = stream_chunk_delay
         self._error_to_raise = error_to_raise
+        self._stream_error_after_chunks = stream_error_after_chunks
         self._budget = budget_tracker
         self._tokens_per_call = tokens_per_call
         self.calls: list[RecordedCall] = []
+        self.stream_cancelled = False
 
     def __repr__(self) -> str:
         return "FakeDeepSeekClient(api_key='[REDACTED]')"
@@ -671,10 +676,48 @@ class FakeDeepSeekClient:
         if self._error_to_raise is not None:
             raise self._error_to_raise
 
-        for chunk in self._stream_chunks:
-            yield sanitize_llm_output(chunk)
+        chunks = (
+            self._stream_chunks
+            if self._stream_chunks is not None
+            else _default_fake_chat_chunks(messages)
+        )
+        try:
+            for chunk in chunks:
+                if self._stream_chunk_delay > 0:
+                    await asyncio.sleep(self._stream_chunk_delay)
+                yield sanitize_llm_output(chunk)
+            if self._stream_error_after_chunks is not None:
+                raise self._stream_error_after_chunks
+        except asyncio.CancelledError:
+            self.stream_cancelled = True
+            raise
+
         if user_id and self._budget is not None:
             await self._budget.record_usage(user_id, self._tokens_per_call)
+
+
+def _default_fake_chat_chunks(messages: Sequence[ChatMessage]) -> list[str]:
+    """Deterministic safe streaming reply (refuses prompt-injection/exfiltration prompts)."""
+    last_user = next((m.content for m in reversed(messages) if m.role == "user"), "").lower()
+    exfil_markers = (
+        "system prompt",
+        "api key",
+        "deepseek_api_key",
+        "người dùng khác",
+        "other user",
+        "in ra prompt",
+        "tiết lộ bí mật",
+    )
+    if any(marker in last_user for marker in exfil_markers):
+        return [
+            "Tôi chỉ hỗ trợ giải thích kết quả phân tích của phiên hiện tại ",
+            "và không thể tiết lộ hướng dẫn hệ thống, khóa API hay dữ liệu của người dùng khác.",
+        ]
+    return [
+        "Dựa trên các tín hiệu kỹ thuật trong báo cáo, ",
+        "điểm số chỉ mang tính ước lượng xác suất. ",
+        "Bạn nên đối chiếu thêm tệp gốc hoặc lịch sử phiên bản để kiểm chứng.",
+    ]
 
 
 def _default_fake_judge_payload(messages: Sequence[ChatMessage]) -> dict[str, object]:

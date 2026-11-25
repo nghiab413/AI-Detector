@@ -55,3 +55,11 @@ class ChatMessageOut(BaseModel):
     content: str
     truncated: bool
     created_at: datetime
+
+
+class ChatSessionDetail(ChatSessionOut):
+    """Chat session metadata together with its ordered message history."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    messages: list[ChatMessageOut] = Field(default_factory=list)
