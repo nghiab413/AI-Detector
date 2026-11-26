@@ -3,7 +3,7 @@
  * and single-flight 401 silent refresh via HttpOnly refresh cookie.
  */
 
-import type { ZodType, ZodTypeDef } from "zod";
+import type { ZodType } from "zod";
 import { translateErrorCode } from "../i18n/vi";
 import {
   type AnalysisResult,
@@ -208,7 +208,7 @@ async function rawApiFetch(path: string, options: RequestOptions): Promise<Respo
 async function apiRequest<T>(
   path: string,
   options: RequestOptions,
-  schema: ZodType<T, ZodTypeDef, unknown> | null,
+  schema: ZodType<T, unknown> | null,
 ): Promise<T> {
   let response = await rawApiFetch(path, options);
 

@@ -10,7 +10,7 @@ WORKDIR /build
 
 COPY pyproject.toml ./
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --upgrade pip \
+    && /opt/venv/bin/pip install --upgrade pip "setuptools>=78.1.1" \
     && /opt/venv/bin/pip install ".[dev]"
 
 FROM python:3.12-slim AS runtime
@@ -21,6 +21,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH"
 
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends libmagic1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 1000 appuser \
