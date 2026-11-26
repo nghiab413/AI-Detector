@@ -376,8 +376,8 @@ async def test_client_disconnect_cancels_upstream_and_persists_truncated(
 ) -> None:
     """Mid-stream disconnect cancels upstream DeepSeek task, saves truncated reply & frees slot."""
     fake_ds = FakeDeepSeekClient(
-        stream_chunks=["Phần 1. ", "Phần 2. ", "Phần 3 không kịp gửi.", "Phần 4."],
-        stream_chunk_delay=0.08,
+        stream_chunks=[f"Phần {i}. " for i in range(1, 13)],
+        stream_chunk_delay=0.15,
     )
     client, factory, cfg, redis_client = await chat_env_builder(
         deepseek_client=fake_ds,
