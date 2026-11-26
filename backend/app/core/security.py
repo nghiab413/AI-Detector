@@ -101,10 +101,17 @@ class PasswordService:
 
 
 class TokenService:
-    """JWT access token issuer/verifier with fixed HS256 and strict claim checks."""
+    """JWT access token issuer/verifier with fixed HS256, kid key rotation, and strict claims."""
 
     def __init__(self, settings: Settings) -> None:
         self._secret = settings.require_jwt_secret()
+        self._key_id = settings.jwt_key_id
+        self._prev_secret = (
+            settings.jwt_secret_prev.get_secret_value()
+            if settings.jwt_secret_prev is not None
+            else None
+        )
+        self._prev_key_id = settings.jwt_prev_key_id
         self._issuer = settings.jwt_issuer
         self._audience = settings.jwt_audience
         self._access_ttl_seconds = settings.jwt_access_ttl_minutes * 60
@@ -115,8 +122,29 @@ class TokenService:
         """Configured access token lifetime in seconds."""
         return self._access_ttl_seconds
 
+    @property
+    def active_key_id(self) -> str:
+        """Active signing key identifier embedded in JWT `kid` header."""
+        return self._key_id
+
+    def _candidate_secrets(self, kid: object) -> tuple[str, ...]:
+        """Resolve allowed keys matching `kid` for zero-downtime rotation."""
+        if kid is None:
+            if self._prev_secret is not None:
+                return (self._secret, self._prev_secret)
+            return (self._secret,)
+        if not isinstance(kid, str):
+            return ()
+        if kid == self._key_id:
+            return (self._secret,)
+        if self._prev_secret is not None and (
+            self._prev_key_id is None or kid == self._prev_key_id
+        ):
+            return (self._prev_secret,)
+        return ()
+
     def create_access_token(self, *, user_id: uuid.UUID, now: datetime | None = None) -> str:
-        """Issue a signed HS256 JWT containing all required claims."""
+        """Issue a signed HS256 JWT containing all required claims and active `kid` header."""
         issued = now or datetime.now(UTC)
         expires = issued + timedelta(seconds=self._access_ttl_seconds)
         payload = {
@@ -129,10 +157,17 @@ class TokenService:
             "jti": str(uuid.uuid4()),
             "typ": "access",
         }
-        return str(jwt.encode(payload, self._secret, algorithm=JWT_ALGORITHM))
+        return str(
+            jwt.encode(
+                payload,
+                self._secret,
+                algorithm=JWT_ALGORITHM,
+                headers={"kid": self._key_id},
+            )
+        )
 
     def verify_access_token(self, token: str) -> AccessTokenClaims:
-        """Verify JWT signature (HS256 only), required claims, and typ=='access'."""
+        """Verify JWT signature (HS256 only, supports `kid` rotation), required claims, and typ."""
         try:
             header = jwt.get_unverified_header(token)
         except InvalidTokenError as exc:
@@ -141,28 +176,39 @@ class TokenService:
         if header.get("alg") != JWT_ALGORITHM:
             raise ValueError("INVALID_ALGORITHM")
 
-        try:
-            payload = jwt.decode(
-                token,
-                self._secret,
-                algorithms=[JWT_ALGORITHM],
-                audience=self._audience,
-                issuer=self._issuer,
-                leeway=self._clock_skew,
-                options={
-                    "require": ["iss", "aud", "sub", "iat", "nbf", "exp", "jti", "typ"],
-                    "verify_signature": True,
-                    "verify_exp": True,
-                    "verify_nbf": True,
-                    "verify_iat": True,
-                    "verify_aud": True,
-                    "verify_iss": True,
-                },
-            )
-        except jwt.ExpiredSignatureError as exc:
-            raise ValueError("TOKEN_EXPIRED") from exc
-        except InvalidTokenError as exc:
-            raise ValueError("INVALID_TOKEN") from exc
+        candidates = self._candidate_secrets(header.get("kid"))
+        if not candidates:
+            raise ValueError("INVALID_TOKEN")
+
+        payload: dict[str, object] | None = None
+        last_exc: Exception | None = None
+        for secret in candidates:
+            try:
+                payload = jwt.decode(
+                    token,
+                    secret,
+                    algorithms=[JWT_ALGORITHM],
+                    audience=self._audience,
+                    issuer=self._issuer,
+                    leeway=self._clock_skew,
+                    options={
+                        "require": ["iss", "aud", "sub", "iat", "nbf", "exp", "jti", "typ"],
+                        "verify_signature": True,
+                        "verify_exp": True,
+                        "verify_nbf": True,
+                        "verify_iat": True,
+                        "verify_aud": True,
+                        "verify_iss": True,
+                    },
+                )
+                break
+            except jwt.ExpiredSignatureError as exc:
+                raise ValueError("TOKEN_EXPIRED") from exc
+            except InvalidTokenError as exc:
+                last_exc = exc
+
+        if payload is None:
+            raise ValueError("INVALID_TOKEN") from last_exc
 
         if payload.get("typ") != "access":
             raise ValueError("INVALID_TOKEN_TYPE")
@@ -171,8 +217,8 @@ class TokenService:
             user_id = uuid.UUID(str(payload["sub"]))
             jti = str(payload["jti"])
             uuid.UUID(jti)
-            issued_at = datetime.fromtimestamp(int(payload["iat"]), tz=UTC)
-            expires_at = datetime.fromtimestamp(int(payload["exp"]), tz=UTC)
+            issued_at = datetime.fromtimestamp(int(str(payload["iat"])), tz=UTC)
+            expires_at = datetime.fromtimestamp(int(str(payload["exp"])), tz=UTC)
         except (ValueError, KeyError, TypeError) as exc:
             raise ValueError("INVALID_CLAIMS") from exc
 

@@ -64,6 +64,9 @@ class Settings(BaseSettings):
 
     # Auth / JWT (required for API; omitted on worker for least privilege)
     jwt_secret: SecretStr | None = None
+    jwt_key_id: str = "k1"
+    jwt_secret_prev: SecretStr | None = None
+    jwt_prev_key_id: str | None = None
     jwt_issuer: str = "aidetector"
     jwt_audience: str = "aidetector-api"
     jwt_access_ttl_minutes: int = Field(default=15, ge=10, le=15)
@@ -145,7 +148,7 @@ class Settings(BaseSettings):
     forensics_total_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)
     forensics_max_working_dim: int = Field(default=2048, ge=256, le=4096)
 
-    @field_validator("jwt_secret")
+    @field_validator("jwt_secret", "jwt_secret_prev")
     @classmethod
     def validate_jwt_secret(cls, value: SecretStr | None) -> SecretStr | None:
         """Enforce >= 256-bit (32-character minimum) non-trivial JWT signing key when provided."""
@@ -224,6 +227,8 @@ class Settings(BaseSettings):
         ]
         if self.jwt_secret is not None:
             values.append(self.jwt_secret.get_secret_value())
+        if self.jwt_secret_prev is not None:
+            values.append(self.jwt_secret_prev.get_secret_value())
         return tuple(values)
 
 
