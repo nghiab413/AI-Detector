@@ -18,6 +18,8 @@ class User(Base):
         CheckConstraint("role IN ('user', 'admin')", name="role_valid"),
         CheckConstraint("system_role IN ('user', 'admin')", name="system_role_valid"),
         CheckConstraint("status IN ('active', 'locked', 'deleted')", name="status_valid"),
+        CheckConstraint("week_start IN ('auto', 'monday', 'sunday')", name="week_start_valid"),
+        CheckConstraint("week_start IN ('auto', 'monday', 'sunday')", name="week_start_valid"),
         CheckConstraint("daily_token_used >= 0", name="daily_token_used_non_negative"),
         Index("uq_users_email_lower", text("LOWER(email)"), unique=True),
     )
@@ -28,6 +30,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), nullable=False, server_default="user")
     system_role: Mapped[str] = mapped_column(String(16), nullable=False, server_default="user")
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     avatar_object_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     email_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -36,6 +39,7 @@ class User(Base):
         String(64), nullable=False, server_default="Asia/Ho_Chi_Minh"
     )
     locale: Mapped[str] = mapped_column(String(16), nullable=False, server_default="vi")
+    week_start: Mapped[str] = mapped_column(String(16), nullable=False, server_default="auto")
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="active")
     notification_prefs: Mapped[dict[str, object]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")

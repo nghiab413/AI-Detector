@@ -2,21 +2,27 @@
 
 from app.repositories.analysis_repository import AnalysisRepository
 from app.repositories.audit_repository import AuditRepository
+from app.repositories.auth_token_repository import AuthTokenRepository
 from app.repositories.base import ScopedRepository, ScopeViolationError
 from app.repositories.chat_repository import ChatRepository
 from app.repositories.file_repository import FileRepository
+from app.repositories.login_event_repository import LoginEventRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
+from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.workspace_access_repository import WorkspaceAccessRepository
 
 __all__ = [
     "AnalysisRepository",
     "AuditRepository",
+    "AuthTokenRepository",
     "ChatRepository",
     "FileRepository",
+    "LoginEventRepository",
     "RefreshTokenRepository",
     "ScopeViolationError",
     "ScopedRepository",
+    "SystemSettingsRepository",
     "UserRepository",
     "WorkspaceAccessRepository",
 ]

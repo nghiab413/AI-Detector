@@ -2,6 +2,12 @@
 
 from app.models.analysis import Analysis, AnalysisSignal
 from app.models.audit_log import AuditLog
+from app.models.auth_v2 import (
+    EmailVerificationToken,
+    LoginEvent,
+    PasswordResetToken,
+    SystemSetting,
+)
 from app.models.chat import ChatMessage, ChatSession
 from app.models.file import FileRecord
 from app.models.refresh_token import RefreshToken
@@ -14,8 +20,12 @@ __all__ = [
     "AuditLog",
     "ChatMessage",
     "ChatSession",
+    "EmailVerificationToken",
     "FileRecord",
+    "LoginEvent",
+    "PasswordResetToken",
     "RefreshToken",
+    "SystemSetting",
     "User",
     "Workspace",
     "WorkspaceMember",
