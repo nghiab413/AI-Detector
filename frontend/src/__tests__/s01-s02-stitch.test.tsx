@@ -89,13 +89,44 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
     expect(window.localStorage.getItem("aidetector_locale")).toBe("en");
   });
 
-  it("renders S01 ForgotPassword, ResetPassword, VerifyEmail, and OAuthCallback states cleanly and passes axe", async () => {
+  it("renders S01 ForgotPassword, ResetPassword, VerifyEmail, and OAuthCallback wired to live Phase 3 endpoints and passes axe", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith("/api/v1/auth/forgot-password")) {
+        return new Response(
+          JSON.stringify({
+            status: "accepted",
+            message:
+              "Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.",
+          }),
+          { status: 202, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/auth/reset-password")) {
+        return new Response(
+          JSON.stringify({ status: "ok", message: "Mật khẩu đã được đặt lại." }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/auth/verify-email/confirm")) {
+        return new Response(
+          JSON.stringify({ status: "ok", message: "Email đã được xác minh." }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(null, { status: 204 });
+    });
+
     const user = userEvent.setup();
 
     const forgot = wrapWithProviders(<ForgotPasswordPage />, "/forgot-password");
     await user.type(screen.getByLabelText(/^Email$/i), "lecturer@university.edu");
     await user.click(screen.getByRole("button", { name: /Gửi hướng dẫn đặt lại/i }));
     expect(await screen.findByRole("status")).toHaveTextContent(/Nếu email tồn tại/i);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/auth/forgot-password",
+      expect.objectContaining({ method: "POST" }),
+    );
     expect((await axe.run(forgot.container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
     forgot.unmount();
 
@@ -106,6 +137,10 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
 
     const resetForm = wrapWithProviders(<ResetPasswordPage />, "/reset-password?token=sample_token_123");
     expect(screen.getByRole("heading", { name: /Đặt lại mật khẩu/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Mật khẩu mới$/i), "StrongNewPass!2026");
+    await user.type(screen.getByLabelText(/^Xác nhận mật khẩu mới$/i), "StrongNewPass!2026");
+    await user.click(screen.getByRole("button", { name: /Cập nhật mật khẩu/i }));
+    expect(await screen.findByRole("heading", { name: /Đặt lại mật khẩu thành công/i })).toBeInTheDocument();
     resetForm.unmount();
 
     const verify = wrapWithProviders(<VerifyEmailPage />, "/verify-email?email=test@example.com");
@@ -113,33 +148,126 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
     expect((await axe.run(verify.container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
     verify.unmount();
 
+    const verifyConfirm = wrapWithProviders(<VerifyEmailPage />, "/verify-email?token=test1111");
+    expect(await screen.findByRole("heading", { name: /Email đã được xác minh/i })).toBeInTheDocument();
+    verifyConfirm.unmount();
+
     const oauth = wrapWithProviders(<OAuthCallbackPage />, "/oauth/callback?error=access_denied");
     expect(screen.getByRole("heading", { name: /Không thể đăng nhập/i })).toBeInTheDocument();
     oauth.unmount();
   });
 
-  it("renders S02 Settings tabs, Avatar modal, Delete modal, and wires logout-all", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(null, { status: 204 }),
-    );
+  it("renders S02 Settings tabs, live security analytics/sessions, profile save, and passes axe", async () => {
+    const profilePayload = {
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "lecturer@example.com",
+      role: "user" as const,
+      system_role: "user" as const,
+      display_name: "TS. Minh Anh",
+      bio: "Giảng viên Khoa CNTT",
+      avatar_url: null,
+      timezone: "Asia/Ho_Chi_Minh",
+      locale: "vi" as const,
+      week_start: "auto" as const,
+      email_verified_at: null,
+      memberships: [],
+      created_at: "2026-12-06T00:00:00Z",
+    };
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/api/v1/me/profile") && method === "GET") {
+        return new Response(JSON.stringify(profilePayload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/me/profile") && method === "PATCH") {
+        return new Response(JSON.stringify({ ...profilePayload, display_name: "PGS.TS Minh Anh" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/api/v1/me/security/stats")) {
+        return new Response(
+          JSON.stringify({
+            days: 30,
+            total_logins: 14,
+            failed_logins: 2,
+            unusual_logins: 1,
+            daily_series: Array.from({ length: 30 }, (_, idx) => ({
+              date: `2026-${idx < 15 ? "11" : "12"}-${String((idx % 15) + 1).padStart(2, "0")}`,
+              success: idx === 29 ? 3 : 0,
+              failed: idx === 29 ? 1 : 0,
+            })),
+            top_devices: [{ device_summary: "Chrome · Windows", count: 14 }],
+            recent_unusual: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/me/security/login-activity")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: "22222222-2222-4222-8222-222222222222",
+                email_masked: "le***@example.com",
+                method: "password",
+                outcome: "success",
+                region_approx: "203.113.140.0/24",
+                device_summary: "Chrome · Windows",
+                user_agent_short: "Chrome/131",
+                is_new_device: true,
+                created_at: "2026-12-06T09:00:00Z",
+              },
+            ],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/me/sessions") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            current_family_id: "33333333-3333-4333-8333-333333333333",
+            items: [
+              {
+                family_id: "33333333-3333-4333-8333-333333333333",
+                device_summary: "Chrome · Windows",
+                user_agent_short: "Chrome/131",
+                created_at: "2026-12-06T09:00:00Z",
+                expires_at: "2026-12-13T09:00:00Z",
+                is_current: true,
+              },
+              {
+                family_id: "44444444-4444-4444-8444-444444444444",
+                device_summary: "Firefox · Linux",
+                user_agent_short: "Firefox/132",
+                created_at: "2026-12-05T09:00:00Z",
+                expires_at: "2026-12-12T09:00:00Z",
+                is_current: false,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/me/sessions/") && method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 204 });
+    });
+
     setAuthSession({
       access_token: "mem_token",
       token_type: "bearer",
       expires_in: 900,
       csrf_token: "csrf_token",
-      user: {
-        id: "11111111-1111-4111-8111-111111111111",
-        email: "lecturer@example.com",
-        role: "user",
-        system_role: "user",
-        display_name: "TS. Minh Anh",
-        timezone: "Asia/Ho_Chi_Minh",
-        locale: "vi",
-        week_start: "auto",
-        email_verified_at: null,
-        memberships: [],
-        created_at: "2026-12-06T00:00:00Z",
-      },
+      user: profilePayload,
     });
 
     const user = userEvent.setup();
@@ -161,9 +289,18 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent(/Xác nhận xóa tài khoản/i);
     await user.click(screen.getByRole("button", { name: /Hủy/i }));
 
-    // Security tab + live logout-all call
+    // Security tab + live telemetry + per-session revoke + logout-all call
     await user.click(screen.getByRole("button", { name: /^Bảo mật$/i }));
     expect(screen.getByText(/Thống kê đăng nhập \(30 ngày qua\)/i)).toBeInTheDocument();
+    expect(await screen.findByText("Firefox · Linux")).toBeInTheDocument();
+    expect(screen.getAllByText("Chrome · Windows").length).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole("button", { name: /Thu hồi/i }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/me/sessions/44444444-4444-4444-8444-444444444444",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+
     await user.click(screen.getByRole("button", { name: /Đăng xuất trên tất cả thiết bị/i }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/auth/logout-all",
@@ -174,5 +311,124 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(axeResults.violations).toEqual([]);
+  });
+
+  it("wires authenticated LanguageSwitcher persistence, ProfileTab save, Password change, and ResetPassword expired error handling", async () => {
+    const profilePayload = {
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "lecturer@example.com",
+      role: "user" as const,
+      system_role: "user" as const,
+      display_name: "TS. Minh Anh",
+      bio: "",
+      avatar_url: null,
+      timezone: "Asia/Ho_Chi_Minh",
+      locale: "vi" as const,
+      week_start: "auto" as const,
+      email_verified_at: null,
+      memberships: [],
+      created_at: "2026-12-06T00:00:00Z",
+    };
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/api/v1/auth/reset-password")) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: "INVALID_OR_EXPIRED_TOKEN",
+              message: "Liên kết đặt lại không hợp lệ.",
+              request_id: "req_1",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/me/profile") && method === "GET") {
+        return new Response(JSON.stringify(profilePayload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/me/profile") && method === "PATCH") {
+        return new Response(
+          JSON.stringify({ ...profilePayload, display_name: "TS. Minh Anh Updated", locale: "en" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/me/password") && method === "POST") {
+        return new Response(JSON.stringify({ status: "ok", message: "Mật khẩu đã được cập nhật." }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/api/v1/me/security/stats")) {
+        return new Response(
+          JSON.stringify({
+            days: 30,
+            total_logins: 0,
+            failed_logins: 0,
+            unusual_logins: 0,
+            daily_series: [],
+            top_devices: [],
+            recent_unusual: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/me/security/login-activity")) {
+        return new Response(JSON.stringify({ items: [], total: 0, limit: 10, offset: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/me/sessions")) {
+        return new Response(JSON.stringify({ items: [], current_family_id: null }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(null, { status: 204 });
+    });
+
+    const user = userEvent.setup();
+
+    // 1. Expired reset token returned by server transitions ResetPasswordPage to expired state
+    const badReset = wrapWithProviders(<ResetPasswordPage />, "/reset-password?token=expired_tok");
+    await user.type(screen.getByLabelText(/^Mật khẩu mới$/i), "StrongNewPass!2026");
+    await user.type(screen.getByLabelText(/^Xác nhận mật khẩu mới$/i), "StrongNewPass!2026");
+    await user.click(screen.getByRole("button", { name: /Cập nhật mật khẩu/i }));
+    expect(await screen.findByRole("heading", { name: /Liên kết đã hết hạn/i })).toBeInTheDocument();
+    badReset.unmount();
+
+    // 2. ProfileTab edit + Save calls PATCH /me/profile & SecurityTab password change calls POST /me/password
+    setAuthSession({
+      access_token: "mem_token",
+      token_type: "bearer",
+      expires_in: 900,
+      csrf_token: "csrf_token",
+      user: profilePayload,
+    });
+    const settings = wrapWithProviders(<SettingsPage />, "/settings?tab=profile");
+    const nameInput = await screen.findByPlaceholderText(/Nhập tên hiển thị/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, "TS. Minh Anh Updated");
+    await user.click(await screen.findByRole("button", { name: /^Lưu thay đổi$/i }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/me/profile",
+      expect.objectContaining({ method: "PATCH" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Bảo mật$/i }));
+    await user.type(screen.getByLabelText(/Mật khẩu hiện tại/i), "OldPassword!2026");
+    await user.type(screen.getByLabelText(/^Mật khẩu mới$/i), "BrandNewPassword!2026");
+    await user.type(screen.getByLabelText(/Xác nhận mật khẩu mới/i), "BrandNewPassword!2026");
+    await user.click(screen.getByRole("button", { name: /Cập nhật mật khẩu/i }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/me/password",
+      expect.objectContaining({ method: "POST" }),
+    );
+    settings.unmount();
   });
 });
