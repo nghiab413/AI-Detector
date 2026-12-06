@@ -10,9 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.domain_errors import AppError
+from app.core.i18n import get_current_locale, normalize_locale
 from app.core.rate_limit import AuthRateLimiter
 from app.forensics.artifacts import StoredDerivedArtifact, sign_derived_artifacts
-from app.forensics.base import DISCLAIMER_VI
+from app.forensics.base import get_disclaimer
 from app.models.analysis import Analysis, AnalysisSignal
 from app.models.user import User
 from app.repositories.analysis_repository import AnalysisRepository
@@ -56,16 +57,37 @@ _SIGNAL_DISPLAY_NAMES: dict[str, str] = {
 }
 
 
+_SIGNAL_DISPLAY_NAMES_EN: dict[str, str] = {
+    "img_ai_metadata_sig": "AI Tool Signatures in Metadata",
+    "img_c2pa": "Content Credentials Authenticity (C2PA)",
+    "img_ela": "Error Level Analysis for AI Evidence (ELA)",
+    "img_frequency_spectrum": "Image Frequency Spectrum Analysis (FFT)",
+    "txt_burstiness": "Sentence Length Variation (Burstiness)",
+    "txt_lexical_diversity": "Lexical Diversity (MTLD / Root-TTR)",
+    "txt_structural_repetition": "Structural & Frame Repetition",
+    "txt_template_markers": "Template Transition Marker Density",
+    "txt_deepseek_judge": "Auxiliary Writing-Style Evaluation (DeepSeek)",
+    "doc_embedded_images": "AI Analysis of Embedded Document Images",
+}
+
+
+def get_signal_display_name(signal_name: str, locale: str | None = None) -> str:
+    """Return localized display label for a detection signal."""
+    lang = normalize_locale(locale or get_current_locale())
+    mapping = _SIGNAL_DISPLAY_NAMES_EN if lang == "en" else _SIGNAL_DISPLAY_NAMES
+    return mapping.get(signal_name, signal_name)
+
+
 def _decimal_to_float(val: object) -> float | None:
     if val is None:
         return None
     return float(str(val))
 
 
-def _map_signal(row: AnalysisSignal) -> SignalOut:
+def _map_signal(row: AnalysisSignal, *, locale: str | None = None) -> SignalOut:
     return SignalOut(
         signal_name=row.signal_name,
-        display_name=_SIGNAL_DISPLAY_NAMES.get(row.signal_name, row.signal_name),
+        display_name=get_signal_display_name(row.signal_name, locale=locale),
         target_axis=cast(SignalAxis, row.target_axis),
         value=_decimal_to_float(row.value),
         weight=float(row.weight),
@@ -150,6 +172,7 @@ class AnalysisService:
     async def _serialize_analysis(
         self, session: AsyncSession, *, analysis: Analysis, owner_id: uuid.UUID
     ) -> AnalysisResult:
+        locale = get_current_locale()
         sig_rows = await self._analyses.list_signals_scoped(
             session, analysis_id=analysis.id, owner_id=owner_id
         )
@@ -175,8 +198,8 @@ class AnalysisService:
             ai_probability=_decimal_to_float(analysis.ai_probability),
             confidence=_decimal_to_float(analysis.confidence),
             verdict_level=cast(VerdictLevel | None, analysis.verdict_level),
-            disclaimer=DISCLAIMER_VI,
-            signals=[_map_signal(row) for row in sig_rows],
+            disclaimer=get_disclaimer(locale),
+            signals=[_map_signal(row, locale=locale) for row in sig_rows],
             explanation=analysis.explanation,
             remediation=remediation,
             limitations=list(analysis.limitations or []),
@@ -255,10 +278,13 @@ class AnalysisService:
         result = await self._serialize_analysis(session, analysis=new_analysis, owner_id=user.id)
         return result, True
 
-    async def enqueue_analysis(self, analysis_id: uuid.UUID) -> None:
+    async def enqueue_analysis(
+        self, analysis_id: uuid.UUID, *, output_language: str | None = None
+    ) -> None:
         """Enqueue analysis job on `analysis` queue after caller transaction commits."""
         if self._queue is not None:
-            await self._queue.enqueue_analysis(str(analysis_id))
+            lang = normalize_locale(output_language or get_current_locale())
+            await self._queue.enqueue_analysis(str(analysis_id), output_language=lang)
 
     async def get_analysis(
         self, session: AsyncSession, *, user: User, analysis_id: uuid.UUID

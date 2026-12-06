@@ -10,12 +10,21 @@ from numpy.typing import NDArray
 from PIL import Image, ImageFile
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.i18n import normalize_locale
+
 Image.MAX_IMAGE_PIXELS = 25_000_000
 ImageFile.LOAD_TRUNCATED_IMAGES = False
 
 DISCLAIMER_VI = "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý."
+DISCLAIMER_EN = "Results are probabilistic estimates only, not legal proof."
 MAX_META_STR_LEN = 512
 MAX_DETAILS_ITEMS = 64
+
+
+def get_disclaimer(locale: str | None = None) -> str:
+    """Return localized legal/probabilistic disclaimer (`vi` or `en`)."""
+    return DISCLAIMER_EN if normalize_locale(locale) == "en" else DISCLAIMER_VI
+
 
 SignalAxis = Literal["ai"]
 SignalStatus = Literal["ok", "n/a", "error"]

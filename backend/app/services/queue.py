@@ -5,6 +5,7 @@ from typing import Literal
 from arq.connections import ArqRedis, RedisSettings, create_pool
 
 from app.core.config import Settings
+from app.core.i18n import DEFAULT_LOCALE, normalize_locale
 
 QueueName = Literal["analysis", "default"]
 
@@ -63,11 +64,15 @@ class JobQueueService:
             job_id=f"validate:{file_id}",
         )
 
-    async def enqueue_analysis(self, analysis_id: str) -> str | None:
+    async def enqueue_analysis(
+        self, analysis_id: str, *, output_language: str = DEFAULT_LOCALE
+    ) -> str | None:
         """Enqueue an analysis job for worker-side AI forensics/scoring on `analysis` queue."""
+        lang = normalize_locale(output_language)
         return await self.enqueue(
             "run_analysis_job",
             analysis_id,
+            lang,
             queue="analysis",
             job_id=f"analyze:{analysis_id}",
         )
@@ -80,6 +85,7 @@ class JobQueueService:
         template_name: str,
         context: dict[str, object],
         text_fallback: str | None = None,
+        locale: str | None = None,
     ) -> str | None:
         """Enqueue an outgoing templated email on the `default` queue."""
         return await self.enqueue(
@@ -89,6 +95,7 @@ class JobQueueService:
             template_name,
             context,
             text_fallback,
+            locale,
             queue="default",
         )
 

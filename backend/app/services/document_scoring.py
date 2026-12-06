@@ -4,6 +4,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.i18n import normalize_locale
 from app.forensics.base import DISCLAIMER_VI, SignalResult, VerdictLevel
 from app.schemas.analysis import SuspiciousSpanOut
 from app.schemas.extraction import ExtractedDocx, ExtractedPdf
@@ -58,8 +59,11 @@ async def score_document(
     algorithm_version: str = "2.0",
     embedded_images: list[bytes] | None = None,
     cache: AnalysisCache[DocumentScoringReport] | None = None,
+    output_language: str = "vi",
 ) -> DocumentScoringReport:
     """Evaluate a PDF or DOCX document on the AI axis with owner-scoped content-hash caching."""
+    lang = normalize_locale(output_language)
+    cache_algo_version = algorithm_version if lang == "vi" else f"{algorithm_version}:{lang}"
     text, file_category = _extract_plain_text(doc)
     content_sha256 = doc.sha256 or compute_content_sha256(text)
 
@@ -67,7 +71,7 @@ async def score_document(
         cached = await cache.get(
             owner_id=owner_id,
             content_sha256=content_sha256,
-            algorithm_version=algorithm_version,
+            algorithm_version=cache_algo_version,
             model_cls=DocumentScoringReport,
         )
         if cached is not None:
@@ -82,6 +86,7 @@ async def score_document(
         text,
         client=deepseek_client,
         user_id=user_id_str,
+        output_language=lang,
     )
 
     all_signals = [
@@ -93,6 +98,7 @@ async def score_document(
         all_signals,
         file_category=file_category,
         context=AggregationContext(word_count=local.word_count, language=local.language),
+        output_language=lang,
     )
     report = DocumentScoringReport(
         content_sha256=content_sha256,
@@ -116,7 +122,7 @@ async def score_document(
         await cache.set(
             owner_id=owner_id,
             content_sha256=content_sha256,
-            algorithm_version=algorithm_version,
+            algorithm_version=cache_algo_version,
             report=report,
         )
     return report

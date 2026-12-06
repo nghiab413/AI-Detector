@@ -20,6 +20,7 @@ class CreateAnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     file_id: uuid.UUID
+    output_language: Literal["vi", "en"] | None = None
 
 
 class SignalOut(BaseModel):

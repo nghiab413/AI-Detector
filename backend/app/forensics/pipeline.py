@@ -6,9 +6,9 @@ from collections.abc import Sequence
 
 import structlog
 
+from app.core.i18n import normalize_locale
 from app.forensics.aggregator import aggregate_image_signals
 from app.forensics.base import (
-    DISCLAIMER_VI,
     DerivedOverlay,
     ForensicsSignal,
     ForensicsThresholds,
@@ -16,6 +16,7 @@ from app.forensics.base import (
     ImageForensicsReport,
     SignalOutcome,
     SignalResult,
+    get_disclaimer,
     load_forensics_context,
 )
 from app.forensics.c2pa import C2paSignal
@@ -109,8 +110,10 @@ async def run_image_forensics(
     per_signal_timeout: float = 8.0,
     total_timeout: float = 25.0,
     max_working_dim: int = 2048,
+    output_language: str = "vi",
 ) -> ImageForensicsReport:
     """Run all local image forensics signals with isolation, timeouts, and pure aggregation."""
+    lang = normalize_locale(output_language)
     pipeline_start = time.perf_counter()
     active_thresholds = thresholds or ForensicsThresholds()
     active_signals = list(signals) if signals is not None else default_image_signals()
@@ -134,7 +137,11 @@ async def run_image_forensics(
                     value=None,
                     weight=sig.default_weight,
                     status="error",
-                    evidence="Hết giới hạn thời gian tổng của phiên phân tích ảnh.",
+                    evidence=(
+                        "Total image analysis time limit exceeded."
+                        if lang == "en"
+                        else "Hết giới hạn thời gian tổng của phiên phân tích ảnh."
+                    ),
                     details={"error_type": "PipelineTimeout"},
                     duration_ms=0,
                 )
@@ -154,6 +161,7 @@ async def run_image_forensics(
         is_animated=ctx.is_animated,
         format_name=ctx.format_name,
         thresholds=active_thresholds,
+        output_language=lang,
     )
     total_ms = max(0, int((time.perf_counter() - pipeline_start) * 1000))
     return ImageForensicsReport(
@@ -163,6 +171,6 @@ async def run_image_forensics(
         confidence=aggregated.confidence,
         verdict_level=aggregated.verdict_level,
         limitations=aggregated.limitations,
-        disclaimer=DISCLAIMER_VI,
+        disclaimer=get_disclaimer(lang),
         total_duration_ms=total_ms,
     )

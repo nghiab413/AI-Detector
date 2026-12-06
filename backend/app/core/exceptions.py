@@ -10,6 +10,13 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.domain_errors import AppError
+from app.core.i18n import (
+    DEFAULT_LOCALE,
+    normalize_locale,
+    parse_accept_language,
+    translate_error_message,
+    translate_validation_detail,
+)
 from app.schemas.common import ErrorBody, ErrorDetail, ErrorResponse
 
 __all__ = ["AppError", "register_exception_handlers"]
@@ -36,6 +43,13 @@ def _request_id(request: Request) -> str:
     return str(rid) if rid else "unknown"
 
 
+def _request_locale(request: Request) -> str:
+    state_locale = getattr(request.state, "locale", None)
+    if isinstance(state_locale, str) and state_locale:
+        return normalize_locale(state_locale)
+    return parse_accept_language(request.headers.get("Accept-Language"), default=DEFAULT_LOCALE)
+
+
 def _error_json(
     *,
     request: Request,
@@ -47,6 +61,7 @@ def _error_json(
     clear_cookies: tuple[tuple[str, str], ...] = (),
 ) -> JSONResponse:
     rid = _request_id(request)
+    locale = _request_locale(request)
     payload = ErrorResponse(
         error=ErrorBody(
             code=code,
@@ -55,7 +70,7 @@ def _error_json(
             details=details,
         )
     )
-    response_headers = {"X-Request-ID": rid}
+    response_headers = {"X-Request-ID": rid, "Content-Language": locale}
     if headers:
         response_headers.update(headers)
     response = JSONResponse(
@@ -74,27 +89,45 @@ def _error_json(
     return response
 
 
-def _extract_validation_details(errors: Any) -> list[ErrorDetail]:  # Pydantic error list is untyped
+# Pydantic error list is untyped
+def _extract_validation_details(errors: Any, *, locale: str) -> list[ErrorDetail]:
     details: list[ErrorDetail] = []
     for err in errors:
         loc = err.get("loc", ())
         field_parts = [str(part) for part in loc if part not in ("body", "query", "path")]
         field_name = ".".join(field_parts) if field_parts else None
-        msg = str(err.get("msg", "Giá trị không hợp lệ."))
+        err_type = str(err.get("type", "default"))
+        ctx_raw = err.get("ctx")
+        ctx = ctx_raw if isinstance(ctx_raw, dict) else None
+        raw_msg = str(err.get("msg", ""))
+        msg = translate_validation_detail(
+            err_type=err_type,
+            ctx=ctx,
+            locale=locale,
+            fallback=raw_msg or None,
+        )
         details.append(ErrorDetail(field=field_name, message=msg))
     return details
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """Attach unified safe error handlers that never leak internals."""
+    """Attach unified safe error handlers with localized messages (`vi`/`en`)."""
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+        locale = _request_locale(request)
+        localized = translate_error_message(
+            code=exc.code,
+            locale=locale,
+            message_key=exc.message_key,
+            message_params=exc.message_params,
+            fallback=exc.message,
+        )
         return _error_json(
             request=request,
             status_code=exc.status_code,
             code=exc.code,
-            message=exc.message,
+            message=localized,
             details=exc.details,
             headers=exc.headers,
             clear_cookies=exc.clear_cookies,
@@ -104,31 +137,42 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_request_validation(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        locale = _request_locale(request)
         return _error_json(
             request=request,
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             code="VALIDATION_ERROR",
-            message="Dữ liệu đầu vào không hợp lệ.",
-            details=_extract_validation_details(exc.errors()),
+            message=translate_error_message(
+                code="VALIDATION_ERROR",
+                locale=locale,
+                fallback="Dữ liệu đầu vào không hợp lệ.",
+            ),
+            details=_extract_validation_details(exc.errors(), locale=locale),
         )
 
     @app.exception_handler(ValidationError)
     async def handle_pydantic_validation(request: Request, exc: ValidationError) -> JSONResponse:
+        locale = _request_locale(request)
         return _error_json(
             request=request,
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             code="VALIDATION_ERROR",
-            message="Dữ liệu đầu vào không hợp lệ.",
-            details=_extract_validation_details(exc.errors()),
+            message=translate_error_message(
+                code="VALIDATION_ERROR",
+                locale=locale,
+                fallback="Dữ liệu đầu vào không hợp lệ.",
+            ),
+            details=_extract_validation_details(exc.errors(), locale=locale),
         )
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        locale = _request_locale(request)
         code = _STATUS_TO_CODE.get(exc.status_code, "HTTP_ERROR")
-        message = (
-            "Không tìm thấy tài nguyên."
-            if exc.status_code == status.HTTP_404_NOT_FOUND
-            else "Yêu cầu không hợp lệ."
+        message = translate_error_message(
+            code=code,
+            locale=locale,
+            fallback="Yêu cầu không hợp lệ.",
         )
         return _error_json(
             request=request,
@@ -139,6 +183,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        locale = _request_locale(request)
         logger.error(
             "unhandled_exception",
             error_type=type(exc).__name__,
@@ -149,5 +194,9 @@ def register_exception_handlers(app: FastAPI) -> None:
             request=request,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             code="INTERNAL_ERROR",
-            message="Đã xảy ra lỗi hệ thống nội bộ.",
+            message=translate_error_message(
+                code="INTERNAL_ERROR",
+                locale=locale,
+                fallback="Đã xảy ra lỗi hệ thống nội bộ.",
+            ),
         )

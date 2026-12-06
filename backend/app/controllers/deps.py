@@ -20,6 +20,7 @@ from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
 from app.core.config import Settings
 from app.core.exceptions import AppError
+from app.core.i18n import normalize_locale, parse_accept_language, set_current_locale
 from app.core.policy import (
     AccessScope,
     Permission,
@@ -240,7 +241,19 @@ async def get_current_user(
         ) from exc
 
     auth_service = _build_auth_service(request)
-    return await auth_service.get_active_user(session, user_id=claims.user_id)
+    user = await auth_service.get_active_user(session, user_id=claims.user_id)
+    if not request.headers.get("Accept-Language"):
+        resolved = normalize_locale(user.locale)
+        request.state.locale = resolved
+        set_current_locale(resolved)
+    else:
+        header_locale = parse_accept_language(
+            request.headers.get("Accept-Language"),
+            default=user.locale,
+        )
+        request.state.locale = header_locale
+        set_current_locale(header_locale)
+    return user
 
 
 def require(

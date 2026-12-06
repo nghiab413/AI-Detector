@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.domain_errors import AppError
+from app.core.i18n import get_current_locale, normalize_locale
 from app.core.rate_limit import AuthRateLimiter
 from app.forensics.base import sanitize_text
 from app.models.analysis import Analysis, AnalysisSignal
@@ -164,13 +165,17 @@ def build_chat_prompt_messages(
     history: Sequence[tuple[str, str]],
     user_question: str,
     history_max_tokens: int = 2400,
+    output_language: str = "vi",
 ) -> tuple[list[ChatMessage], str]:
     """Build nonce-hardened prompt messages with trimmed history and wrapped untrusted data."""
+    lang = normalize_locale(output_language)
     nonce = generate_nonce()
-    system_prompt = build_chat_system_prompt(nonce)
+    system_prompt = build_chat_system_prompt(nonce, output_language=lang)
 
     summary_json = json.dumps(analysis_summary, ensure_ascii=False)
-    wrapped_summary = wrap_untrusted_content(summary_json, max_chars=8_000, nonce=nonce)
+    wrapped_summary = wrap_untrusted_content(
+        summary_json, max_chars=8_000, nonce=nonce, output_language=lang
+    )
 
     max_history_chars = max(300, history_max_tokens * 3)
     kept_rev: list[ChatMessage] = []
@@ -187,12 +192,19 @@ def build_chat_prompt_messages(
         typed_role = "user" if role == "user" else "assistant"
         kept_rev.append(ChatMessage(role=typed_role, content=safe_turn))
 
-    wrapped_question = wrap_untrusted_content(user_question, max_chars=2_000, nonce=nonce)
+    wrapped_question = wrap_untrusted_content(
+        user_question, max_chars=2_000, nonce=nonce, output_language=lang
+    )
+    summary_prefix = (
+        "Analysis result summary bound to this session:"
+        if lang == "en"
+        else "Tóm tắt kết quả phân tích gắn với phiên này:"
+    )
     messages: list[ChatMessage] = [
         ChatMessage(role="system", content=system_prompt),
         ChatMessage(
             role="user",
-            content=f"Tóm tắt kết quả phân tích gắn với phiên này:\n{wrapped_summary.wrapped_text}",
+            content=f"{summary_prefix}\n{wrapped_summary.wrapped_text}",
         ),
         *reversed(kept_rev),
         ChatMessage(role="user", content=wrapped_question.wrapped_text),
@@ -208,6 +220,7 @@ class PreparedChatStream:
     owner_id: uuid.UUID
     prompt_messages: list[ChatMessage]
     nonce: str
+    output_language: str = "vi"
 
 
 class _StreamDoneSentinel:
@@ -436,18 +449,21 @@ class ChatService:
             await self._stream_limiter.release(user.id)
             raise
 
+        lang = normalize_locale(get_current_locale())
         summary = build_analysis_context_summary(analysis, signals)
         prompt_messages, nonce = build_chat_prompt_messages(
             analysis_summary=summary,
             history=history_pairs,
             user_question=payload.content,
             history_max_tokens=self._settings.chat_history_max_tokens,
+            output_language=lang,
         )
         return PreparedChatStream(
             session_id=chat_session.id,
             owner_id=user.id,
             prompt_messages=prompt_messages,
             nonce=nonce,
+            output_language=lang,
         )
 
     async def release_stream_slot(self, owner_id: uuid.UUID) -> None:
@@ -555,7 +571,7 @@ class ChatService:
                             truncated=True,
                         )
                         persisted = True
-                    code, msg = _map_stream_error(item)
+                    code, msg = _map_stream_error(item, output_language=prepared.output_language)
                     logger.warning(
                         "chat_stream_upstream_error",
                         session_id=str(prepared.session_id),
@@ -601,11 +617,16 @@ class ChatService:
                         },
                     )
             elif not await is_disconnected():
+                empty_msg = (
+                    "Assistant did not receive a reply; please try again shortly."
+                    if prepared.output_language == "en"
+                    else "Trợ lý chưa nhận được phản hồi, vui lòng thử lại sau ít phút."
+                )
                 yield format_sse_event(
                     "error",
                     {
                         "code": "UPSTREAM_UNAVAILABLE",
-                        "message": "Trợ lý chưa nhận được phản hồi, vui lòng thử lại sau ít phút.",
+                        "message": empty_msg,
                     },
                 )
         except (asyncio.CancelledError, GeneratorExit):
@@ -630,15 +651,24 @@ class ChatService:
                 await self._stream_limiter.release(prepared.owner_id)
 
 
-def _map_stream_error(exc: Exception) -> tuple[str, str]:
+def _map_stream_error(exc: Exception, *, output_language: str = "vi") -> tuple[str, str]:
+    lang = normalize_locale(output_language)
     if isinstance(exc, DeepSeekBudgetExceededError):
         return "TOKEN_BUDGET_EXCEEDED", str(exc)
     if isinstance(exc, DeepSeekTimeoutError | DeepSeekCircuitOpenError | DeepSeekError):
         return (
             "UPSTREAM_UNAVAILABLE",
-            "Trợ lý tạm thời bận hoặc quá tải, vui lòng thử lại sau ít phút.",
+            (
+                "Assistant is temporarily busy or overloaded; please try again shortly."
+                if lang == "en"
+                else "Trợ lý tạm thời bận hoặc quá tải, vui lòng thử lại sau ít phút."
+            ),
         )
     return (
         "UPSTREAM_UNAVAILABLE",
-        "Trợ lý tạm thời gặp sự cố kết nối, vui lòng thử lại sau.",
+        (
+            "Assistant encountered a temporary connection issue; please try again shortly."
+            if lang == "en"
+            else "Trợ lý tạm thời gặp sự cố kết nối, vui lòng thử lại sau."
+        ),
     )

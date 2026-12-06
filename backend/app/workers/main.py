@@ -25,7 +25,8 @@ logger = structlog.get_logger(__name__)
 
 
 async def validate_and_extract_file(
-    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
     file_id: str,
 ) -> str:
     """arq task wrapper that validates and extracts an uploaded file."""
@@ -38,8 +39,10 @@ async def validate_and_extract_file(
 
 
 async def run_analysis_job(
-    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
     analysis_id: str,
+    output_language: str = "vi",
 ) -> str:
     """arq task wrapper executing image forensics or document scoring & report explanation."""
     return await process_analysis_job(
@@ -49,11 +52,13 @@ async def run_analysis_job(
         settings=ctx["settings"],
         deepseek_client=ctx["deepseek"],
         analysis_cache=ctx["analysis_cache"],
+        output_language=output_language,
     )
 
 
 async def run_storage_cleanup(
-    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
 ) -> dict[str, int]:
     """arq cron job removing stale pending uploads, TTL-expired files, and orphans."""
     return await run_scheduled_cleanup(
@@ -64,12 +69,14 @@ async def run_storage_cleanup(
 
 
 async def send_email_job(
-    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
     to_email: str,
     subject: str,
     template_name: str,
     context: dict[str, object],
     text_fallback: str | None = None,
+    locale: str | None = None,
 ) -> str:
     """arq task delivering a templated email via MailerService on the `default` queue."""
     mailer: MailerService = ctx["mailer"]
@@ -79,6 +86,7 @@ async def send_email_job(
         template_name=template_name,
         context=context,
         text_fallback=text_fallback,
+        locale=locale,
     )
     return "sent"
 

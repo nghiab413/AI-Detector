@@ -9,13 +9,23 @@ from typing import Protocol
 
 import aiosmtplib
 import structlog
-from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+from jinja2 import (
+    Environment,
+    FileSystemLoader,
+    StrictUndefined,
+    Template,
+    TemplateNotFound,
+    select_autoescape,
+)
 
 from app.core.config import Settings
+from app.core.i18n import DEFAULT_LOCALE, normalize_locale
 
 logger = structlog.get_logger(__name__)
 
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "emails"
+_LOCALE_FOLDER_MAP: dict[str, str] = {"vi": "vi", "en": "en"}
+_SAFE_TEMPLATE_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _CRLF_RE = re.compile(r"[\r\n\x00]+")
 _EMAIL_BASIC_RE = re.compile(r"^[^\s@\r\n]+@[^\s@\r\n]+\.[^\s@\r\n]+$")
 _ALLOWED_ACTION_SCHEMES = ("https://", "http://")
@@ -119,6 +129,27 @@ class MailerService:
             undefined=StrictUndefined,
         )
 
+    def _resolve_template(self, template_name: str, *, locale: str) -> tuple[Template, str]:
+        if "/" in template_name or "\\" in template_name or ".." in template_name:
+            raise ValueError("Template name must not contain path separators")
+        if not _SAFE_TEMPLATE_NAME_RE.match(template_name):
+            raise ValueError("Template name contains unsupported characters")
+
+        safe_locale = normalize_locale(locale, default=DEFAULT_LOCALE)
+        folder = _LOCALE_FOLDER_MAP[safe_locale]
+        candidates: list[tuple[str, str]] = [(f"{folder}/{template_name}", safe_locale)]
+        if safe_locale != DEFAULT_LOCALE:
+            default_folder = _LOCALE_FOLDER_MAP[DEFAULT_LOCALE]
+            candidates.append((f"{default_folder}/{template_name}", DEFAULT_LOCALE))
+        candidates.append((template_name, safe_locale))
+
+        for rel_path, resolved_locale in candidates:
+            try:
+                return self._env.get_template(rel_path), resolved_locale
+            except TemplateNotFound:
+                continue
+        raise TemplateNotFound(template_name)
+
     def render(
         self,
         *,
@@ -127,18 +158,18 @@ class MailerService:
         template_name: str,
         context: dict[str, object],
         text_fallback: str | None = None,
+        locale: str | None = None,
     ) -> RenderedEmail:
         """Validate recipient, neutralize header injection, and render autoescaped HTML."""
         clean_to = validate_recipient_email(to_email)
         clean_subject = sanitize_header_value(subject, max_len=180)
         if not clean_subject:
             raise ValueError("Email subject cannot be empty")
-        if "/" in template_name or "\\" in template_name or ".." in template_name:
-            raise ValueError("Template name must not contain path separators")
 
-        template = self._env.get_template(template_name)
+        safe_locale = normalize_locale(locale, default=DEFAULT_LOCALE)
+        template, resolved_locale = self._resolve_template(template_name, locale=safe_locale)
         safe_ctx = _sanitize_context(context)
-        html_body = template.render(subject=clean_subject, **safe_ctx)
+        html_body = template.render(subject=clean_subject, lang=resolved_locale, **safe_ctx)
         plain = text_fallback or str(safe_ctx.get("body", clean_subject))
         return RenderedEmail(
             to_email=clean_to,
@@ -155,14 +186,17 @@ class MailerService:
         template_name: str,
         context: dict[str, object],
         text_fallback: str | None = None,
+        locale: str | None = None,
     ) -> RenderedEmail:
         """Render and send a templated email, logging ONLY masked recipient & template name."""
+        safe_locale = normalize_locale(locale, default=DEFAULT_LOCALE)
         rendered = self.render(
             to_email=to_email,
             subject=subject,
             template_name=template_name,
             context=context,
             text_fallback=text_fallback,
+            locale=safe_locale,
         )
         msg = EmailMessage()
         from_name = sanitize_header_value(self._settings.smtp_from_name, max_len=80)
@@ -178,6 +212,7 @@ class MailerService:
             "email_sent",
             recipient_masked=mask_email(rendered.to_email),
             template=template_name,
+            locale=safe_locale,
             subject_len=len(rendered.subject),
         )
         return rendered

@@ -6,7 +6,8 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.forensics.base import DISCLAIMER_VI, SignalResult, VerdictLevel
+from app.core.i18n import normalize_locale
+from app.forensics.base import DISCLAIMER_VI, SignalResult, VerdictLevel, get_disclaimer
 from app.schemas.file import FileCategory
 
 
@@ -107,8 +108,10 @@ def aggregate_signals(
     *,
     file_category: FileCategory,
     context: AggregationContext | None = None,
+    output_language: str = "vi",
 ) -> AggregatedScore:
     """Pure, deterministic AI-only aggregation following docs/specs/05-detection-spec.md."""
+    lang = normalize_locale(output_language)
     ctx = context or AggregationContext()
     for sig in signals:
         _validate_signal_bounds(sig)
@@ -139,15 +142,25 @@ def aggregate_signals(
     if error_count > 0:
         penalty += 10.0 * error_count
         limitations.append(
-            f"Có {error_count} tín hiệu gặp lỗi xử lý; trọng số các tín hiệu còn lại đã được "
-            "chuẩn hóa tự động."
+            f"{error_count} signal(s) encountered processing errors; remaining signal weights "
+            "were normalized automatically."
+            if lang == "en"
+            else (
+                f"Có {error_count} tín hiệu gặp lỗi xử lý; trọng số các tín hiệu còn lại đã "
+                "được chuẩn hóa tự động."
+            )
         )
 
     if file_category in ("pdf", "docx") and ctx.word_count is not None and ctx.word_count < 150:
         penalty += 25.0
         limitations.append(
-            f"Văn bản ngắn ({ctx.word_count} từ, dưới ngưỡng khuyến nghị 150 từ) "
-            "làm giảm độ tin cậy của phân tích thống kê và ngữ nghĩa."
+            f"Short document ({ctx.word_count} words, below the 150-word recommendation) "
+            "reduces confidence in statistical and semantic analysis."
+            if lang == "en"
+            else (
+                f"Văn bản ngắn ({ctx.word_count} từ, dưới ngưỡng khuyến nghị 150 từ) "
+                "làm giảm độ tin cậy của phân tích thống kê và ngữ nghĩa."
+            )
         )
 
     if file_category == "image":
@@ -155,12 +168,21 @@ def aggregate_signals(
             min_dim = min(ctx.orig_width, ctx.orig_height)
             if min_dim < 32:
                 penalty += 35.0
-                limitations.append("Ảnh quá nhỏ nên không thể chạy các tín hiệu phân tích ảnh.")
+                limitations.append(
+                    "Image dimensions are too small to run visual forensics signals."
+                    if lang == "en"
+                    else "Ảnh quá nhỏ nên không thể chạy các tín hiệu phân tích ảnh."
+                )
             elif min_dim < 400:
                 penalty += 15.0
                 limitations.append(
-                    f"Độ phân giải ảnh thấp ({ctx.orig_width}x{ctx.orig_height} px) "
-                    "làm giảm độ tin cậy."
+                    f"Low image resolution ({ctx.orig_width}x{ctx.orig_height} px) "
+                    "reduces confidence."
+                    if lang == "en"
+                    else (
+                        f"Độ phân giải ảnh thấp ({ctx.orig_width}x{ctx.orig_height} px) "
+                        "làm giảm độ tin cậy."
+                    )
                 )
         if ctx.missing_exif:
             penalty += 10.0
@@ -170,7 +192,11 @@ def aggregate_signals(
     confidence = _clamp(base_conf - penalty, 5.0, 95.0)
     if not has_ai:
         confidence = min(confidence, 20.0)
-        limitations.append("Không đủ tín hiệu hợp lệ trên trục AI nên độ tin cậy bị hạ thấp.")
+        limitations.append(
+            "Insufficient valid signals on the AI axis, lowering confidence."
+            if lang == "en"
+            else "Không đủ tín hiệu hợp lệ trên trục AI nên độ tin cậy bị hạ thấp."
+        )
 
     if file_category == "image":
         by_name = {s.signal_name: s for s in signals}
@@ -197,5 +223,5 @@ def aggregate_signals(
         confidence=round(confidence, 2),
         verdict_level=verdict,
         limitations=_dedupe(limitations),
-        disclaimer=DISCLAIMER_VI,
+        disclaimer=get_disclaimer(lang),
     )

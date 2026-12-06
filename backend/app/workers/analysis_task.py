@@ -11,6 +11,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
+from app.core.i18n import normalize_locale
 from app.forensics.artifacts import persist_derived_overlays
 from app.forensics.base import SignalResult
 from app.forensics.pipeline import run_image_forensics
@@ -141,8 +142,10 @@ async def process_analysis_job(
     settings: Settings,
     deepseek_client: DeepSeekClient | None,
     analysis_cache: AnalysisCache[DocumentScoringReport] | None = None,
+    output_language: str = "vi",
 ) -> str:
     """Run complete image forensics or document scoring pipeline for an Analysis record."""
+    lang = normalize_locale(output_language)
     analysis_repo = AnalysisRepository()
     file_repo = FileRepository()
     async with session_factory() as session:
@@ -194,6 +197,7 @@ async def process_analysis_job(
                 per_signal_timeout=settings.forensics_signal_timeout_seconds,
                 total_timeout=settings.forensics_total_timeout_seconds,
                 max_working_dim=settings.forensics_max_working_dim,
+                output_language=lang,
             )
             await _set_progress(session_factory, analysis_id, 65)
 
@@ -234,6 +238,7 @@ async def process_analysis_job(
                 algorithm_version=algorithm_version,
                 embedded_images=embedded_imgs,
                 cache=analysis_cache,
+                output_language=lang,
             )
             await _set_progress(session_factory, analysis_id, 65)
 
@@ -254,6 +259,7 @@ async def process_analysis_job(
             signals=signals,
             limitations=limitations,
             user_id=str(owner_id),
+            output_language=lang,
         )
         await _set_progress(session_factory, analysis_id, 85)
 

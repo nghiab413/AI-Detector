@@ -8,6 +8,7 @@ from typing import Literal
 import structlog
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.i18n import normalize_locale
 from app.forensics.base import SignalResult, sanitize_text
 from app.schemas.analysis import SuspiciousSpanOut
 from app.services.deepseek import (
@@ -135,10 +136,15 @@ async def _evaluate_chunk(
     client: DeepSeekClient,
     user_id: str | None,
     sem: asyncio.Semaphore,
+    output_language: str = "vi",
 ) -> tuple[TextChunk, DeepSeekJudgeOutput, int]:
-    wrapped = wrap_untrusted_content(chunk.text, max_chars=24_000)
+    lang = normalize_locale(output_language)
+    wrapped = wrap_untrusted_content(chunk.text, max_chars=24_000, output_language=lang)
     messages = [
-        ChatMessage(role="system", content=build_judge_system_prompt(wrapped.nonce)),
+        ChatMessage(
+            role="system",
+            content=build_judge_system_prompt(wrapped.nonce, output_language=lang),
+        ),
         ChatMessage(role="user", content=wrapped.wrapped_text),
     ]
     async with sem:
@@ -159,15 +165,26 @@ async def evaluate_deepseek_judge(
     user_id: str | None = None,
     weight: float = DEFAULT_JUDGE_WEIGHT,
     max_concurrency: int = 3,
+    output_language: str = "vi",
 ) -> DeepSeekJudgeResult:
     """Run DeepSeek as ONE bounded-weight auxiliary judge signal with prompt-injection defense."""
+    lang = normalize_locale(output_language)
     capped_weight = min(max(0.0, weight), MAX_JUDGE_WEIGHT)
-    display_name = "Đánh giá phong cách văn bản bổ trợ (DeepSeek)"
+    display_name = (
+        "Auxiliary Writing-Style Evaluation (DeepSeek)"
+        if lang == "en"
+        else "Đánh giá phong cách văn bản bổ trợ (DeepSeek)"
+    )
     signal_name = "txt_deepseek_judge"
 
     chunks = chunk_document_text(text)
     total_words = sum(c.word_count for c in chunks)
     if total_words < 30:
+        short_evidence = (
+            "Document text is too short (under 30 words) to run auxiliary style evaluation."
+            if lang == "en"
+            else "Văn bản quá ngắn (dưới 30 từ) nên không gọi đánh giá phong cách bổ trợ."
+        )
         return DeepSeekJudgeResult(
             signal=SignalResult(
                 signal_name=signal_name,
@@ -176,7 +193,7 @@ async def evaluate_deepseek_judge(
                 value=None,
                 weight=capped_weight,
                 status="n/a",
-                evidence="Văn bản quá ngắn (dưới 30 từ) nên không gọi đánh giá phong cách bổ trợ.",
+                evidence=short_evidence,
                 details={"word_count": total_words, "chunks": 0},
             ),
             suspicious_spans=[],
@@ -188,12 +205,30 @@ async def evaluate_deepseek_judge(
     sem = asyncio.Semaphore(max(1, max_concurrency))
     try:
         results = await asyncio.gather(
-            *[_evaluate_chunk(ch, client=client, user_id=user_id, sem=sem) for ch in chunks]
+            *[
+                _evaluate_chunk(
+                    ch,
+                    client=client,
+                    user_id=user_id,
+                    sem=sem,
+                    output_language=lang,
+                )
+                for ch in chunks
+            ]
         )
     except DeepSeekBudgetExceededError:
         raise
     except DeepSeekError as exc:
         logger.warning("deepseek_judge_degraded", error_type=type(exc).__name__)
+        degraded_evidence = (
+            "Unable to retrieve auxiliary DeepSeek style evaluation; score was computed "
+            "automatically from the remaining local signals."
+            if lang == "en"
+            else (
+                "Không thể nhận đánh giá phong cách bổ trợ từ DeepSeek; "
+                "hệ thống đã tự động tính điểm dựa trên các tín hiệu cục bộ còn lại."
+            )
+        )
         return DeepSeekJudgeResult(
             signal=SignalResult(
                 signal_name=signal_name,
@@ -202,10 +237,7 @@ async def evaluate_deepseek_judge(
                 value=None,
                 weight=capped_weight,
                 status="error",
-                evidence=(
-                    "Không thể nhận đánh giá phong cách bổ trợ từ DeepSeek; "
-                    "hệ thống đã tự động tính điểm dựa trên các tín hiệu cục bộ còn lại."
-                ),
+                evidence=degraded_evidence,
                 details={"error_type": type(exc).__name__, "chunks": len(chunks)},
             ),
             suspicious_spans=[],
@@ -261,8 +293,15 @@ async def evaluate_deepseek_judge(
                 "edit_signs_count": len(merged_edits),
             },
             limitations=[
-                "Đánh giá từ mô hình ngôn ngữ chỉ đóng vai trò tín hiệu phụ trợ "
-                "(trọng số giới hạn tối đa 45%) và có thể có thiên lệch."
+                (
+                    "LLM writing-style assessment serves only as an auxiliary signal "
+                    "(weight capped at 45%) and may exhibit bias."
+                    if lang == "en"
+                    else (
+                        "Đánh giá từ mô hình ngôn ngữ chỉ đóng vai trò tín hiệu phụ trợ "
+                        "(trọng số giới hạn tối đa 45%) và có thể có thiên lệch."
+                    )
+                )
             ],
         ),
         suspicious_spans=merged_spans,

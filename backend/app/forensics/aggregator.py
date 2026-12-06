@@ -3,6 +3,7 @@
 import math
 from dataclasses import dataclass
 
+from app.core.i18n import normalize_locale
 from app.forensics.base import (
     ForensicsThresholds,
     SignalResult,
@@ -79,8 +80,10 @@ def aggregate_image_signals(
     is_animated: bool,
     format_name: str,
     thresholds: ForensicsThresholds,
+    output_language: str = "vi",
 ) -> AggregatedResult:
     """Deterministically combine AI-only image forensics signals into AI score and confidence."""
+    lang = normalize_locale(output_language)
     ai_prob, ai_eff, has_ai = _compute_ai_score(signals)
 
     normalized_signals: list[SignalResult] = []
@@ -104,25 +107,44 @@ def aggregate_image_signals(
     if min(orig_width, orig_height) < thresholds.min_signal_dim:
         penalty += 35.0
         limitations.append(
-            f"Kích thước ảnh quá nhỏ ({orig_width}x{orig_height} px) nên không chạy được "
-            "các tín hiệu phân tích điểm ảnh."
+            (
+                f"Image dimensions are too small ({orig_width}x{orig_height} px) to run "
+                "pixel-level signals."
+            )
+            if lang == "en"
+            else (
+                f"Kích thước ảnh quá nhỏ ({orig_width}x{orig_height} px) nên không chạy được "
+                "các tín hiệu phân tích điểm ảnh."
+            )
         )
     elif min(orig_width, orig_height) < thresholds.low_res_confidence_dim:
         penalty += 15.0
         limitations.append(
-            f"Độ phân giải ảnh thấp ({orig_width}x{orig_height} px) "
-            "làm giảm độ tin cậy của phân tích AI."
+            f"Low image resolution ({orig_width}x{orig_height} px) reduces AI analysis confidence."
+            if lang == "en"
+            else (
+                f"Độ phân giải ảnh thấp ({orig_width}x{orig_height} px) "
+                "làm giảm độ tin cậy của phân tích AI."
+            )
         )
     if is_animated:
         penalty += 5.0
-        limitations.append("Ảnh động nhiều khung hình; hệ thống chỉ phân tích khung hình đầu tiên.")
+        limitations.append(
+            "Animated multi-frame image; only the first frame was analyzed."
+            if lang == "en"
+            else "Ảnh động nhiều khung hình; hệ thống chỉ phân tích khung hình đầu tiên."
+        )
 
     error_count = sum(1 for s in signals if s.status == "error")
     if error_count > 0:
         penalty += 10.0 * error_count
         limitations.append(
-            f"Có {error_count} tín hiệu gặp lỗi kỹ thuật hoặc quá thời gian xử lý; "
-            "trọng số đã được chuẩn hóa lại."
+            f"{error_count} signal(s) failed or timed out; remaining weights were normalized."
+            if lang == "en"
+            else (
+                f"Có {error_count} tín hiệu gặp lỗi kỹ thuật hoặc quá thời gian xử lý; "
+                "trọng số đã được chuẩn hóa lại."
+            )
         )
 
     by_name = {s.signal_name: s for s in signals}
@@ -133,7 +155,11 @@ def aggregate_image_signals(
     confidence = _clamp(base_conf - penalty, 5.0, 95.0)
     if not has_ai:
         confidence = min(confidence, 20.0)
-        limitations.append("Không đủ tín hiệu hợp lệ để ước lượng khả năng tạo sinh bởi AI.")
+        limitations.append(
+            "Insufficient valid signals to estimate AI generation likelihood."
+            if lang == "en"
+            else "Không đủ tín hiệu hợp lệ để ước lượng khả năng tạo sinh bởi AI."
+        )
 
     c2pa_sig = by_name.get("img_c2pa")
     no_c2pa = c2pa_sig is None or c2pa_sig.status != "ok"
@@ -143,13 +169,19 @@ def aggregate_image_signals(
     if no_c2pa and no_ai_meta:
         confidence = min(confidence, 65.0)
         limitations.append(
-            "Phân tích ảnh thuần cục bộ không có chữ ký C2PA hoặc chữ ký AI trong metadata "
-            "nên khả năng nhận diện ảnh AI chỉ mang tính tham khảo."
+            "Local pixel analysis lacks C2PA or AI metadata signatures; results are advisory only."
+            if lang == "en"
+            else (
+                "Phân tích ảnh thuần cục bộ không có chữ ký C2PA hoặc chữ ký AI trong metadata "
+                "nên khả năng nhận diện ảnh AI chỉ mang tính tham khảo."
+            )
         )
 
     if format_name == "PNG" and not any("PNG" in item for item in limitations):
         limitations.append(
-            "Ảnh PNG không nén mất dữ liệu nên tín hiệu mức lỗi nén (ELA) không áp dụng."
+            "Lossless PNG images do not support JPEG Error Level Analysis (ELA)."
+            if lang == "en"
+            else "Ảnh PNG không nén mất dữ liệu nên tín hiệu mức lỗi nén (ELA) không áp dụng."
         )
 
     verdict: VerdictLevel

@@ -5,6 +5,7 @@ import uuid
 from fastapi import Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import get_current_locale, normalize_locale
 from app.models.user import User
 from app.schemas.analysis import (
     AnalysisResult,
@@ -44,7 +45,8 @@ class AnalysisController:
             raise
 
         if created_new:
-            await self._service.enqueue_analysis(result.id)
+            output_lang = normalize_locale(payload.output_language or get_current_locale())
+            await self._service.enqueue_analysis(result.id, output_language=output_lang)
 
         if not created_new and result.status == "done":
             response.status_code = status.HTTP_200_OK
