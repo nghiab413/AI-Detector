@@ -122,6 +122,9 @@ Luồng phụ thuộc duy nhất cho phép: **`routes` → `controllers` → `se
   - **Bắt buộc gỡ bỏ** khỏi mã sản xuất: `<script src="https://cdn.tailwindcss.com">`, `<link href="https://fonts.googleapis.com/...">`, mọi `<script>` nội tuyến, inline event handler (`onclick=`), và SVG icon thô (thay bằng `lucide-react`).
   - Định nghĩa toàn bộ design token qua Tailwind CSS v4 `@theme` trong `src/styles/tokens.css`, tự host font **Inter** (hỗ trợ đầy đủ tiếng Việt) tại `/fonts/` để tuân thủ CSP nghiêm ngặt không `'unsafe-inline'`.
   - Không bao giờ giữ lại số liệu giả (*"Đang quét 4 tệp"*, *"92% chỉnh sửa"*) hoặc nhãn *"Chỉnh sửa ảnh"* từ mockup; nối dữ liệu thật qua TanStack Query + Zod.
+- **Quy tắc Đa ngôn ngữ (i18n — bắt buộc từ Phase 2.1+, xem `docs/i18n.md`)**:
+  - Mọi chuỗi hiển thị cho người dùng (UI label, tiêu đề, placeholder, toast, lỗi, trang 403/404/500, email hệ thống, prompt giải thích/advisor AI) **BẮT BUỘC** hỗ trợ song ngữ `vi` (mặc định) và `en` thông qua `i18next` namespaces (frontend) hoặc `app/core/i18n.py` + `app/templates/emails/{vi,en}/` (backend). Tuyệt đối không hardcode chuỗi hiển thị đơn ngữ mới trong React component hay exception message không ánh xạ qua `error.code`.
+  - Không bao giờ dịch `error.code`, tên trường validation, audit action, webhook event hay structured log keys. Chỉ sử dụng `normalize_locale()` / whitelist `"vi" | "en"`; luôn chạy `npm run i18n:check` trong `make lint`.
 
 ---
 
@@ -168,6 +171,7 @@ Luồng phụ thuộc duy nhất cho phép: **`routes` → `controllers` → `se
    - **Phase 0**: Cập nhật `AGENTS.md`, `docs/tech-stack.md`, `docs/specs/01..17.md` (chỉ tài liệu, không sửa code).
    - **Phase 1**: Baseline & tái cấu trúc 4 tầng (`routes/controllers/services/repositories`) + `import-linter` + Mailpit + worker 2 hàng đợi (`analysis`, `default`).
    - **Phase 2**: RBAC Policy Engine (`app/core/policy.py`, `require()`, route scanner, admin audit).
+   - **Phase 2.1**: Đa ngôn ngữ `vi` ↔ `en` đầu-cuối (FE `i18next` + Stitch design tokens, BE `app/core/i18n.py`, email `{vi,en}`, `output_language` AI, `docs/i18n.md`).
    - **Phase 3**: Auth v2 (Quên mật khẩu, xác minh email, hồ sơ & avatar strip EXIF, OAuth Google/Facebook PKCE, lịch sử đăng nhập).
    - **Phase 4**: Workspace & Campaign (đợt nộp, thành viên, lời mời email/code, chính sách loại tệp & ngưỡng gắn cờ).
    - **Phase 5**: Calendar quản lý đợt nộp (lịch kiểu Google Calendar, `If-Match`/ETag optimistic concurrency, kéo thả/thay đổi hạn, múi giờ `Asia/Ho_Chi_Minh`).
