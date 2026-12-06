@@ -24,6 +24,27 @@ from app.workers.tasks import process_file_validation, run_scheduled_cleanup
 logger = structlog.get_logger(__name__)
 
 
+async def process_avatar_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    user_id: str,
+    raw_object_key: str,
+) -> str:
+    """arq job entrypoint for avatar validation, EXIF stripping, and WebP storage."""
+    import uuid
+
+    from app.workers.avatar_task import process_avatar_image
+
+    return await process_avatar_image(
+        user_id=uuid.UUID(user_id),
+        raw_object_key=raw_object_key,
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+        audit=ctx.get("audit"),
+    )
+
+
 async def validate_and_extract_file(
     # arq context dict holds heterogeneous runtime dependencies
     ctx: dict[str, Any],
@@ -141,6 +162,7 @@ class AnalysisWorkerSettings:
     functions: ClassVar[list[Any]] = [
         validate_and_extract_file,
         run_analysis_job,
+        process_avatar_job,
     ]  # arq expects heterogeneous fns
     on_startup = startup
     on_shutdown = shutdown

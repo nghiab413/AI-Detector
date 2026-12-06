@@ -18,9 +18,15 @@ from app.controllers.auth_controller import (
 from app.controllers.chat_controller import ChatController
 from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
+from app.controllers.profile_controller import ProfileController
 from app.core.config import Settings
 from app.core.exceptions import AppError
-from app.core.i18n import normalize_locale, parse_accept_language, set_current_locale
+from app.core.i18n import (
+    DEFAULT_LOCALE,
+    normalize_locale,
+    parse_accept_language,
+    set_current_locale,
+)
 from app.core.policy import (
     AccessScope,
     Permission,
@@ -37,6 +43,7 @@ from app.services.auth import AuthService, RequestContext
 from app.services.chat import ChatService, ConcurrentStreamLimiter
 from app.services.deepseek import DeepSeekClient, TokenBudgetTracker
 from app.services.files import FileService
+from app.services.profile import ProfileService
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 from app.services.workspace_access import WorkspaceAccessService
@@ -54,6 +61,7 @@ __all__ = [
     "get_current_user",
     "get_file_controller",
     "get_health_controller",
+    "get_profile_controller",
     "get_request_context",
     "require",
     "verify_csrf",
@@ -69,6 +77,7 @@ def get_request_context(request: Request) -> RequestContext:
         ip_address=ip_address,
         user_agent=request.headers.get("User-Agent"),
         request_id=str(getattr(request.state, "request_id", "")) or None,
+        locale=normalize_locale(getattr(request.state, "locale", DEFAULT_LOCALE)),
     )
 
 
@@ -78,6 +87,7 @@ def _build_auth_service(request: Request) -> AuthService:
     tokens: TokenService = request.app.state.token_service
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
     storage: StorageService = request.app.state.storage_service
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
     audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
     return AuthService(
         settings=settings,
@@ -86,6 +96,7 @@ def _build_auth_service(request: Request) -> AuthService:
         rate_limiter=rate_limiter,
         audit=audit,
         storage=storage,
+        queue=queue,
     )
 
 
@@ -100,6 +111,26 @@ def get_auth_controller(
         service=_build_auth_service(request),
         settings=settings,
     )
+
+
+def get_profile_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ProfileController:
+    """Assemble ProfileController with active request DB session."""
+    settings: Settings = request.app.state.settings
+    passwords: PasswordService = request.app.state.password_service
+    storage: StorageService = request.app.state.storage_service
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    service = ProfileService(
+        settings=settings,
+        passwords=passwords,
+        storage=storage,
+        audit=audit,
+        queue=queue,
+    )
+    return ProfileController(session=session, service=service)
 
 
 def get_file_controller(

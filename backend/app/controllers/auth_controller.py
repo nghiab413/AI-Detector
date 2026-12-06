@@ -7,11 +7,15 @@ from app.core.config import Settings
 from app.core.exceptions import AppError
 from app.models.user import User
 from app.schemas.user import (
+    AcceptedMessageResponse,
     AuthTokenResponse,
+    ConfirmEmailVerificationRequest,
     DeleteAccountRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
     RegisterResponse,
+    ResetPasswordRequest,
     UserPublic,
 )
 from app.services.auth import AuthService, RequestContext
@@ -81,16 +85,17 @@ class AuthController:
         self._workspace_access = workspace_access or WorkspaceAccessService()
 
     async def register(self, *, payload: RegisterRequest, ctx: RequestContext) -> RegisterResponse:
-        """Register a new account and commit transaction."""
+        """Register a new account, commit, and dispatch verification email post-commit."""
         try:
-            res = await self._service.register(
+            outcome = await self._service.register(
                 self._session,
                 email=payload.email,
                 password=payload.password,
+                display_name=payload.display_name,
+                locale=payload.locale,
                 ctx=ctx,
             )
             await self._session.commit()
-            return res
         except AppError:
             await self._session.commit()
             raise
@@ -98,10 +103,90 @@ class AuthController:
             await self._session.rollback()
             raise
 
+        await self._service.dispatch_emails(outcome.pending_emails)
+        return outcome.response
+
+    async def request_email_verification(
+        self, *, user: User, ctx: RequestContext
+    ) -> AcceptedMessageResponse:
+        """Issue a fresh email verification token and queue email post-commit."""
+        try:
+            resp, pending_emails = await self._service.request_email_verification(
+                self._session, user=user, ctx=ctx
+            )
+            await self._session.commit()
+        except AppError:
+            await self._session.commit()
+            raise
+        except Exception:
+            await self._session.rollback()
+            raise
+
+        await self._service.dispatch_emails(pending_emails)
+        return resp
+
+    async def confirm_email_verification(
+        self, *, payload: ConfirmEmailVerificationRequest, ctx: RequestContext
+    ) -> AcceptedMessageResponse:
+        """Consume single-use verification token atomically and mark email verified."""
+        try:
+            resp = await self._service.confirm_email_verification(
+                self._session, raw_token=payload.token, ctx=ctx
+            )
+            await self._session.commit()
+            return resp
+        except AppError:
+            await self._session.commit()
+            raise
+        except Exception:
+            await self._session.rollback()
+            raise
+
+    async def forgot_password(
+        self, *, payload: ForgotPasswordRequest, ctx: RequestContext
+    ) -> AcceptedMessageResponse:
+        """Request password-reset email safely (anti-enumeration 202)."""
+        try:
+            resp, pending_emails = await self._service.request_password_reset(
+                self._session, email=payload.email, ctx=ctx
+            )
+            await self._session.commit()
+        except AppError:
+            await self._session.commit()
+            raise
+        except Exception:
+            await self._session.rollback()
+            raise
+
+        await self._service.dispatch_emails(pending_emails)
+        return resp
+
+    async def reset_password(
+        self, *, payload: ResetPasswordRequest, ctx: RequestContext
+    ) -> AcceptedMessageResponse:
+        """Reset password atomically, revoke all sessions, and queue security alert."""
+        try:
+            resp, pending_emails = await self._service.confirm_password_reset(
+                self._session,
+                raw_token=payload.token,
+                new_password=payload.new_password,
+                ctx=ctx,
+            )
+            await self._session.commit()
+        except AppError:
+            await self._session.commit()
+            raise
+        except Exception:
+            await self._session.rollback()
+            raise
+
+        await self._service.dispatch_emails(pending_emails)
+        return resp
+
     async def login(
         self, *, payload: LoginRequest, response: Response, ctx: RequestContext
     ) -> AuthTokenResponse:
-        """Authenticate, persist login/failure audit events, and set auth cookies."""
+        """Authenticate, persist login/failure audit events, set cookies, & dispatch alerts."""
         try:
             issued = await self._service.login(
                 self._session,
@@ -117,6 +202,7 @@ class AuthController:
             await self._session.rollback()
             raise
 
+        await self._service.dispatch_emails(issued.pending_emails)
         _set_auth_cookies(
             response,
             refresh_token=issued.refresh_token,
@@ -184,7 +270,7 @@ class AuthController:
     async def get_me(self, *, user: User) -> UserPublic:
         """Map authenticated user ORM model plus active workspace memberships to public DTO."""
         memberships = await self._workspace_access.list_memberships(self._session, user=user)
-        base = UserPublic.model_validate(user)
+        base = self._service.build_user_public(user)
         return base.model_copy(update={"memberships": memberships})
 
     async def delete_account(

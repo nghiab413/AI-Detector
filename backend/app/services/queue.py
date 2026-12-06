@@ -77,6 +77,15 @@ class JobQueueService:
             job_id=f"analyze:{analysis_id}",
         )
 
+    async def enqueue_avatar_processing(self, *, user_id: str, raw_object_key: str) -> str | None:
+        """Enqueue EXIF-stripping avatar processing on `analysis` queue."""
+        return await self.enqueue(
+            "process_avatar_job",
+            user_id,
+            raw_object_key,
+            queue="analysis",
+        )
+
     async def enqueue_email(
         self,
         *,

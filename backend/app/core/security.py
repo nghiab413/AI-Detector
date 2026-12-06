@@ -230,14 +230,24 @@ class TokenService:
         )
 
 
+def generate_opaque_token() -> str:
+    """Generate a >= 256-bit cryptographically random URL-safe token."""
+    return secrets.token_urlsafe(48)
+
+
+def hash_opaque_token(raw_token: str) -> str:
+    """Hash an opaque token with SHA-256 hex before storing or querying in DB."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
 def generate_refresh_token() -> str:
     """Generate a high-entropy (>= 256-bit) opaque refresh token."""
-    return secrets.token_urlsafe(48)
+    return generate_opaque_token()
 
 
 def hash_refresh_token(raw_token: str) -> str:
     """Hash a refresh token with SHA-256 hex for database storage."""
-    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    return hash_opaque_token(raw_token)
 
 
 def generate_csrf_token() -> str:

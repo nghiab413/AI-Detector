@@ -17,11 +17,15 @@ from app.controllers.deps import (
 from app.core.policy import public_endpoint
 from app.models.user import User
 from app.schemas.user import (
+    AcceptedMessageResponse,
     AuthTokenResponse,
+    ConfirmEmailVerificationRequest,
     DeleteAccountRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
     RegisterResponse,
+    ResetPasswordRequest,
     UserPublic,
 )
 
@@ -123,6 +127,64 @@ async def get_me(
 ) -> UserPublic:
     """Return the authenticated user's public profile and workspace memberships."""
     return await controller.get_me(user=current_user)
+
+
+@auth_router.post(
+    "/verify-email/request",
+    response_model=AcceptedMessageResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require(Permission.PROFILE_UPDATE))],
+)
+async def request_email_verification(
+    current_user: CurrentUserDep,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> AcceptedMessageResponse:
+    """Resend a single-use 24h email verification link to the authenticated user."""
+    return await controller.request_email_verification(user=current_user, ctx=ctx)
+
+
+@auth_router.post(
+    "/verify-email/confirm",
+    response_model=AcceptedMessageResponse,
+)
+@public_endpoint
+async def confirm_email_verification(
+    payload: ConfirmEmailVerificationRequest,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> AcceptedMessageResponse:
+    """Verify user email address using single-use token."""
+    return await controller.confirm_email_verification(payload=payload, ctx=ctx)
+
+
+@auth_router.post(
+    "/forgot-password",
+    response_model=AcceptedMessageResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+@public_endpoint
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> AcceptedMessageResponse:
+    """Send password reset instructions without disclosing account existence."""
+    return await controller.forgot_password(payload=payload, ctx=ctx)
+
+
+@auth_router.post(
+    "/reset-password",
+    response_model=AcceptedMessageResponse,
+)
+@public_endpoint
+async def reset_password(
+    payload: ResetPasswordRequest,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> AcceptedMessageResponse:
+    """Reset account password using single-use token and revoke all active sessions."""
+    return await controller.reset_password(payload=payload, ctx=ctx)
 
 
 @account_router.delete(

@@ -85,6 +85,12 @@ class Settings(BaseSettings):
     auth_lockout_base_seconds: int = Field(default=300, ge=1, le=86400)
     auth_register_ip_limit: int = Field(default=5, ge=1, le=1000)
     auth_refresh_ip_limit: int = Field(default=30, ge=1, le=1000)
+    auth_reset_ip_limit: int = Field(default=10, ge=1, le=500)
+    auth_reset_email_limit: int = Field(default=5, ge=1, le=100)
+    auth_verify_resend_limit: int = Field(default=5, ge=1, le=100)
+    email_verification_ttl_hours: int = Field(default=24, ge=1, le=72)
+    password_reset_ttl_minutes: int = Field(default=15, ge=5, le=60)
+    avatar_max_bytes: int = Field(default=2_097_152, ge=10_240, le=5_242_880)
 
     # RustFS
     rustfs_internal_endpoint: str = "http://rustfs:9000"
