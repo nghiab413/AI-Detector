@@ -3,6 +3,8 @@
  * Server-side magic-bytes and archive validation remains the source of truth.
  */
 
+import i18n from "../i18n";
+
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_DOC_BYTES = 25 * 1024 * 1024;
 export const MIN_FILE_BYTES = 100;
@@ -50,13 +52,13 @@ export function validateFileClientSide(file: File): ClientFileCheck {
   if (!mime) {
     return {
       ok: false,
-      error: "Chỉ hỗ trợ ảnh JPEG, PNG, WebP và tài liệu PDF, DOCX.",
+      error: i18n.t("upload.unsupportedType", { ns: "errors" }),
     };
   }
   if (file.size < MIN_FILE_BYTES) {
     return {
       ok: false,
-      error: "Tệp quá nhỏ hoặc rỗng (tối thiểu 100 byte).",
+      error: i18n.t("upload.tooSmall", { ns: "errors" }),
     };
   }
   const isImage = IMAGE_MIMES.has(mime);
@@ -65,8 +67,8 @@ export function validateFileClientSide(file: File): ClientFileCheck {
     return {
       ok: false,
       error: isImage
-        ? "Kích thước ảnh vượt quá giới hạn tối đa 20 MB."
-        : "Kích thước tài liệu vượt quá giới hạn tối đa 25 MB.",
+        ? i18n.t("upload.imageTooLarge", { ns: "errors" })
+        : i18n.t("upload.docTooLarge", { ns: "errors" }),
     };
   }
   return { ok: true, contentType: mime, isImage };
@@ -76,7 +78,7 @@ export function validateFileClientSide(file: File): ClientFileCheck {
 export function assertSafePresignedUrl(rawUrl: string): URL {
   const parsed = new URL(rawUrl, window.location.origin);
   if (parsed.origin !== window.location.origin || !parsed.pathname.startsWith("/storage/uploads/")) {
-    throw new Error("URL tải lên không hợp lệ hoặc khác nguồn cho phép.");
+    throw new Error(i18n.t("upload.unsafePresignedUrl", { ns: "errors" }));
   }
   return parsed;
 }
@@ -123,13 +125,13 @@ export function putFileWithProgress(params: {
         params.onProgress(100);
         resolve();
       } else {
-        reject(new Error(`Tải tệp lên bộ lưu trữ thất bại (HTTP ${xhr.status}).`));
+        reject(new Error(i18n.t("upload.uploadFailed", { ns: "errors", status: xhr.status })));
       }
     };
 
     xhr.onerror = () => {
       cleanup();
-      reject(new Error("Mất kết nối mạng khi đang tải tệp lên."));
+      reject(new Error(i18n.t("upload.networkError", { ns: "errors" })));
     };
 
     xhr.onabort = () => {

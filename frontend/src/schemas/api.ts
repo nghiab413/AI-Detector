@@ -36,6 +36,7 @@ export const UserPublicSchema = z.object({
   display_name: z.string().nullable().optional(),
   timezone: z.string().default("Asia/Ho_Chi_Minh"),
   locale: z.string().default("vi"),
+  week_start: z.enum(["auto", "monday", "sunday"]).default("auto"),
   email_verified_at: z.string().nullable().optional(),
   memberships: z.array(WorkspaceMembershipSchema).default([]),
   created_at: z.string(),

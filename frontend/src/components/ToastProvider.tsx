@@ -11,6 +11,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 
 export type ToastVariant = "success" | "error" | "warning" | "info";
 
@@ -53,6 +54,7 @@ function ToastIcon({ variant }: { variant: ToastVariant }): ReactNode {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }): ReactNode {
+  const { t } = useTranslation("common");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dismissToast = useCallback((id: string) => {
@@ -76,8 +78,9 @@ export function ToastProvider({ children }: { children: ReactNode }): ReactNode 
     <ToastContext.Provider value={value}>
       {children}
       <div
+        role="region"
         aria-live="polite"
-        aria-label="Thông báo hệ thống"
+        aria-label={t("toast.regionAria")}
         className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2"
       >
         {toasts.map((item) => (
@@ -94,7 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }): ReactNode 
             <button
               type="button"
               onClick={() => dismissToast(item.id)}
-              aria-label="Đóng thông báo"
+              aria-label={t("toast.closeAria")}
               className="rounded-md p-0.5 opacity-70 transition hover:opacity-100"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -106,10 +109,12 @@ export function ToastProvider({ children }: { children: ReactNode }): ReactNode 
   );
 }
 
+const NOOP_TOAST: ToastContextValue = {
+  pushToast: () => undefined,
+  dismissToast: () => undefined,
+};
+
 export function useToast(): ToastContextValue {
   const ctx = useContext(ToastContext);
-  if (!ctx) {
-    throw new Error("useToast must be used within ToastProvider");
-  }
-  return ctx;
+  return ctx ?? NOOP_TOAST;
 }

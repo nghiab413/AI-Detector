@@ -1,0 +1,55 @@
+{
+  "invalidResponse": "Server response did not match the expected schema.",
+  "unknown": "An unexpected error occurred. Please try again.",
+  "network": "Unable to reach the server. Please try again.",
+  "upload": {
+    "unsupportedType": "Only JPEG, PNG, WebP images and PDF or DOCX documents are supported.",
+    "tooSmall": "File is too small or empty (minimum 100 bytes).",
+    "imageTooLarge": "Image file exceeds the 20 MB maximum limit.",
+    "docTooLarge": "Document file exceeds the 25 MB maximum limit.",
+    "unsafePresignedUrl": "Invalid or disallowed presigned upload URL.",
+    "uploadFailed": "Failed to upload file to storage (HTTP {{status}}).",
+    "networkError": "Network error occurred while uploading the file.",
+    "aborted": "Upload aborted"
+  },
+  "sse": {
+    "connectFailed": "Unable to open response stream (HTTP {{status}}).",
+    "emptyStream": "Server returned an empty response stream.",
+    "streamInterrupted": "Assistant connection was interrupted before completion."
+  },
+  "pages": {
+    "forbiddenBadge": "Error 403 — Access Denied",
+    "forbiddenTitle": "You do not have permission to view this page",
+    "forbiddenDescription": "Your current workspace or system role is not authorized to perform this action.",
+    "backToDashboard": "Back to Overview",
+    "notFoundBadge": "Error 404 — Not Found",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "The requested path does not exist or the resource has been removed.",
+    "backToHome": "Go to Home",
+    "serverBadge": "UI Error Occurred",
+    "serverTitle": "Unable to display content",
+    "serverDescription": "Please reload the page or return to the overview dashboard to continue.",
+    "serverDashboardBtn": "Go to Overview"
+  },
+  "codes": {
+    "AUTH_INVALID_CREDENTIALS": "Invalid email or password.",
+    "AUTH_TOKEN_INVALID": "Your session has expired or is invalid.",
+    "AUTH_TOKEN_EXPIRED": "Authentication token has expired.",
+    "AUTH_CSRF_INVALID": "Missing or invalid CSRF token. Please refresh the page.",
+    "CSRF_FAILED": "Missing or invalid CSRF token. Please refresh the page.",
+    "FORBIDDEN": "You do not have permission to perform this action.",
+    "RESOURCE_NOT_FOUND": "The requested resource was not found.",
+    "RATE_LIMITED": "Too many requests. Please try again shortly.",
+    "QUOTA_EXCEEDED": "You have reached your allowed quota limit.",
+    "UPLOAD_INCOMPLETE": "File upload has not completed yet.",
+    "FILE_NOT_READY": "File is not ready for analysis.",
+    "PAYLOAD_TOO_LARGE": "Uploaded payload exceeds the maximum allowed size.",
+    "REQUEST_TIMEOUT": "Request processing timed out.",
+    "TOKEN_BUDGET_EXCEEDED": "Daily AI assistant token budget exceeded.",
+    "UPSTREAM_UNAVAILABLE": "AI service is temporarily unavailable. Please try again shortly.",
+    "STREAM_INTERRUPTED": "Assistant connection was interrupted mid-stream.",
+    "SUBMISSION_FINALIZED": "Submission is finalized and cannot be modified.",
+    "VALIDATION_ERROR": "Submitted input is invalid.",
+    "INTERNAL_ERROR": "An internal server error occurred. Please try again."
+  }
+}

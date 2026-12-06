@@ -1,0 +1,132 @@
+{
+  "disclaimerFallback": "Analysis results are probabilistic estimates for review support, not legal proof.",
+  "chat": {
+    "sectionAria": "Analysis explanation assistant",
+    "title": "Ask the Explanation Assistant",
+    "subtitle": "Answers strictly from this report's technical signals (probabilistic estimate, not legal proof).",
+    "defaultSessionTitle": "Explain Analysis Results",
+    "suggestedPromptHeading": "Pick a suggested prompt below or ask your own question:",
+    "suggested": {
+      "q1": "Explain the strongest signals in this report.",
+      "q2": "Why does this report have its current confidence level?",
+      "q3": "What factors could contribute to a false positive here?",
+      "q4": "What additional checks should I perform before concluding?"
+    },
+    "synthesizing": "Synthesizing explanation...",
+    "streaming": "Responding...",
+    "truncatedBadge": "Response stopped early",
+    "inputLabel": "Ask a question about this analysis report",
+    "inputPlaceholder": "Ask about signals, confidence score, or verification steps...",
+    "enterHint": "Enter to send, Shift+Enter for new line",
+    "stop": "Stop",
+    "send": "Send",
+    "tooLong": "Question cannot exceed {{max}} characters."
+  },
+  "detail": {
+    "loadingAria": "Loading analysis result",
+    "cannotOpen": "Unable to open report",
+    "notFoundFallback": "Analysis report was not found or you do not have access.",
+    "backToOverview": "Back to overview",
+    "backToList": "Back to list",
+    "defaultTitle": "Analysis Report",
+    "metaSummary": "Algorithm version: {{version}} • Created {{createdAt}}",
+    "deleteAnalysis": "Delete analysis",
+    "deleteFileAndReport": "Delete file & report",
+    "deleteAnalysisError": "Failed to delete analysis.",
+    "deleteFileError": "Failed to delete original file.",
+    "disclaimerAria": "Estimation limitation notice",
+    "confidencePrefix": "Estimate confidence:",
+    "confidenceHint": "(confidence drops when signals are missing or disagree).",
+    "pollingHint": "This page refreshes automatically once worker signals and explanation finish.",
+    "failedTitle": "Analysis did not succeed.",
+    "failedFallback": "Please try uploading another file.",
+    "aiGaugeLabel": "AI Generation Likelihood",
+    "aiGaugeSubtitle": "Estimated alignment with AI-generated content characteristics",
+    "explanationAria": "Overview explanation",
+    "explanationTitle": "Result Explanation",
+    "signalsAria": "Technical signal breakdown",
+    "signalsTitle": "Detection Signals ({{count}})",
+    "remediationAria": "Recommended verification steps",
+    "remediationTitle": "Recommended Verification & Remediation",
+    "remediationHint": "Check off each step after performing independent verification.",
+    "limitationsAria": "Analysis limitations",
+    "limitationsTitle": "Important Limitations"
+  },
+  "gauge": {
+    "noData": "No data",
+    "unavailableBadge": "N/A",
+    "level": {
+      "low": "Low level",
+      "medium": "Medium level",
+      "high": "High level"
+    }
+  },
+  "signals": {
+    "empty": "No technical signals were recorded for this analysis.",
+    "listAria": "Detection signals list",
+    "meterAria": "Signal level for {{name}}",
+    "status": {
+      "ok": "Valid",
+      "na": "Not applicable",
+      "error": "Error"
+    },
+    "weightLabel": "Weight: {{percent}}%",
+    "showDetails": "View technical details",
+    "hideDetails": "Hide technical details",
+    "rawWeight": "Base weight:",
+    "effectiveWeight": "Effective weight:",
+    "noExtraDetails": "No additional parameters recorded."
+  },
+  "heatmap": {
+    "sectionAria": "Image and forensics heatmap viewer",
+    "title": "Original Image & Forensics Overlay",
+    "overlayOn": "Overlay enabled",
+    "overlayOff": "Overlay hidden",
+    "opacityLabel": "Opacity: {{percent}}%",
+    "opacityAria": "Heatmap overlay opacity",
+    "tablistAria": "Select forensics overlay",
+    "originalAltNamed": "Original image: {{filename}}",
+    "originalAltDefault": "Analyzed original image",
+    "noOverlay": "No visual overlay is available for this file.",
+    "captionPrefix": "Active overlay:",
+    "captionBody": "— Bright/warm regions indicate higher signal deviation than the surrounding background and are not conclusive proof on their own."
+  },
+  "spans": {
+    "sectionAria": "Highlighted text segments",
+    "title": "Flagged Text Segments ({{count}})",
+    "empty": "No isolated suspicious text segments stood out. Please still review overall signals and document metadata below.",
+    "listAria": "Suspicious spans list",
+    "severity": {
+      "high": "High concern",
+      "medium": "Medium concern",
+      "low": "Minor note"
+    },
+    "charRange": "Chars {{start}} – {{end}}",
+    "flagReasonTitle": "Flag reason for segment #{{index}}",
+    "charPosition": "Position in extracted text: characters {{start}} to {{end}}"
+  },
+  "categories": {
+    "image": "Image",
+    "pdf": "PDF Document",
+    "docx": "Word Document"
+  },
+  "status": {
+    "queued": "Queued",
+    "running": "Analyzing",
+    "done": "Completed",
+    "failed": "Failed"
+  },
+  "verdict": {
+    "low": "Low AI likelihood",
+    "medium": "Needs review",
+    "high": "High AI likelihood"
+  },
+  "axis": {
+    "ai": "AI Generation Axis"
+  },
+  "priority": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "title": "Tải tệp lên để phân tích",
+  "subtitle": "Hỗ trợ hình ảnh (JPEG, PNG, WebP ≤ 20 MB) và tài liệu (PDF, DOCX ≤ 25 MB). Kiểm tra phía trình duyệt chỉ mang tính sơ bộ — máy chủ sẽ xác thực lại chữ ký tệp và bảo mật.",
+  "dropzone": {
+    "prompt": "Kéo thả tệp vào đây hoặc chọn từ máy",
+    "hint": "JPEG, PNG, WebP (≤ 20 MB) • PDF, DOCX (≤ 25 MB)",
+    "chooseFile": "Chọn tệp từ thiết bị",
+    "previewAlt": "Xem trước {{filename}}",
+    "clearAria": "Bỏ chọn tệp"
+  },
+  "outputLanguage": {
+    "label": "Ngôn ngữ báo cáo AI",
+    "hint": "Ngôn ngữ giải thích và khuyến nghị (độc lập với ngôn ngữ tệp).",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "stages": {
+    "idle": "",
+    "presigning": "Đang xin liên kết tải lên an toàn...",
+    "uploading": "Đang tải tệp lên kho lưu trữ riêng tư...",
+    "completing": "Đang xác nhận tệp đã tải lên...",
+    "validating": "Máy chủ đang kiểm tra định dạng thực và an toàn tệp...",
+    "starting_analysis": "Đang đưa tệp vào hàng đợi phân tích..."
+  },
+  "actions": {
+    "cancelUpload": "Hủy tải lên",
+    "startUpload": "Tải lên & bắt đầu phân tích"
+  },
+  "errors": {
+    "aborted": "Đã hủy quá trình tải lên.",
+    "rejectedFallback": "Tệp bị từ chối trong quá trình kiểm tra an toàn định dạng.",
+    "validationTimeout": "Quá thời gian chờ xác thực tệp, vui lòng kiểm tra lại sau.",
+    "uploadFailed": "Tải tệp lên thất bại, vui lòng thử lại."
+  }
+}

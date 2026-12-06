@@ -1,0 +1,22 @@
+import type viAnalysis from "./locales/vi/analysis.json";
+import type viAuth from "./locales/vi/auth.json";
+import type viCommon from "./locales/vi/common.json";
+import type viDashboard from "./locales/vi/dashboard.json";
+import type viErrors from "./locales/vi/errors.json";
+import type viProfile from "./locales/vi/profile.json";
+import type viUpload from "./locales/vi/upload.json";
+
+declare module "i18next" {
+  interface CustomTypeOptions {
+    defaultNS: "common";
+    resources: {
+      common: typeof viCommon;
+      auth: typeof viAuth;
+      profile: typeof viProfile;
+      analysis: typeof viAnalysis;
+      dashboard: typeof viDashboard;
+      upload: typeof viUpload;
+      errors: typeof viErrors;
+    };
+  }
+}

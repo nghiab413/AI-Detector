@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChatPanel } from "../components/ChatPanel";
 import { DocumentSpansViewer } from "../components/DocumentSpansViewer";
@@ -21,11 +22,11 @@ import { ImageHeatmapViewer } from "../components/ImageHeatmapViewer";
 import { ProbabilityGauge } from "../components/ProbabilityGauge";
 import { SignalList } from "../components/SignalList";
 import {
-  DISCLAIMER_FALLBACK,
   formatAnalysisStatus,
   formatCategory,
   formatDateTime,
   formatPriority,
+  getDisclaimerFallback,
   translateErrorCode,
 } from "../i18n/vi";
 import {
@@ -48,6 +49,7 @@ function priorityBadgeClass(priority: "high" | "medium" | "low"): string {
 }
 
 export function AnalysisDetailPage(): ReactNode {
+  const { t } = useTranslation("analysis");
   const { analysisId = "" } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -89,7 +91,7 @@ export function AnalysisDetailPage(): ReactNode {
       navigate("/dashboard", { replace: true });
     },
     onError: (err: unknown) => {
-      setDeleteError(err instanceof ApiError ? err.message : "Không thể xóa phân tích.");
+      setDeleteError(err instanceof ApiError ? err.message : t("detail.deleteAnalysisError"));
     },
   });
 
@@ -100,13 +102,13 @@ export function AnalysisDetailPage(): ReactNode {
       navigate("/dashboard", { replace: true });
     },
     onError: (err: unknown) => {
-      setDeleteError(err instanceof ApiError ? err.message : "Không thể xóa tệp gốc.");
+      setDeleteError(err instanceof ApiError ? err.message : t("detail.deleteFileError"));
     },
   });
 
   if (analysisQuery.isLoading) {
     return (
-      <div className="space-y-4" role="status" aria-label="Đang tải kết quả phân tích">
+      <div className="space-y-4" role="status" aria-label={t("detail.loadingAria")}>
         <div className="h-10 w-64 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="h-52 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
@@ -120,10 +122,10 @@ export function AnalysisDetailPage(): ReactNode {
     const errMsg =
       analysisQuery.error instanceof ApiError
         ? analysisQuery.error.message
-        : "Không tìm thấy kết quả phân tích hoặc bạn không có quyền truy cập.";
+        : t("detail.notFoundFallback");
     return (
       <div className="mx-auto max-w-xl space-y-4 rounded-2xl border border-rose-200 bg-white p-8 text-center dark:border-rose-900 dark:bg-slate-900">
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Không thể mở báo cáo</h1>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t("detail.cannotOpen")}</h1>
         <p className="text-sm text-rose-800 dark:text-rose-300" role="alert">
           {errMsg}
         </p>
@@ -132,7 +134,7 @@ export function AnalysisDetailPage(): ReactNode {
           className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Quay lại tổng quan</span>
+          <span>{t("detail.backToOverview")}</span>
         </Link>
       </div>
     );
@@ -150,15 +152,17 @@ export function AnalysisDetailPage(): ReactNode {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline dark:text-indigo-400"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Quay lại danh sách</span>
+            <span>{t("detail.backToList")}</span>
           </Link>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {fileInfo ? fileInfo.original_filename : "Báo cáo phân tích"}
+            {fileInfo ? fileInfo.original_filename : t("detail.defaultTitle")}
           </h1>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
             {fileInfo ? `${formatCategory(fileInfo.file_category)} • ` : ""}
-            Phiên bản thuật toán: {analysis.algorithm_version} • Tạo lúc{" "}
-            {formatDateTime(analysis.created_at)}
+            {t("detail.metaSummary", {
+              version: analysis.algorithm_version,
+              createdAt: formatDateTime(analysis.created_at),
+            })}
           </p>
         </div>
 
@@ -170,7 +174,7 @@ export function AnalysisDetailPage(): ReactNode {
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Xóa phân tích</span>
+            <span>{t("detail.deleteAnalysis")}</span>
           </button>
           {fileId && (
             <button
@@ -180,7 +184,7 @@ export function AnalysisDetailPage(): ReactNode {
               className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Xóa tệp & báo cáo</span>
+              <span>{t("detail.deleteFileAndReport")}</span>
             </button>
           )}
         </div>
@@ -198,19 +202,19 @@ export function AnalysisDetailPage(): ReactNode {
       {/* Mandatory probabilistic disclaimer */}
       <div
         role="note"
-        aria-label="Cảnh báo giới hạn ước lượng"
+        aria-label={t("detail.disclaimerAria")}
         className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-100"
       >
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
         <div className="space-y-1">
           <p className="font-semibold">
-            {analysis.disclaimer || DISCLAIMER_FALLBACK}
+            {analysis.disclaimer || getDisclaimerFallback()}
           </p>
           {analysis.confidence !== null && (
             <p className="text-xs">
-              Độ tin cậy của phép ước lượng:{" "}
-              <strong className="tabular-nums">{analysis.confidence.toFixed(1)}%</strong> (độ tin
-              cậy càng thấp khi tín hiệu bị thiếu hoặc mâu thuẫn).
+              {t("detail.confidencePrefix")}{" "}
+              <strong className="tabular-nums">{analysis.confidence.toFixed(1)}%</strong>{" "}
+              {t("detail.confidenceHint")}
             </p>
           )}
         </div>
@@ -250,8 +254,7 @@ export function AnalysisDetailPage(): ReactNode {
             />
           </svg>
           <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-            Trang sẽ tự động cập nhật ngay khi worker hoàn tất các tín hiệu pháp y và tổng hợp giải
-            thích.
+            {t("detail.pollingHint")}
           </p>
         </div>
       )}
@@ -261,9 +264,9 @@ export function AnalysisDetailPage(): ReactNode {
           role="alert"
           className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/70 dark:text-rose-200"
         >
-          <p className="font-semibold">Quá trình phân tích không thành công.</p>
+          <p className="font-semibold">{t("detail.failedTitle")}</p>
           <p className="mt-1">
-            {translateErrorCode(analysis.error_code ?? undefined, "Vui lòng thử tải lên lại tệp khác.")}
+            {translateErrorCode(analysis.error_code ?? undefined, t("detail.failedFallback"))}
           </p>
         </div>
       )}
@@ -272,21 +275,21 @@ export function AnalysisDetailPage(): ReactNode {
         <>
           <div className="grid gap-4 md:grid-cols-1">
             <ProbabilityGauge
-              label="Khả năng do AI tạo sinh"
+              label={t("detail.aiGaugeLabel")}
               value={analysis.ai_probability}
-              subtitle="Ước lượng mức độ trùng khớp với đặc trưng nội dung tạo bởi AI"
+              subtitle={t("detail.aiGaugeSubtitle")}
             />
           </div>
 
           {analysis.explanation && (
             <section
-              aria-label="Giải thích tổng quan"
+              aria-label={t("detail.explanationAria")}
               className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="mb-2 flex items-center gap-2">
                 <Info className="h-5 w-5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Giải thích kết quả
+                  {t("detail.explanationTitle")}
                 </h2>
               </div>
               <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
@@ -305,23 +308,23 @@ export function AnalysisDetailPage(): ReactNode {
             <DocumentSpansViewer spans={analysis.suspicious_spans} />
           )}
 
-          <section aria-label="Chi tiết tín hiệu kỹ thuật" className="space-y-3">
+          <section aria-label={t("detail.signalsAria")} className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Các tín hiệu phân tích ({analysis.signals.length})
+              {t("detail.signalsTitle", { count: analysis.signals.length })}
             </h2>
             <SignalList signals={analysis.signals} />
           </section>
 
           {analysis.remediation.length > 0 && (
             <section
-              aria-label="Hướng khắc phục và kiểm chứng"
+              aria-label={t("detail.remediationAria")}
               className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
             >
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Hướng khắc phục & kiểm chứng khuyến nghị
+                {t("detail.remediationTitle")}
               </h2>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                Đánh dấu từng bước khi bạn đã kiểm chứng độc lập xong.
+                {t("detail.remediationHint")}
               </p>
               <ul className="mt-4 space-y-2.5">
                 {analysis.remediation.map((step, idx) => {
@@ -383,11 +386,11 @@ export function AnalysisDetailPage(): ReactNode {
 
           {analysis.limitations.length > 0 && (
             <section
-              aria-label="Giới hạn của kết quả phân tích"
+              aria-label={t("detail.limitationsAria")}
               className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
             >
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Giới hạn cần lưu ý
+                {t("detail.limitationsTitle")}
               </h2>
               <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-700 dark:text-slate-300">
                 {analysis.limitations.map((lim, i) => (

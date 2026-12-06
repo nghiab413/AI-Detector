@@ -151,6 +151,7 @@ describe("Auth forms, in-memory token security, and 401 silent refresh", () => {
         system_role: "user",
         timezone: "Asia/Ho_Chi_Minh",
         locale: "vi",
+        week_start: "auto",
         memberships: [],
         created_at: "2026-11-25T10:00:00Z",
       },

@@ -5,6 +5,7 @@
 
 import { Eye, EyeOff, Layers } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { DerivedArtifact } from "../schemas/api";
 
 const OPACITY_CLASS_MAP: Record<number, string> = {
@@ -32,6 +33,7 @@ export function ImageHeatmapViewer({
   artifacts,
   filename,
 }: ImageHeatmapViewerProps): ReactNode {
+  const { t } = useTranslation("analysis");
   const [showOverlay, setShowOverlay] = useState(true);
   const [opacityStep, setOpacityStep] = useState(60);
   const [selectedKind, setSelectedKind] = useState<string>(artifacts[0]?.kind ?? "");
@@ -42,14 +44,14 @@ export function ImageHeatmapViewer({
 
   return (
     <section
-      aria-label="Trình xem ảnh và bản đồ nhiệt pháp y"
+      aria-label={t("heatmap.sectionAria")}
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Layers className="h-5 w-5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-            Ảnh gốc & lớp phủ pháp y
+            {t("heatmap.title")}
           </h3>
         </div>
 
@@ -67,11 +69,11 @@ export function ImageHeatmapViewer({
               ) : (
                 <EyeOff className="h-4 w-4 text-slate-500" aria-hidden="true" />
               )}
-              <span>{showOverlay ? "Đang bật lớp phủ" : "Đang tắt lớp phủ"}</span>
+              <span>{showOverlay ? t("heatmap.overlayOn") : t("heatmap.overlayOff")}</span>
             </button>
 
             <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
-              <span>Độ mờ: {opacityStep}%</span>
+              <span>{t("heatmap.opacityLabel", { percent: opacityStep })}</span>
               <input
                 type="range"
                 min={0}
@@ -79,7 +81,7 @@ export function ImageHeatmapViewer({
                 step={10}
                 value={opacityStep}
                 disabled={!showOverlay}
-                aria-label="Độ mờ lớp phủ bản đồ nhiệt"
+                aria-label={t("heatmap.opacityAria")}
                 onChange={(e) => setOpacityStep(Number(e.target.value))}
                 className="h-2 w-28 accent-indigo-600 disabled:opacity-40"
               />
@@ -89,7 +91,7 @@ export function ImageHeatmapViewer({
       </div>
 
       {artifacts.length > 1 && (
-        <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Chọn lớp phủ phân tích">
+        <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label={t("heatmap.tablistAria")}>
           {artifacts.map((art) => {
             const active = art.kind === activeArtifact?.kind;
             return (
@@ -117,7 +119,7 @@ export function ImageHeatmapViewer({
           <div className="relative inline-block max-w-full">
             <img
               src={originalImageUrl}
-              alt={filename ? `Ảnh gốc: ${filename}` : "Ảnh gốc đang phân tích"}
+              alt={filename ? t("heatmap.originalAltNamed", { filename }) : t("heatmap.originalAltDefault")}
               className="block max-h-[460px] w-auto max-w-full object-contain"
             />
             {activeArtifact && showOverlay && (
@@ -136,15 +138,14 @@ export function ImageHeatmapViewer({
           />
         ) : (
           <p className="p-6 text-sm text-slate-600 dark:text-slate-400">
-            Không có lớp phủ trực quan khả dụng cho tệp này.
+            {t("heatmap.noOverlay")}
           </p>
         )}
       </div>
 
       {activeArtifact && (
         <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-400">
-          Lớp phủ hiện tại: <strong>{activeArtifact.label}</strong> — Vùng sáng/nóng thể hiện độ sai
-          lệch tín hiệu cao hơn phần nền xung quanh, không đồng nghĩa khẳng định chắc chắn ảnh bị ghép.
+          {t("heatmap.captionPrefix")} <strong>{activeArtifact.label}</strong> {t("heatmap.captionBody")}
         </p>
       )}
     </section>

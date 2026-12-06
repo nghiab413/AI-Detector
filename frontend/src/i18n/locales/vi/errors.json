@@ -1,0 +1,55 @@
+{
+  "invalidResponse": "Phản hồi từ máy chủ không khớp định dạng mong đợi.",
+  "unknown": "Đã xảy ra lỗi không xác định. Vui lòng thử lại.",
+  "network": "Không thể kết nối tới máy chủ. Vui lòng thử lại.",
+  "upload": {
+    "unsupportedType": "Chỉ hỗ trợ ảnh JPEG, PNG, WebP và tài liệu PDF, DOCX.",
+    "tooSmall": "Tệp quá nhỏ hoặc rỗng (tối thiểu 100 byte).",
+    "imageTooLarge": "Kích thước ảnh vượt quá giới hạn tối đa 20 MB.",
+    "docTooLarge": "Kích thước tài liệu vượt quá giới hạn tối đa 25 MB.",
+    "unsafePresignedUrl": "URL tải lên không hợp lệ hoặc khác nguồn cho phép.",
+    "uploadFailed": "Không thể tải tệp lên kho lưu trữ (mã {{status}}).",
+    "networkError": "Lỗi kết nối mạng khi tải tệp lên.",
+    "aborted": "Upload aborted"
+  },
+  "sse": {
+    "connectFailed": "Không thể mở luồng phản hồi (mã {{status}}).",
+    "emptyStream": "Máy chủ không trả về luồng dữ liệu.",
+    "streamInterrupted": "Kết nối trợ lý bị gián đoạn trước khi hoàn tất."
+  },
+  "pages": {
+    "forbiddenBadge": "Lỗi 403 — Không có quyền truy cập",
+    "forbiddenTitle": "Bạn không có quyền xem trang này",
+    "forbiddenDescription": "Vai trò hiện tại của bạn trong workspace hoặc hệ thống không được cấp quyền thực hiện thao tác này.",
+    "backToDashboard": "Quay về Tổng quan",
+    "notFoundBadge": "Lỗi 404 — Không tìm thấy",
+    "notFoundTitle": "Trang không tồn tại",
+    "notFoundDescription": "Đường dẫn bạn yêu cầu không tồn tại hoặc tài nguyên đã bị xóa.",
+    "backToHome": "Về trang chính",
+    "serverBadge": "Đã xảy ra sự cố giao diện",
+    "serverTitle": "Không thể hiển thị nội dung",
+    "serverDescription": "Vui lòng tải lại trang hoặc quay về trang tổng quan để tiếp tục làm việc.",
+    "serverDashboardBtn": "Về Tổng quan"
+  },
+  "codes": {
+    "AUTH_INVALID_CREDENTIALS": "Email hoặc mật khẩu không đúng.",
+    "AUTH_TOKEN_INVALID": "Phiên đăng nhập đã hết hạn hoặc không hợp lệ.",
+    "AUTH_TOKEN_EXPIRED": "Token xác thực đã hết hạn.",
+    "AUTH_CSRF_INVALID": "Thiếu hoặc sai mã bảo vệ CSRF. Vui lòng tải lại trang.",
+    "CSRF_FAILED": "Thiếu hoặc sai mã bảo vệ CSRF. Vui lòng tải lại trang.",
+    "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này.",
+    "RESOURCE_NOT_FOUND": "Không tìm thấy tài nguyên yêu cầu.",
+    "RATE_LIMITED": "Bạn thao tác quá nhanh. Vui lòng thử lại sau.",
+    "QUOTA_EXCEEDED": "Bạn đã đạt giới hạn cho phép.",
+    "UPLOAD_INCOMPLETE": "Quá trình tải tệp lên chưa hoàn tất.",
+    "FILE_NOT_READY": "Tệp chưa sẵn sàng để phân tích.",
+    "PAYLOAD_TOO_LARGE": "Dữ liệu gửi lên vượt quá giới hạn cho phép.",
+    "REQUEST_TIMEOUT": "Yêu cầu xử lý quá thời gian cho phép.",
+    "TOKEN_BUDGET_EXCEEDED": "Đã vượt quá hạn mức trợ lý AI trong ngày.",
+    "UPSTREAM_UNAVAILABLE": "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.",
+    "STREAM_INTERRUPTED": "Kết nối trợ lý bị gián đoạn giữa chừng.",
+    "SUBMISSION_FINALIZED": "Bài nộp đã được khóa kết luận và không thể thay đổi.",
+    "VALIDATION_ERROR": "Dữ liệu đầu vào không hợp lệ.",
+    "INTERNAL_ERROR": "Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại."
+  }
+}

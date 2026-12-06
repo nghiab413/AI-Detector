@@ -25,6 +25,7 @@ function makeUser(overrides: Partial<UserPublic> = {}): UserPublic {
     display_name: "Nguyễn Minh",
     timezone: "Asia/Ho_Chi_Minh",
     locale: "vi",
+    week_start: "auto",
     email_verified_at: null,
     memberships: [
       {

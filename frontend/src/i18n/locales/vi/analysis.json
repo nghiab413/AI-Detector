@@ -1,0 +1,132 @@
+{
+  "disclaimerFallback": "Kết quả phân tích chỉ mang tính ước lượng hỗ trợ, không phải bằng chứng xác thực tuyệt đối.",
+  "chat": {
+    "sectionAria": "Trợ lý giải thích kết quả phân tích",
+    "title": "Hỏi trợ lý giải thích kết quả",
+    "subtitle": "Trả lời dựa trên các tín hiệu kỹ thuật của riêng kết quả phân tích này (ước lượng, không phải bằng chứng pháp lý).",
+    "defaultSessionTitle": "Giải thích kết quả phân tích",
+    "suggestedPromptHeading": "Chọn một câu hỏi gợi ý bên dưới hoặc đặt câu hỏi của bạn:",
+    "suggested": {
+      "q1": "Giải thích các tín hiệu nổi bật nhất trong báo cáo này.",
+      "q2": "Vì sao kết quả có mức độ tin cậy hiện tại?",
+      "q3": "Các yếu tố nào có thể làm tăng khả năng dương tính giả?",
+      "q4": "Tôi nên đối chiếu thêm bước nào trước khi kết luận?"
+    },
+    "synthesizing": "Đang tổng hợp giải thích...",
+    "streaming": "Đang trả lời...",
+    "truncatedBadge": "Phản hồi đã dừng giữa chừng",
+    "inputLabel": "Nhập câu hỏi về kết quả phân tích",
+    "inputPlaceholder": "Đặt câu hỏi về các tín hiệu, mức độ tin cậy hoặc cách kiểm chứng...",
+    "enterHint": "Enter để gửi, Shift+Enter xuống dòng",
+    "stop": "Dừng",
+    "send": "Gửi",
+    "tooLong": "Câu hỏi tối đa {{max}} ký tự."
+  },
+  "detail": {
+    "loadingAria": "Đang tải kết quả phân tích",
+    "cannotOpen": "Không thể mở báo cáo",
+    "notFoundFallback": "Không tìm thấy kết quả phân tích hoặc bạn không có quyền truy cập.",
+    "backToOverview": "Quay lại tổng quan",
+    "backToList": "Quay lại danh sách",
+    "defaultTitle": "Báo cáo phân tích",
+    "metaSummary": "Phiên bản thuật toán: {{version}} • Tạo lúc {{createdAt}}",
+    "deleteAnalysis": "Xóa phân tích",
+    "deleteFileAndReport": "Xóa tệp & báo cáo",
+    "deleteAnalysisError": "Không thể xóa phân tích.",
+    "deleteFileError": "Không thể xóa tệp gốc.",
+    "disclaimerAria": "Cảnh báo giới hạn ước lượng",
+    "confidencePrefix": "Độ tin cậy của phép ước lượng:",
+    "confidenceHint": "(độ tin cậy càng thấp khi tín hiệu bị thiếu hoặc mâu thuẫn).",
+    "pollingHint": "Trang sẽ tự động cập nhật ngay khi worker hoàn tất các tín hiệu pháp y và tổng hợp giải thích.",
+    "failedTitle": "Quá trình phân tích không thành công.",
+    "failedFallback": "Vui lòng thử tải lên lại tệp khác.",
+    "aiGaugeLabel": "Khả năng do AI tạo sinh",
+    "aiGaugeSubtitle": "Ước lượng mức độ trùng khớp với đặc trưng nội dung tạo bởi AI",
+    "explanationAria": "Giải thích tổng quan",
+    "explanationTitle": "Giải thích kết quả",
+    "signalsAria": "Chi tiết tín hiệu kỹ thuật",
+    "signalsTitle": "Các tín hiệu phân tích ({{count}})",
+    "remediationAria": "Hướng khắc phục và kiểm chứng",
+    "remediationTitle": "Hướng khắc phục & kiểm chứng khuyến nghị",
+    "remediationHint": "Đánh dấu từng bước khi bạn đã kiểm chứng độc lập xong.",
+    "limitationsAria": "Giới hạn của kết quả phân tích",
+    "limitationsTitle": "Giới hạn cần lưu ý"
+  },
+  "gauge": {
+    "noData": "Không có dữ liệu",
+    "unavailableBadge": "Chưa có",
+    "level": {
+      "low": "Mức thấp",
+      "medium": "Mức trung bình",
+      "high": "Mức cao"
+    }
+  },
+  "signals": {
+    "empty": "Chưa có tín hiệu kỹ thuật nào được ghi nhận cho phân tích này.",
+    "listAria": "Danh sách tín hiệu phát hiện",
+    "meterAria": "Mức độ tín hiệu {{name}}",
+    "status": {
+      "ok": "Hợp lệ",
+      "na": "Không áp dụng",
+      "error": "Lỗi đo"
+    },
+    "weightLabel": "Trọng số: {{percent}}%",
+    "showDetails": "Xem chi tiết kỹ thuật",
+    "hideDetails": "Ẩn chi tiết kỹ thuật",
+    "rawWeight": "Trọng số gốc:",
+    "effectiveWeight": "Trọng số hiệu dụng:",
+    "noExtraDetails": "Không có thông số bổ sung."
+  },
+  "heatmap": {
+    "sectionAria": "Trình xem ảnh và bản đồ nhiệt pháp y",
+    "title": "Ảnh gốc & lớp phủ pháp y",
+    "overlayOn": "Đang bật lớp phủ",
+    "overlayOff": "Đang tắt lớp phủ",
+    "opacityLabel": "Độ mờ: {{percent}}%",
+    "opacityAria": "Độ mờ lớp phủ bản đồ nhiệt",
+    "tablistAria": "Chọn lớp phủ phân tích",
+    "originalAltNamed": "Ảnh gốc: {{filename}}",
+    "originalAltDefault": "Ảnh gốc đang phân tích",
+    "noOverlay": "Không có lớp phủ trực quan khả dụng cho tệp này.",
+    "captionPrefix": "Lớp phủ hiện tại:",
+    "captionBody": "— Vùng sáng/nóng thể hiện độ sai lệch tín hiệu cao hơn phần nền xung quanh, không đồng nghĩa khẳng định chắc chắn ảnh bị ghép."
+  },
+  "spans": {
+    "sectionAria": "Các đoạn văn bản đáng lưu ý",
+    "title": "Đoạn văn bản đáng lưu ý ({{count}})",
+    "empty": "Không phát hiện đoạn văn bản riêng lẻ nào nổi bật bất thường. Vẫn nên đối chiếu cùng các tín hiệu tổng thể và siêu dữ liệu tài liệu bên dưới.",
+    "listAria": "Danh sách đoạn nghi ngờ",
+    "severity": {
+      "high": "Nghi ngờ cao",
+      "medium": "Nghi ngờ vừa",
+      "low": "Lưu ý nhẹ"
+    },
+    "charRange": "Ký tự {{start}} – {{end}}",
+    "flagReasonTitle": "Lý do gắn cờ đoạn #{{index}}",
+    "charPosition": "Vị trí trong văn bản trích xuất: ký tự {{start}} đến {{end}}"
+  },
+  "categories": {
+    "image": "Hình ảnh",
+    "pdf": "Tài liệu PDF",
+    "docx": "Tài liệu Word"
+  },
+  "status": {
+    "queued": "Đang chờ",
+    "running": "Đang phân tích",
+    "done": "Hoàn tất",
+    "failed": "Thất bại"
+  },
+  "verdict": {
+    "low": "Khả năng AI thấp",
+    "medium": "Cần xem xét thêm",
+    "high": "Khả năng AI cao"
+  },
+  "axis": {
+    "ai": "Trục AI tạo sinh"
+  },
+  "priority": {
+    "low": "Thấp",
+    "medium": "Trung bình",
+    "high": "Cao"
+  }
+}

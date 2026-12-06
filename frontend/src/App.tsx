@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -14,6 +15,19 @@ import { useAuth } from "./lib/useAuth";
 import { ForbiddenPage, NotFoundPage } from "./pages/ErrorPages";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
+
+const ForgotPasswordPage = lazy(() =>
+  import("./pages/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import("./pages/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage })),
+);
+const VerifyEmailPage = lazy(() =>
+  import("./pages/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage })),
+);
+const OAuthCallbackPage = lazy(() =>
+  import("./pages/OAuthCallbackPage").then((m) => ({ default: m.OAuthCallbackPage })),
+);
 
 const DashboardPage = lazy(() =>
   import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
@@ -29,31 +43,34 @@ const SettingsPage = lazy(() =>
 );
 
 function RouteSkeleton(): ReactNode {
+  const { t } = useTranslation("common");
   return (
-    <div role="status" aria-label="Đang tải trang" className="space-y-4 py-8">
+    <div role="status" aria-label={t("shell.loadingPage")} className="space-y-4 py-8">
       <div className="h-8 w-56 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
       <div className="h-40 animate-pulse rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
     </div>
   );
 }
 
-function PhasePlaceholder({ title, phaseHint }: { title: string; phaseHint: string }): ReactNode {
+function PhasePlaceholder({ titleKey, phaseHint }: { titleKey: string; phaseHint: string }): ReactNode {
+  const { t } = useTranslation("common");
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <h1 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h1>
+      <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t(titleKey as never)}</h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Tính năng này đang được chuẩn bị hoàn thiện ở {phaseHint}. Khung điều hướng và phân quyền RBAC đã sẵn sàng.
+        {t("placeholder.phaseNotice", { phase: phaseHint })}
       </p>
     </section>
   );
 }
 
 function HomeRedirect(): ReactNode {
+  const { t } = useTranslation("common");
   const { isAuthenticated, initialized } = useAuth();
   if (!initialized) {
     return (
       <div role="status" className="py-16 text-center text-sm text-slate-600 dark:text-slate-400">
-        Đang khởi tạo...
+        {t("shell.initializing")}
       </div>
     );
   }
@@ -72,6 +89,10 @@ export function AppRoutes(): ReactNode {
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
           <Route path="/forbidden" element={<ForbiddenPage />} />
           <Route
             path="/dashboard"
@@ -106,7 +127,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="calendar:read" showForbiddenPage>
-                  <PhasePlaceholder title="Lịch đợt nộp" phaseHint="Phase 6" />
+                  <PhasePlaceholder titleKey="phases.calendar" phaseHint="Phase 6" />
                 </RoleGate>
               </ProtectedRoute>
             }
@@ -116,7 +137,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="document:read" showForbiddenPage>
-                  <PhasePlaceholder title="Quản lý tài liệu" phaseHint="Phase 7" />
+                  <PhasePlaceholder titleKey="phases.documents" phaseHint="Phase 7" />
                 </RoleGate>
               </ProtectedRoute>
             }
@@ -126,7 +147,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="review:read" showForbiddenPage>
-                  <PhasePlaceholder title="Hàng đợi kiểm duyệt" phaseHint="Phase 11" />
+                  <PhasePlaceholder titleKey="phases.reviewQueue" phaseHint="Phase 11" />
                 </RoleGate>
               </ProtectedRoute>
             }
@@ -136,7 +157,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="analytics:workspace:read" showForbiddenPage>
-                  <PhasePlaceholder title="Thống kê Workspace" phaseHint="Phase 13" />
+                  <PhasePlaceholder titleKey="phases.analytics" phaseHint="Phase 13" />
                 </RoleGate>
               </ProtectedRoute>
             }
@@ -146,7 +167,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="api_key:manage" showForbiddenPage>
-                  <PhasePlaceholder title="Nhà phát triển (API Keys & Webhooks)" phaseHint="Phase 12" />
+                  <PhasePlaceholder titleKey="phases.developer" phaseHint="Phase 12" />
                 </RoleGate>
               </ProtectedRoute>
             }
@@ -156,7 +177,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="admin:analytics:read" showForbiddenPage>
-                  <PhasePlaceholder title="Quản trị hệ thống" phaseHint="Phase 13" />
+                  <PhasePlaceholder titleKey="phases.admin" phaseHint="Phase 13" />
                 </RoleGate>
               </ProtectedRoute>
             }

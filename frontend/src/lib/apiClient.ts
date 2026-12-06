@@ -4,6 +4,7 @@
  */
 
 import type { ZodType } from "zod";
+import i18n, { getActiveLocale, syncLocaleFromUser } from "../i18n";
 import { translateErrorCode } from "../i18n/vi";
 import {
   type AnalysisResult,
@@ -37,6 +38,7 @@ import {
   markAuthInitialized,
   readCsrfCookie,
   setAuthSession,
+  updateAuthUser,
 } from "./authStore";
 
 const API_BASE = "/api/v1";
@@ -131,6 +133,7 @@ export async function silentRefresh(): Promise<boolean> {
         credentials: "include",
         headers: {
           "X-CSRF-Token": csrf,
+          "Accept-Language": getActiveLocale(),
         },
       });
       if (!response.ok) {
@@ -144,6 +147,7 @@ export async function silentRefresh(): Promise<boolean> {
         return false;
       }
       setAuthSession(parsed.data);
+      void syncLocaleFromUser(parsed.data.user.locale);
       return true;
     } catch {
       clearAuthSession();
@@ -170,7 +174,7 @@ export async function bootstrapAuthSession(): Promise<boolean> {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   auth?: boolean;
   csrf?: boolean;
@@ -179,7 +183,9 @@ interface RequestOptions {
 }
 
 async function rawApiFetch(path: string, options: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    "Accept-Language": getActiveLocale(),
+  };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -236,7 +242,7 @@ async function apiRequest<T>(
     throw new ApiError({
       status: response.status,
       code: "INVALID_RESPONSE",
-      message: "Phản hồi từ máy chủ không khớp định dạng mong đợi.",
+      message: i18n.t("invalidResponse", { ns: "errors" }),
     });
   }
   return parsed.data;
@@ -259,6 +265,7 @@ export async function loginUser(email: string, password: string): Promise<AuthTo
     AuthTokenResponseSchema,
   );
   setAuthSession(result);
+  void syncLocaleFromUser(result.user.locale);
   return result;
 }
 
@@ -283,7 +290,24 @@ export async function logoutAllSessions(): Promise<void> {
 }
 
 export async function fetchCurrentUser(): Promise<UserPublic> {
-  return apiRequest("/auth/me", { method: "GET" }, UserPublicSchema);
+  const user = await apiRequest("/auth/me", { method: "GET" }, UserPublicSchema);
+  updateAuthUser(user);
+  void syncLocaleFromUser(user.locale);
+  return user;
+}
+
+export async function updateProfilePreferences(params: {
+  locale?: "vi" | "en";
+  timezone?: string;
+  week_start?: "auto" | "monday" | "sunday";
+}): Promise<UserPublic> {
+  const updated = await apiRequest(
+    "/me/profile",
+    { method: "PATCH", body: params },
+    UserPublicSchema,
+  );
+  updateAuthUser(updated);
+  return updated;
 }
 
 export async function deleteAccount(password: string): Promise<void> {
@@ -338,10 +362,14 @@ export async function deleteFile(fileId: string): Promise<void> {
 
 // --- Analyses ---
 
-export async function createAnalysis(fileId: string): Promise<AnalysisResult> {
+export async function createAnalysis(
+  fileId: string,
+  outputLanguage?: "vi" | "en",
+): Promise<AnalysisResult> {
+  const body = outputLanguage ? { file_id: fileId, output_language: outputLanguage } : { file_id: fileId };
   return apiRequest(
     "/analyses",
-    { method: "POST", body: { file_id: fileId } },
+    { method: "POST", body },
     AnalysisResultSchema,
   );
 }

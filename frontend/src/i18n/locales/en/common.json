@@ -1,0 +1,92 @@
+{
+  "brand": {
+    "name": "AIDetector",
+    "subtitle": "Academic Platform",
+    "version": "AIDetector v2.4",
+    "disclaimerShort": "© 2026 AIDetector · Results are probabilistic estimates, not legal proof.",
+    "securityFooter": "© 2026 AIDetector · Academic-grade data security."
+  },
+  "nav": {
+    "primaryLabel": "Primary navigation",
+    "dashboard": "Overview",
+    "upload": "Upload",
+    "calendar": "Calendar",
+    "documents": "Documents",
+    "reviewQueue": "Review Queue",
+    "analytics": "Analytics",
+    "developer": "Developer",
+    "settings": "Settings",
+    "adminSection": "Administration",
+    "adminUsers": "Users",
+    "adminAudit": "Audit Log",
+    "adminSettings": "System Settings"
+  },
+  "phases": {
+    "calendar": "Submission Calendar",
+    "documents": "Document Library",
+    "reviewQueue": "Review Queue",
+    "analytics": "Workspace Analytics",
+    "developer": "Developer (API Keys & Webhooks)",
+    "admin": "System Administration"
+  },
+  "shell": {
+    "skipToContent": "Skip to main content",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "workspaceLabel": "Workspace",
+    "selectWorkspace": "Select workspace",
+    "personalWorkspace": "Personal workspace",
+    "searchAria": "Quick search",
+    "searchPlaceholder": "Search submissions, students, campaigns…",
+    "jobsIndicator": "Background jobs status",
+    "jobsTitle": "Background jobs queue (SSE in Phase 8)",
+    "jobsIdle": "No active jobs",
+    "notificationsAria": "Notifications",
+    "notificationsTitle": "Notification center",
+    "noNewNotifications": "No new notifications",
+    "profileMenuTitle": "Profile & Security",
+    "logout": "Sign out",
+    "loggingOut": "Signing out...",
+    "initializing": "Initializing...",
+    "loadingPage": "Loading page",
+    "checkingSession": "Verifying your session...",
+    "ownerBadge": "Owner"
+  },
+  "toast": {
+    "regionAria": "System notifications",
+    "closeAria": "Dismiss notification"
+  },
+  "theme": {
+    "toggleAria": "Toggle light or dark theme",
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme",
+    "label": "Light / Dark",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "language": {
+    "switcherAria": "Switch language",
+    "code": "EN",
+    "vi": "Tiếng Việt",
+    "en": "English",
+    "extensibleNote": "Ready for additional languages",
+    "changedToast": "Language changed to English"
+  },
+  "actions": {
+    "save": "Save changes",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "close": "Close",
+    "back": "Back",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "revoke": "Revoke",
+    "prev": "Previous",
+    "next": "Next",
+    "retry": "Retry",
+    "view": "View"
+  },
+  "placeholder": {
+    "phaseNotice": "This feature is scheduled for {{phase}}. Navigation shell and RBAC gating are ready."
+  }
+}

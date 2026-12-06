@@ -4,14 +4,14 @@
 
 @layer base {
   html {
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+    @apply bg-light-background text-light-on-background antialiased dark:bg-dark-background dark:text-dark-on-background;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-indigo-600 dark:outline-indigo-400;
+    @apply outline-2 outline-offset-2 outline-light-primary dark:outline-dark-primary;
   }
 }

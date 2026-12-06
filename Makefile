@@ -23,7 +23,7 @@ lint:
 	docker compose exec -T backend lint-imports --cache-dir=/tmp/.import_linter_cache
 	docker compose exec -T backend pytest -o cache_dir=/tmp/.pytest_cache --no-cov tests/architecture
 	docker compose exec -T backend bandit -r app -ll
-	docker run --rm -v "$(CURDIR)/frontend:/app" -v aidetector_fe_node_modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck"
+	docker run --rm -v "$(CURDIR)/frontend:/app" -v aidetector_fe_node_modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck && npm run i18n:check"
 
 check-nginx:
 	bash scripts/check-nginx.sh

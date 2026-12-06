@@ -1,0 +1,92 @@
+{
+  "brand": {
+    "name": "AIDetector",
+    "subtitle": "Nền tảng học thuật",
+    "version": "AIDetector v2.4",
+    "disclaimerShort": "© 2026 AIDetector · Kết quả là ước lượng, không phải bằng chứng.",
+    "securityFooter": "© 2026 AIDetector · Bảo mật dữ liệu chuẩn học thuật."
+  },
+  "nav": {
+    "primaryLabel": "Điều hướng chính",
+    "dashboard": "Tổng quan",
+    "upload": "Tải lên",
+    "calendar": "Lịch",
+    "documents": "Tài liệu",
+    "reviewQueue": "Hàng đợi duyệt",
+    "analytics": "Thống kê",
+    "developer": "Nhà phát triển",
+    "settings": "Cài đặt",
+    "adminSection": "Quản trị",
+    "adminUsers": "Người dùng",
+    "adminAudit": "Nhật ký kiểm toán",
+    "adminSettings": "Cấu hình hệ thống"
+  },
+  "phases": {
+    "calendar": "Lịch đợt nộp",
+    "documents": "Quản lý tài liệu",
+    "reviewQueue": "Hàng đợi kiểm duyệt",
+    "analytics": "Thống kê Workspace",
+    "developer": "Nhà phát triển (API Keys & Webhooks)",
+    "admin": "Quản trị hệ thống"
+  },
+  "shell": {
+    "skipToContent": "Chuyển tới nội dung chính",
+    "expandSidebar": "Mở rộng thanh bên",
+    "collapseSidebar": "Thu gọn thanh bên",
+    "workspaceLabel": "Workspace",
+    "selectWorkspace": "Chọn workspace",
+    "personalWorkspace": "Không gian cá nhân",
+    "searchAria": "Tìm kiếm nhanh",
+    "searchPlaceholder": "Tìm bài nộp, sinh viên, chiến dịch…",
+    "jobsIndicator": "Tiến độ tác vụ nền",
+    "jobsTitle": "Hàng đợi tác vụ nền (SSE ở Phase 8)",
+    "jobsIdle": "Không có tác vụ đang chạy",
+    "notificationsAria": "Thông báo",
+    "notificationsTitle": "Trung tâm thông báo",
+    "noNewNotifications": "Không có thông báo mới",
+    "profileMenuTitle": "Hồ sơ & Bảo mật",
+    "logout": "Đăng xuất",
+    "loggingOut": "Đang đăng xuất...",
+    "initializing": "Đang khởi tạo...",
+    "loadingPage": "Đang tải trang",
+    "checkingSession": "Đang kiểm tra phiên đăng nhập...",
+    "ownerBadge": "Owner"
+  },
+  "toast": {
+    "regionAria": "Thông báo hệ thống",
+    "closeAria": "Đóng thông báo"
+  },
+  "theme": {
+    "toggleAria": "Chuyển giao diện sáng tối",
+    "toLight": "Chuyển sang giao diện sáng",
+    "toDark": "Chuyển sang giao diện tối",
+    "label": "Sáng / Tối",
+    "light": "Sáng",
+    "dark": "Tối"
+  },
+  "language": {
+    "switcherAria": "Chuyển ngôn ngữ",
+    "code": "VI",
+    "vi": "Tiếng Việt",
+    "en": "English",
+    "extensibleNote": "Sẵn sàng mở rộng ngôn ngữ",
+    "changedToast": "Đã đổi ngôn ngữ sang Tiếng Việt"
+  },
+  "actions": {
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu...",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "back": "Quay lại",
+    "confirm": "Xác nhận",
+    "delete": "Xóa",
+    "revoke": "Thu hồi",
+    "prev": "Trước",
+    "next": "Sau",
+    "retry": "Thử lại",
+    "view": "Xem"
+  },
+  "placeholder": {
+    "phaseNotice": "Tính năng này đang được chuẩn bị hoàn thiện ở {{phase}}. Khung điều hướng và phân quyền RBAC đã sẵn sàng."
+  }
+}

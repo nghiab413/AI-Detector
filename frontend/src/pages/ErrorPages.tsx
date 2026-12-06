@@ -1,10 +1,12 @@
-/** Standard Vietnamese 403 Forbidden, 404 Not Found, and 500 Unexpected Error pages (S00). */
+/** Localized 403 Forbidden, 404 Not Found, and 500 Unexpected Error pages (S00). */
 
 import { AlertOctagon, FileQuestion, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 export function ForbiddenPage(): ReactNode {
+  const { t } = useTranslation("errors");
   return (
     <section
       aria-labelledby="err-403-title"
@@ -14,25 +16,26 @@ export function ForbiddenPage(): ReactNode {
         <ShieldAlert className="h-6 w-6" aria-hidden="true" />
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-        Lỗi 403 — Không có quyền truy cập
+        {t("pages.forbiddenBadge")}
       </p>
       <h1 id="err-403-title" className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-        Bạn không có quyền xem trang này
+        {t("pages.forbiddenTitle")}
       </h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Vai trò hiện tại của bạn trong workspace hoặc hệ thống không được cấp quyền thực hiện thao tác này.
+        {t("pages.forbiddenDescription")}
       </p>
       <Link
         to="/dashboard"
         className="mt-6 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
       >
-        Quay về Tổng quan
+        {t("pages.backToDashboard")}
       </Link>
     </section>
   );
 }
 
 export function NotFoundPage(): ReactNode {
+  const { t } = useTranslation("errors");
   return (
     <section
       aria-labelledby="err-404-title"
@@ -42,25 +45,27 @@ export function NotFoundPage(): ReactNode {
         <FileQuestion className="h-6 w-6" aria-hidden="true" />
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-        Lỗi 404 — Không tìm thấy
+        {t("pages.notFoundBadge")}
       </p>
       <h1 id="err-404-title" className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-        Trang không tồn tại
+        {t("pages.notFoundTitle")}
       </h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Đường dẫn bạn yêu cầu không tồn tại hoặc tài nguyên đã bị xóa.
+        {t("pages.notFoundDescription")}
       </p>
       <Link
         to="/"
         className="mt-6 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
       >
-        Về trang chính
+        {t("pages.backToHome")}
       </Link>
     </section>
   );
 }
 
 export function ServerErrorPage({ onRetry }: { onRetry?: () => void }): ReactNode {
+  const { t } = useTranslation("errors");
+  const { t: tc } = useTranslation("common");
   return (
     <section
       role="alert"
@@ -71,13 +76,13 @@ export function ServerErrorPage({ onRetry }: { onRetry?: () => void }): ReactNod
         <AlertOctagon className="h-6 w-6" aria-hidden="true" />
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400">
-        Đã xảy ra sự cố giao diện
+        {t("pages.serverBadge")}
       </p>
       <h1 id="err-500-title" className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-        Không thể hiển thị nội dung
+        {t("pages.serverTitle")}
       </h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Vui lòng tải lại trang hoặc quay về trang tổng quan để tiếp tục làm việc.
+        {t("pages.serverDescription")}
       </p>
       <div className="mt-6 flex items-center justify-center gap-3">
         {onRetry && (
@@ -86,14 +91,14 @@ export function ServerErrorPage({ onRetry }: { onRetry?: () => void }): ReactNod
             onClick={onRetry}
             className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            Thử lại
+            {tc("actions.retry")}
           </button>
         )}
         <Link
           to="/dashboard"
           className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
         >
-          Về Tổng quan
+          {t("pages.serverDashboardBtn")}
         </Link>
       </div>
     </section>
