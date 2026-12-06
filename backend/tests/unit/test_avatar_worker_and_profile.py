@@ -107,6 +107,7 @@ def test_sanitize_avatar_bytes_accepts_webp() -> None:
         (make_valid_jpeg() + b"<!-- <script>alert(1)</script> -->", "polyglot_or_script_payload"),
         (make_valid_jpeg() + b"\n<svg onload=alert(1)>", "polyglot_or_script_payload"),
         (make_valid_jpeg() + b"\n%PDF-1.4\n", "polyglot_or_script_payload"),
+        (make_valid_jpeg() + b"PK\x03\x04evil.zip", "polyglot_or_script_payload"),
         (b"\xff\xd8\xff\xe0" + b"\x00" * 64, "corrupted_image"),
         (make_png_pixel_flood_bomb(width=10000, height=10000), "pixel_limit_exceeded"),
     ],
@@ -152,7 +153,7 @@ async def test_process_avatar_image_rejects_cross_user_or_traversal_key() -> Non
 
     uid = uuid.uuid4()
     other_uid = uuid.uuid4()
-    settings = make_test_settings()
+    settings = make_test_settings(app_role="worker", jwt_secret=None)
     storage = _DummyStorage()
 
     class _NoopSession:

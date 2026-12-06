@@ -48,7 +48,7 @@ def sanitize_avatar_bytes(raw_bytes: bytes, *, max_bytes: int = MAX_AVATAR_BYTES
     if expected_format is None:
         raise ValueError("unsupported_magic_bytes")
 
-    if _POLYGLOT_REGEX.search(raw_bytes) is not None:
+    if b"PK\x03\x04" in raw_bytes or _POLYGLOT_REGEX.search(raw_bytes) is not None:
         raise ValueError("polyglot_or_script_payload")
 
     try:
@@ -148,7 +148,7 @@ async def process_avatar_image(
     audit: AuditService | None = None,
 ) -> str:
     """Download uploaded raw avatar, sanitize into metadata-free WebP, and bind to User."""
-    audit_service = audit or AuditService(ip_hash_salt=settings.require_jwt_secret())
+    audit_service = audit or AuditService(ip_hash_salt=settings.db_password.get_secret_value())
     user_repo = UserRepository()
 
     try:

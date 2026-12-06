@@ -19,6 +19,7 @@ from app.services.mailer import MailerService
 from app.services.queue import build_arq_redis_settings
 from app.services.storage import StorageService
 from app.workers.analysis_task import process_analysis_job
+from app.workers.avatar_task import process_avatar_image
 from app.workers.tasks import process_file_validation, run_scheduled_cleanup
 
 logger = structlog.get_logger(__name__)
@@ -31,10 +32,6 @@ async def process_avatar_job(
     raw_object_key: str,
 ) -> str:
     """arq job entrypoint for avatar validation, EXIF stripping, and WebP storage."""
-    import uuid
-
-    from app.workers.avatar_task import process_avatar_image
-
     return await process_avatar_image(
         user_id=uuid.UUID(user_id),
         raw_object_key=raw_object_key,
