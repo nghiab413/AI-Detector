@@ -38,6 +38,7 @@ export const UserPublicSchema = z.object({
   locale: z.string().default("vi"),
   week_start: z.enum(["auto", "monday", "sunday"]).default("auto"),
   email_verified_at: z.string().nullable().optional(),
+  has_password: z.boolean().optional(),
   memberships: z.array(WorkspaceMembershipSchema).default([]),
   created_at: z.string(),
 });
@@ -282,6 +283,24 @@ export const ActiveSessionsResponseSchema = z.object({
   current_family_id: z.string().nullable().optional(),
 });
 
+export const OAuthProviderSchema = z.enum(["google", "facebook"]);
+
+export const OAuthIdentityOutSchema = z.object({
+  provider: OAuthProviderSchema,
+  email_at_link: z.string().nullable().optional(),
+  created_at: z.string(),
+});
+
+export const LinkedOAuthAccountsResponseSchema = z.object({
+  has_password: z.boolean(),
+  can_unlink: z.boolean(),
+  items: z.array(OAuthIdentityOutSchema),
+});
+
+export const OAuthLinkStartResponseSchema = z.object({
+  authorize_url: z.string().url(),
+});
+
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 export type UserPublic = z.infer<typeof UserPublicSchema>;
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
@@ -316,3 +335,7 @@ export type DeviceStat = z.infer<typeof DeviceStatSchema>;
 export type LoginStatsOut = z.infer<typeof LoginStatsOutSchema>;
 export type ActiveSessionOut = z.infer<typeof ActiveSessionOutSchema>;
 export type ActiveSessionsResponse = z.infer<typeof ActiveSessionsResponseSchema>;
+export type OAuthProviderName = z.infer<typeof OAuthProviderSchema>;
+export type OAuthIdentityOut = z.infer<typeof OAuthIdentityOutSchema>;
+export type LinkedOAuthAccountsResponse = z.infer<typeof LinkedOAuthAccountsResponseSchema>;
+export type OAuthLinkStartResponse = z.infer<typeof OAuthLinkStartResponseSchema>;

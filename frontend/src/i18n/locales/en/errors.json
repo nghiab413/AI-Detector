@@ -49,6 +49,13 @@
     "UPSTREAM_UNAVAILABLE": "AI service is temporarily unavailable. Please try again shortly.",
     "STREAM_INTERRUPTED": "Assistant connection was interrupted mid-stream.",
     "SUBMISSION_FINALIZED": "Submission is finalized and cannot be modified.",
+    "LAST_AUTH_METHOD": "Cannot unlink the only remaining sign-in method.",
+    "OAUTH_ACCOUNT_IN_USE": "This social account is already linked to another user.",
+    "OAUTH_EMAIL_UNAVAILABLE": "The provider did not return an email address. Grant email permission or use Google.",
+    "OAUTH_INVALID_STATE": "The OAuth session is invalid or has expired. Please try again.",
+    "OAUTH_LINK_REQUIRED": "An account with this email already exists. Sign in first and link this provider in Settings.",
+    "OAUTH_PROVIDER_DISABLED": "Sign-in with this provider is not enabled.",
+    "OAUTH_UPSTREAM_FAILED": "Could not verify identity with the external provider. Please try again.",
     "VALIDATION_ERROR": "Submitted input is invalid.",
     "INTERNAL_ERROR": "An internal server error occurred. Please try again."
   }

@@ -18,6 +18,7 @@ import {
   changeMyPassword,
   getMyLoginActivity,
   getMyLoginStats,
+  getMyProfile,
   getMySessions,
   logoutAllSessions,
   revokeMySession,
@@ -31,7 +32,8 @@ const ACTIVITY_PAGE_SIZE = 10;
 export function SecurityTab(): ReactNode {
   const { t, i18n } = useTranslation(["profile", "auth", "common"]);
   const { pushToast } = useToast();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const hasPassword = user?.has_password ?? true;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -83,7 +85,7 @@ export function SecurityTab(): ReactNode {
 
   const handleChangePassword = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
-    if (!currentPassword) {
+    if (hasPassword && !currentPassword) {
       setErrorMessage(t("security.missingCurrentPassword", { ns: "profile" }));
       return;
     }
@@ -102,11 +104,15 @@ export function SecurityTab(): ReactNode {
     setErrorMessage(null);
     setChangingPassword(true);
     try {
-      await changeMyPassword(currentPassword, newPassword);
+      await changeMyPassword(hasPassword ? currentPassword : null, newPassword);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmNewPassword("");
-      await queryClient.invalidateQueries({ queryKey: ["me", "sessions"] });
+      await Promise.all([
+        getMyProfile(),
+        queryClient.invalidateQueries({ queryKey: ["me", "sessions"] }),
+        queryClient.invalidateQueries({ queryKey: ["me", "oauth"] }),
+      ]);
       pushToast({
         variant: "success",
         title: t("security.passwordUpdatedToast", { ns: "profile" }),
@@ -188,26 +194,39 @@ export function SecurityTab(): ReactNode {
         </div>
       )}
 
-      {/* 1) Change Password Card */}
+      {/* 1) Change / Set Password Card */}
       <section className="flex flex-col gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface p-6 shadow-xs dark:border-dark-outline-variant dark:bg-dark-surface">
         <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-          {t("security.changePasswordTitle", { ns: "profile" })}
+          {hasPassword
+            ? t("security.changePasswordTitle", { ns: "profile" })
+            : t("security.setPasswordTitle", { ns: "profile" })}
         </h2>
+        {!hasPassword && (
+          <p className="rounded border border-info/20 bg-info-container px-3.5 py-2.5 font-body text-body-sm text-on-info-container">
+            {t("security.setPasswordHint", { ns: "profile" })}
+          </p>
+        )}
 
         <form onSubmit={(e) => void handleChangePassword(e)} className="flex flex-col gap-gutter-md">
-          <div className="grid grid-cols-1 items-start gap-gutter-md md:grid-cols-3">
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                {t("security.currentPassword", { ns: "profile" })}
-              </span>
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 font-body text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
-              />
-            </label>
+          <div
+            className={`grid grid-cols-1 items-start gap-gutter-md ${
+              hasPassword ? "md:grid-cols-3" : "md:grid-cols-2"
+            }`}
+          >
+            {hasPassword && (
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                  {t("security.currentPassword", { ns: "profile" })}
+                </span>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 font-body text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
+                />
+              </label>
+            )}
 
             <div className="flex flex-col gap-gutter-xs">
               <label
@@ -264,7 +283,9 @@ export function SecurityTab(): ReactNode {
             >
               {changingPassword
                 ? t("security.updatingPassword", { ns: "profile" })
-                : t("security.updatePassword", { ns: "profile" })}
+                : hasPassword
+                  ? t("security.updatePassword", { ns: "profile" })
+                  : t("security.setPasswordBtn", { ns: "profile" })}
             </button>
           </div>
         </form>

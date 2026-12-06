@@ -8,8 +8,12 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout";
-import { useToast } from "../components/ToastProvider";
-import { ApiError, loginUser } from "../lib/apiClient";
+import {
+  ApiError,
+  buildOAuthStartUrl,
+  loginUser,
+  redirectToExternalUrl,
+} from "../lib/apiClient";
 import { useAuth } from "../lib/useAuth";
 
 interface LocationState {
@@ -17,9 +21,8 @@ interface LocationState {
 }
 
 export function LoginPage(): ReactNode {
-  const { t } = useTranslation(["auth", "common"]);
+  const { t, i18n } = useTranslation(["auth", "common"]);
   const { isAuthenticated } = useAuth();
-  const { pushToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const fromPath = (location.state as LocationState | null)?.from || "/dashboard";
@@ -78,11 +81,12 @@ export function LoginPage(): ReactNode {
     }
   };
 
-  const handleOAuthClick = (): void => {
-    pushToast({
-      variant: "info",
-      title: t("login.oauthPhaseNote", { ns: "auth" }),
+  const handleOAuthStart = (provider: "google" | "facebook"): void => {
+    const startUrl = buildOAuthStartUrl(provider, {
+      next: fromPath,
+      locale: i18n.language,
     });
+    redirectToExternalUrl(startUrl);
   };
 
   return (
@@ -227,7 +231,7 @@ export function LoginPage(): ReactNode {
         <div className="flex flex-col gap-gutter-sm">
           <button
             type="button"
-            onClick={handleOAuthClick}
+            onClick={() => handleOAuthStart("google")}
             className="inline-flex w-full items-center justify-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface px-4 py-2.5 font-label text-label-lg text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low"
           >
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -253,7 +257,7 @@ export function LoginPage(): ReactNode {
 
           <button
             type="button"
-            onClick={handleOAuthClick}
+            onClick={() => handleOAuthStart("facebook")}
             className="inline-flex w-full items-center justify-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface px-4 py-2.5 font-label text-label-lg text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low"
           >
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">

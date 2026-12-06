@@ -26,8 +26,13 @@ import {
   FileDownloadUrlResponseSchema,
   type FileOut,
   FileOutSchema,
+  type LinkedOAuthAccountsResponse,
+  LinkedOAuthAccountsResponseSchema,
   type LoginStatsOut,
   LoginStatsOutSchema,
+  type OAuthLinkStartResponse,
+  OAuthLinkStartResponseSchema,
+  type OAuthProviderName,
   type PaginatedAnalyses,
   PaginatedAnalysesSchema,
   type PaginatedFiles,
@@ -382,12 +387,16 @@ export async function updateProfilePreferences(params: {
 }
 
 export async function changeMyPassword(
-  current_password: string,
+  current_password: string | null,
   new_password: string,
 ): Promise<AcceptedMessageResponse> {
+  const body =
+    current_password !== null
+      ? { current_password, new_password }
+      : { new_password };
   return apiRequest(
     "/me/password",
-    { method: "POST", body: { current_password, new_password } },
+    { method: "POST", body },
     AcceptedMessageResponseSchema,
   );
 }
@@ -456,8 +465,56 @@ export async function revokeMySession(familyId: string): Promise<void> {
   );
 }
 
-export async function deleteAccount(password: string): Promise<void> {
-  await apiRequest("/account", { method: "DELETE", body: { password } }, null);
+export function buildOAuthStartUrl(
+  provider: OAuthProviderName,
+  options?: { next?: string; locale?: string },
+): string {
+  const qs = new URLSearchParams();
+  if (options?.next) qs.set("next", options.next);
+  if (options?.locale) qs.set("locale", options.locale);
+  const query = qs.toString();
+  return `${API_BASE}/auth/oauth/${encodeURIComponent(provider)}/start${query ? `?${query}` : ""}`;
+}
+
+export function redirectToExternalUrl(url: string): void {
+  window.location.assign(url);
+}
+
+export async function getLinkedOAuthAccounts(): Promise<LinkedOAuthAccountsResponse> {
+  return apiRequest(
+    "/me/oauth",
+    { method: "GET" },
+    LinkedOAuthAccountsResponseSchema,
+  );
+}
+
+export async function startOAuthLink(
+  provider: OAuthProviderName,
+  nextPath = "/settings?tab=linked",
+): Promise<OAuthLinkStartResponse> {
+  return apiRequest(
+    `/me/oauth/${encodeURIComponent(provider)}/link-start`,
+    { method: "POST", body: { next_path: nextPath } },
+    OAuthLinkStartResponseSchema,
+  );
+}
+
+export async function unlinkOAuthAccount(provider: OAuthProviderName): Promise<void> {
+  return apiRequest(
+    `/me/oauth/${encodeURIComponent(provider)}`,
+    { method: "DELETE" },
+    null,
+  );
+}
+
+export async function deleteAccount(
+  confirmation: string | { password?: string; confirm_email?: string },
+): Promise<void> {
+  const body =
+    typeof confirmation === "string"
+      ? { password: confirmation }
+      : confirmation;
+  await apiRequest("/account", { method: "DELETE", body }, null);
   clearAuthSession();
 }
 

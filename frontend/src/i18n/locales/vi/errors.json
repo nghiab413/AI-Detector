@@ -49,6 +49,13 @@
     "UPSTREAM_UNAVAILABLE": "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.",
     "STREAM_INTERRUPTED": "Kết nối trợ lý bị gián đoạn giữa chừng.",
     "SUBMISSION_FINALIZED": "Bài nộp đã được khóa kết luận và không thể thay đổi.",
+    "LAST_AUTH_METHOD": "Không thể hủy liên kết phương thức đăng nhập cuối cùng.",
+    "OAUTH_ACCOUNT_IN_USE": "Tài khoản mạng xã hội này đã được liên kết với một tài khoản khác.",
+    "OAUTH_EMAIL_UNAVAILABLE": "Nhà cung cấp không trả về địa chỉ email. Vui lòng cấp quyền email hoặc dùng Google.",
+    "OAUTH_INVALID_STATE": "Phiên xác thực OAuth đã hết hạn hoặc không hợp lệ. Vui lòng thử lại.",
+    "OAUTH_LINK_REQUIRED": "Email này đã có tài khoản từ trước. Vui lòng đăng nhập bằng phương thức cũ và liên kết trong Cài đặt.",
+    "OAUTH_PROVIDER_DISABLED": "Đăng nhập qua nhà cung cấp này hiện chưa được cấu hình.",
+    "OAUTH_UPSTREAM_FAILED": "Không thể xác thực với nhà cung cấp đăng nhập. Vui lòng thử lại.",
     "VALIDATION_ERROR": "Dữ liệu đầu vào không hợp lệ.",
     "INTERNAL_ERROR": "Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại."
   }
