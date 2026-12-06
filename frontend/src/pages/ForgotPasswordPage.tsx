@@ -1,6 +1,6 @@
 /**
- * Stitch S01 - Forgot Password Page with privacy-preserving neutral notice.
- * Backend endpoint (/auth/forgot-password) is scheduled for Phase 3.
+ * Stitch S01 - Forgot Password Page with privacy-preserving neutral notice
+ * wired to live POST /api/v1/auth/forgot-password.
  */
 
 import { AlertCircle, ArrowLeft, Mail, MailCheck } from "lucide-react";
@@ -8,20 +8,23 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout";
+import { ApiError, forgotPassword } from "../lib/apiClient";
 import { useAuth } from "../lib/useAuth";
 
 export function ForgotPasswordPage(): ReactNode {
   const { t } = useTranslation("auth");
   const { isAuthenticated } = useAuth();
   const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [serverNotice, setServerNotice] = useState<string | null>(null);
 
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
   }
 
-  const handleSubmit = (e: FormEvent): void => {
+  const handleSubmit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
     const trimmed = email.trim();
     if (!trimmed || !trimmed.includes("@")) {
@@ -29,7 +32,20 @@ export function ForgotPasswordPage(): ReactNode {
       return;
     }
     setErrorMessage(null);
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      const resp = await forgotPassword(trimmed);
+      setServerNotice(resp.message);
+      setSubmitted(true);
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        setErrorMessage(err.details[0]?.message || err.message);
+      } else {
+        setErrorMessage(t("login.networkError"));
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -60,19 +76,16 @@ export function ForgotPasswordPage(): ReactNode {
         {submitted && (
           <div
             role="status"
-            className="flex flex-col gap-1.5 rounded border border-info/20 bg-info-container px-4 py-3 text-on-info-container"
+            className="flex items-start gap-gutter-sm rounded border border-info/20 bg-info-container px-4 py-3 text-on-info-container"
           >
-            <div className="flex items-start gap-gutter-sm">
-              <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-info" aria-hidden="true" />
-              <span className="font-body text-body-md font-medium">
-                {t("forgot.neutralSuccess")}
-              </span>
-            </div>
-            <p className="pl-7 font-body text-body-sm opacity-90">{t("forgot.phaseNotice")}</p>
+            <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-info" aria-hidden="true" />
+            <span className="font-body text-body-md font-medium">
+              {serverNotice || t("forgot.neutralSuccess")}
+            </span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-gutter-md">
+        <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
             <label
               htmlFor="forgot-email"
@@ -102,9 +115,10 @@ export function ForgotPasswordPage(): ReactNode {
 
           <button
             type="submit"
-            className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-primary px-4 py-2.5 font-label text-label-lg text-light-on-primary shadow-sm transition-opacity hover:opacity-95 dark:bg-dark-primary dark:text-dark-on-primary"
+            disabled={submitting}
+            className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-primary px-4 py-2.5 font-label text-label-lg text-light-on-primary shadow-sm transition-opacity hover:opacity-95 disabled:opacity-60 dark:bg-dark-primary dark:text-dark-on-primary"
           >
-            <span>{t("forgot.submit")}</span>
+            <span>{submitting ? t("forgot.submitting") : t("forgot.submit")}</span>
           </button>
         </form>
 

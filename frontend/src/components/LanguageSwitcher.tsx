@@ -8,6 +8,8 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { useTranslation } from "react-i18next";
 import { getActiveLocale, setActiveLocale } from "../i18n";
 import type { SupportedLocale } from "../i18n/formatters";
+import { updateProfilePreferences } from "../lib/apiClient";
+import { useAuth } from "../lib/useAuth";
 import { useToast } from "./ToastProvider";
 
 interface LanguageOption {
@@ -24,6 +26,7 @@ const LANGUAGE_OPTIONS: readonly LanguageOption[] = [
 export function LanguageSwitcher(): ReactNode {
   const { t } = useTranslation("common");
   const { pushToast } = useToast();
+  const { isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const current = getActiveLocale();
@@ -52,6 +55,9 @@ export function LanguageSwitcher(): ReactNode {
     setOpen(false);
     if (option.code !== current) {
       await setActiveLocale(option.code);
+      if (isAuthenticated) {
+        void updateProfilePreferences({ locale: option.code }).catch(() => undefined);
+      }
       pushToast({
         variant: "success",
         title: option.code === "en" ? "Language changed to English" : "Đã đổi ngôn ngữ sang Tiếng Việt",

@@ -1,13 +1,21 @@
 /**
- * Stitch S02 - Personal Profile Tab (avatar card, profile info form, sticky unsaved bar).
- * Displays real Phase 2 user data; Phase 3 /me/profile persistence is documented in design-gaps.md.
+ * Stitch S02 - Personal Profile Tab wired to /api/v1/me/profile, /api/v1/me/avatar,
+ * and /api/v1/auth/verify-email/request.
  */
 
-import { BadgeCheck, Camera, Edit3 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { BadgeCheck, Camera, Edit3, Trash2 } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setActiveLocale } from "../../i18n";
 import { formatDateTime } from "../../i18n/vi";
+import {
+  ApiError,
+  deleteMyAvatar,
+  getMyProfile,
+  requestEmailVerification,
+  updateProfilePreferences,
+} from "../../lib/apiClient";
 import type { UserPublic } from "../../schemas/api";
 import { useToast } from "../ToastProvider";
 import { AvatarCropModal } from "./AvatarCropModal";
@@ -19,24 +27,56 @@ interface ProfileTabProps {
 export function ProfileTab({ user }: ProfileTabProps): ReactNode {
   const { t } = useTranslation(["profile", "common"]);
   const { pushToast } = useToast();
+  const queryClient = useQueryClient();
 
-  const initialName = user?.display_name ?? "";
-  const initialTz = user?.timezone ?? "Asia/Ho_Chi_Minh";
-  const initialLocale = user?.locale === "en" ? "en" : "vi";
+  const profileQuery = useQuery({
+    queryKey: ["me", "profile"],
+    queryFn: getMyProfile,
+    enabled: Boolean(user),
+  });
+  const profile = profileQuery.data;
+
+  const initialName = profile?.display_name ?? user?.display_name ?? "";
+  const initialTz = profile?.timezone ?? user?.timezone ?? "Asia/Ho_Chi_Minh";
+  const initialLocale = (profile?.locale ?? user?.locale) === "en" ? "en" : "vi";
+  const initialBio = profile?.bio ?? "";
+  const effectiveVerifiedAt = profile?.email_verified_at ?? user?.email_verified_at;
+  const effectiveAvatarUrl = profile?.avatar_url ?? null;
 
   const [displayName, setDisplayName] = useState(initialName);
   const [timezone, setTimezone] = useState(initialTz);
   const [locale, setLocale] = useState<"vi" | "en">(initialLocale);
-  const [bio, setBio] = useState("");
+  const [bio, setBio] = useState(initialBio);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deletingAvatar, setDeletingAvatar] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const refreshTimerRef = useRef<number | null>(null);
+  const hasUserEditedRef = useRef(false);
+
+  useEffect(() => {
+    if (!profile || hasUserEditedRef.current) return;
+    setDisplayName(profile.display_name ?? "");
+    setTimezone(profile.timezone ?? "Asia/Ho_Chi_Minh");
+    setLocale(profile.locale === "en" ? "en" : "vi");
+    setBio(profile.bio ?? "");
+  }, [profile]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+    };
+  }, []);
 
   const isDirty =
     displayName !== initialName ||
     timezone !== initialTz ||
     locale !== initialLocale ||
-    bio.length > 0;
+    bio !== initialBio;
 
-  const displayTitle = displayName.trim() || user?.email || "—";
+  const displayTitle = displayName.trim() || profile?.email || user?.email || "—";
   const initials =
     displayTitle
       .split(/\s+/)
@@ -46,20 +86,96 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
       .join("") || "U";
 
   const handleDiscard = (): void => {
+    hasUserEditedRef.current = false;
     setDisplayName(initialName);
     setTimezone(initialTz);
     setLocale(initialLocale);
-    setBio("");
+    setBio(initialBio);
   };
 
   const handleSave = async (): Promise<void> => {
-    if (locale !== initialLocale) {
-      await setActiveLocale(locale);
+    if (saving) return;
+    setSaving(true);
+    try {
+      const updated = await updateProfilePreferences({
+        display_name: displayName.trim(),
+        bio: bio.trim(),
+        timezone,
+        locale,
+      });
+      hasUserEditedRef.current = false;
+      setDisplayName(updated.display_name ?? "");
+      setBio(updated.bio ?? "");
+      setTimezone(updated.timezone ?? "Asia/Ho_Chi_Minh");
+      setLocale(updated.locale === "en" ? "en" : "vi");
+      if (locale !== initialLocale) {
+        await setActiveLocale(locale);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+      pushToast({
+        variant: "success",
+        title: t("profile.savedToast", { ns: "profile" }),
+      });
+    } catch (err: unknown) {
+      pushToast({
+        variant: "error",
+        title:
+          err instanceof ApiError
+            ? err.details[0]?.message || err.message
+            : t("profile.saveError", { ns: "profile" }),
+      });
+    } finally {
+      setSaving(false);
     }
-    pushToast({
-      variant: "info",
-      title: t("profile.phaseSaveNotice", { ns: "profile" }),
-    });
+  };
+
+  const handleDeleteAvatar = async (): Promise<void> => {
+    if (deletingAvatar) return;
+    setDeletingAvatar(true);
+    try {
+      await deleteMyAvatar();
+      await queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+      pushToast({
+        variant: "success",
+        title: t("profile.avatarRemovedToast", { ns: "profile" }),
+      });
+    } catch (err: unknown) {
+      pushToast({
+        variant: "error",
+        title: err instanceof ApiError ? err.message : t("profile.saveError", { ns: "profile" }),
+      });
+    } finally {
+      setDeletingAvatar(false);
+    }
+  };
+
+  const handleResendVerify = async (): Promise<void> => {
+    if (sendingVerify) return;
+    setSendingVerify(true);
+    try {
+      await requestEmailVerification();
+      pushToast({
+        variant: "success",
+        title: t("profile.verifyEmailSentToast", { ns: "profile" }),
+      });
+    } catch (err: unknown) {
+      pushToast({
+        variant: "error",
+        title: err instanceof ApiError ? err.message : t("profile.saveError", { ns: "profile" }),
+      });
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
+  const handleAvatarUploaded = (): void => {
+    void queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      void queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+    }, 1500);
   };
 
   return (
@@ -67,9 +183,17 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
       {/* Avatar Card */}
       <section className="flex flex-wrap items-center justify-between gap-6 rounded-md border border-light-outline-variant bg-light-surface p-6 shadow-xs dark:border-dark-outline-variant dark:bg-dark-surface">
         <div className="flex items-center gap-5">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-light-primary-container bg-light-primary font-headline text-headline-lg text-light-on-primary dark:border-dark-primary-container dark:bg-dark-primary dark:text-dark-on-primary">
-            {initials}
-          </div>
+          {effectiveAvatarUrl ? (
+            <img
+              src={effectiveAvatarUrl}
+              alt={displayTitle}
+              className="h-20 w-20 rounded-full border-2 border-light-primary-container object-cover dark:border-dark-primary-container"
+            />
+          ) : (
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-light-primary-container bg-light-primary font-headline text-headline-lg text-light-on-primary dark:border-dark-primary-container dark:bg-dark-primary dark:text-dark-on-primary">
+              {initials}
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
               {displayTitle}
@@ -80,14 +204,27 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setAvatarModalOpen(true)}
-          className="inline-flex items-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface px-4 py-2 font-label text-label-lg text-light-on-surface shadow-xs hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low"
-        >
-          <Camera className="h-4 w-4" aria-hidden="true" />
-          <span>{t("profile.changeAvatar", { ns: "profile" })}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {effectiveAvatarUrl && (
+            <button
+              type="button"
+              disabled={deletingAvatar}
+              onClick={() => void handleDeleteAvatar()}
+              className="inline-flex items-center gap-1.5 rounded border border-error px-3 py-2 font-label text-label-md text-error hover:bg-error-container disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>{t("profile.removeAvatar", { ns: "profile" })}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setAvatarModalOpen(true)}
+            className="inline-flex items-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface px-4 py-2 font-label text-label-lg text-light-on-surface shadow-xs hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            <span>{t("profile.changeAvatar", { ns: "profile" })}</span>
+          </button>
+        </div>
       </section>
 
       {/* Profile Form Card */}
@@ -109,7 +246,10 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
             <input
               type="text"
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                hasUserEditedRef.current = true;
+                setDisplayName(e.target.value);
+              }}
               placeholder={t("profile.displayNamePlaceholder", { ns: "profile" })}
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
             />
@@ -123,20 +263,32 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
               >
                 {t("profile.email", { ns: "profile" })}
               </label>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-label text-label-sm ${
-                  user?.email_verified_at
-                    ? "bg-success-container text-on-success-container"
-                    : "bg-warning-container text-on-warning-container"
-                }`}
-              >
-                <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {user?.email_verified_at
-                    ? t("profile.verified", { ns: "profile" })
-                    : t("profile.unverified", { ns: "profile" })}
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-label text-label-sm ${
+                    effectiveVerifiedAt
+                      ? "bg-success-container text-on-success-container"
+                      : "bg-warning-container text-on-warning-container"
+                  }`}
+                >
+                  <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {effectiveVerifiedAt
+                      ? t("profile.verified", { ns: "profile" })
+                      : t("profile.unverified", { ns: "profile" })}
+                  </span>
                 </span>
-              </span>
+                {!effectiveVerifiedAt && (
+                  <button
+                    type="button"
+                    disabled={sendingVerify}
+                    onClick={() => void handleResendVerify()}
+                    className="font-label text-label-sm text-light-primary hover:underline disabled:opacity-50 dark:text-dark-primary"
+                  >
+                    {t("profile.resendVerify", { ns: "profile" })}
+                  </button>
+                )}
+              </div>
             </div>
             <input
               id="profile-email-readonly"
@@ -153,7 +305,10 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
             </span>
             <select
               value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
+              onChange={(e) => {
+                hasUserEditedRef.current = true;
+                setTimezone(e.target.value);
+              }}
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2.5 font-body text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
             >
               <option value="Asia/Ho_Chi_Minh">(UTC+07:00) Asia/Ho_Chi_Minh</option>
@@ -168,7 +323,10 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
             </span>
             <select
               value={locale}
-              onChange={(e) => setLocale(e.target.value === "en" ? "en" : "vi")}
+              onChange={(e) => {
+                hasUserEditedRef.current = true;
+                setLocale(e.target.value === "en" ? "en" : "vi");
+              }}
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2.5 font-body text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
             >
               <option value="vi">Tiếng Việt</option>
@@ -183,7 +341,10 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
             <textarea
               rows={3}
               value={bio}
-              onChange={(e) => setBio(e.target.value)}
+              onChange={(e) => {
+                hasUserEditedRef.current = true;
+                setBio(e.target.value);
+              }}
               placeholder={t("profile.bioPlaceholder", { ns: "profile" })}
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
             />
@@ -210,8 +371,9 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
             </button>
             <button
               type="button"
+              disabled={saving}
               onClick={() => void handleSave()}
-              className="rounded bg-light-primary px-4 py-2 font-label text-label-lg text-light-on-primary shadow-sm dark:bg-dark-primary dark:text-dark-on-primary"
+              className="rounded bg-light-primary px-4 py-2 font-label text-label-lg text-light-on-primary shadow-sm disabled:opacity-60 dark:bg-dark-primary dark:text-dark-on-primary"
             >
               {t("actions.save", { ns: "common" })}
             </button>
@@ -223,6 +385,7 @@ export function ProfileTab({ user }: ProfileTabProps): ReactNode {
         open={avatarModalOpen}
         initials={initials}
         onClose={() => setAvatarModalOpen(false)}
+        onUploaded={handleAvatarUploaded}
       />
     </div>
   );

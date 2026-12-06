@@ -1,28 +1,38 @@
 /**
- * Stitch S02 - Avatar Crop & Upload Modal (JPG/PNG/WebP <= 2MB).
- * Backend upload & EXIF-strip worker (/me/avatar) is scheduled for Phase 3.
+ * Stitch S02 - Avatar Crop & Upload Modal (JPG/PNG/WebP <= 2MB)
+ * wired to /api/v1/me/avatar/init -> presigned PUT -> /api/v1/me/avatar/complete.
  */
 
 import { Upload, X } from "lucide-react";
 import { type ChangeEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ApiError, completeAvatarUpload, initAvatarUpload } from "../../lib/apiClient";
 import { useToast } from "../ToastProvider";
 
 interface AvatarCropModalProps {
   open: boolean;
   initials: string;
   onClose: () => void;
+  onUploaded?: () => void;
 }
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+type AllowedAvatarMime = "image/jpeg" | "image/png" | "image/webp";
+const ALLOWED_TYPES = new Set<string>(["image/jpeg", "image/png", "image/webp"]);
 
-export function AvatarCropModal({ open, initials, onClose }: AvatarCropModalProps): ReactNode {
+export function AvatarCropModal({
+  open,
+  initials,
+  onClose,
+  onUploaded,
+}: AvatarCropModalProps): ReactNode {
   const { t } = useTranslation(["profile", "common"]);
   const { pushToast } = useToast();
   const [zoom, setZoom] = useState(115);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -44,21 +54,56 @@ export function AvatarCropModal({ open, initials, onClose }: AvatarCropModalProp
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!ALLOWED_TYPES.has(file.type) || file.size > MAX_AVATAR_BYTES) {
+    if (!ALLOWED_TYPES.has(file.type) || file.size < 100 || file.size > MAX_AVATAR_BYTES) {
+      setSelectedFile(null);
       setFileError(t("profile.avatarHint", { ns: "profile" }));
       return;
     }
     setFileError(null);
+    setSelectedFile(file);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(URL.createObjectURL(file));
   };
 
-  const handleSave = (): void => {
-    pushToast({
-      variant: "info",
-      title: t("profile.avatarModal.phaseNotice", { ns: "profile" }),
-    });
-    onClose();
+  const handleSave = async (): Promise<void> => {
+    if (!selectedFile || uploading) return;
+    setUploading(true);
+    setFileError(null);
+    try {
+      const init = await initAvatarUpload({
+        content_type: selectedFile.type as AllowedAvatarMime,
+        size_bytes: selectedFile.size,
+      });
+      const putRes = await fetch(init.upload_url, {
+        method: init.method,
+        headers: init.headers,
+        body: selectedFile,
+      });
+      if (!putRes.ok) {
+        throw new Error("storage_put_failed");
+      }
+      await completeAvatarUpload(init.object_key);
+      pushToast({
+        variant: "success",
+        title: t("profile.avatarModal.uploadQueued", { ns: "profile" }),
+      });
+      setSelectedFile(null);
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(null);
+      }
+      onUploaded?.();
+      onClose();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : t("profile.avatarModal.uploadError", { ns: "profile" });
+      setFileError(msg);
+      pushToast({ variant: "error", title: msg });
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -140,17 +185,21 @@ export function AvatarCropModal({ open, initials, onClose }: AvatarCropModalProp
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
+            disabled={uploading}
             onClick={onClose}
-            className="rounded border border-light-outline-variant bg-light-surface px-4 py-2 font-label text-label-lg text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
+            className="rounded border border-light-outline-variant bg-light-surface px-4 py-2 font-label text-label-lg text-light-on-surface disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
           >
             {t("actions.cancel", { ns: "common" })}
           </button>
           <button
             type="button"
-            onClick={handleSave}
-            className="rounded bg-light-primary px-4 py-2 font-label text-label-lg text-light-on-primary shadow-sm dark:bg-dark-primary dark:text-dark-on-primary"
+            disabled={!selectedFile || uploading}
+            onClick={() => void handleSave()}
+            className="rounded bg-light-primary px-4 py-2 font-label text-label-lg text-light-on-primary shadow-sm disabled:cursor-not-allowed disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary"
           >
-            {t("profile.avatarModal.save", { ns: "profile" })}
+            {uploading
+              ? t("profile.avatarModal.uploading", { ns: "profile" })
+              : t("profile.avatarModal.save", { ns: "profile" })}
           </button>
         </div>
       </div>

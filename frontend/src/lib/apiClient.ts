@@ -7,10 +7,16 @@ import type { ZodType } from "zod";
 import i18n, { getActiveLocale, syncLocaleFromUser } from "../i18n";
 import { translateErrorCode } from "../i18n/vi";
 import {
+  type AcceptedMessageResponse,
+  AcceptedMessageResponseSchema,
+  type ActiveSessionsResponse,
+  ActiveSessionsResponseSchema,
   type AnalysisResult,
   AnalysisResultSchema,
   type AuthTokenResponse,
   AuthTokenResponseSchema,
+  type AvatarInitResponse,
+  AvatarInitResponseSchema,
   type ChatSessionDetail,
   ChatSessionDetailSchema,
   type ChatSessionOut,
@@ -20,12 +26,18 @@ import {
   FileDownloadUrlResponseSchema,
   type FileOut,
   FileOutSchema,
+  type LoginStatsOut,
+  LoginStatsOutSchema,
   type PaginatedAnalyses,
   PaginatedAnalysesSchema,
   type PaginatedFiles,
   PaginatedFilesSchema,
+  type PaginatedLoginActivity,
+  PaginatedLoginActivitySchema,
   type PresignUploadResponse,
   PresignUploadResponseSchema,
+  type ProfileOut,
+  ProfileOutSchema,
   type RegisterResponse,
   RegisterResponseSchema,
   type UserPublic,
@@ -250,11 +262,62 @@ async function apiRequest<T>(
 
 // --- Auth & Account ---
 
-export async function registerUser(email: string, password: string): Promise<RegisterResponse> {
+export async function registerUser(
+  email: string,
+  password: string,
+  options?: { display_name?: string; locale?: "vi" | "en" },
+): Promise<RegisterResponse> {
+  const body: {
+    email: string;
+    password: string;
+    display_name?: string;
+    locale?: "vi" | "en";
+  } = { email, password };
+  if (options?.display_name) {
+    body.display_name = options.display_name;
+  }
+  if (options?.locale) {
+    body.locale = options.locale;
+  }
   return apiRequest(
     "/auth/register",
-    { method: "POST", body: { email, password }, auth: false, allowRefreshRetry: false },
+    { method: "POST", body, auth: false, allowRefreshRetry: false },
     RegisterResponseSchema,
+  );
+}
+
+export async function forgotPassword(email: string): Promise<AcceptedMessageResponse> {
+  return apiRequest(
+    "/auth/forgot-password",
+    { method: "POST", body: { email }, auth: false, allowRefreshRetry: false },
+    AcceptedMessageResponseSchema,
+  );
+}
+
+export async function resetPassword(
+  token: string,
+  new_password: string,
+): Promise<AcceptedMessageResponse> {
+  return apiRequest(
+    "/auth/reset-password",
+    { method: "POST", body: { token, new_password }, auth: false, allowRefreshRetry: false },
+    AcceptedMessageResponseSchema,
+  );
+}
+
+export async function requestEmailVerification(): Promise<AcceptedMessageResponse> {
+  return apiRequest(
+    "/auth/verify-email/request",
+    { method: "POST" },
+    AcceptedMessageResponseSchema,
+  );
+}
+
+export async function confirmEmailVerification(token: string): Promise<AcceptedMessageResponse> {
+  return apiRequest(
+    "/auth/verify-email/confirm",
+    { method: "POST", body: { token }, auth: false, allowRefreshRetry: false },
+    AcceptedMessageResponseSchema,
   );
 }
 
@@ -296,18 +359,101 @@ export async function fetchCurrentUser(): Promise<UserPublic> {
   return user;
 }
 
+export async function getMyProfile(): Promise<ProfileOut> {
+  const profile = await apiRequest("/me/profile", { method: "GET" }, ProfileOutSchema);
+  updateAuthUser(profile);
+  return profile;
+}
+
 export async function updateProfilePreferences(params: {
+  display_name?: string;
+  bio?: string;
   locale?: "vi" | "en";
   timezone?: string;
   week_start?: "auto" | "monday" | "sunday";
-}): Promise<UserPublic> {
+}): Promise<ProfileOut> {
   const updated = await apiRequest(
     "/me/profile",
     { method: "PATCH", body: params },
-    UserPublicSchema,
+    ProfileOutSchema,
   );
   updateAuthUser(updated);
   return updated;
+}
+
+export async function changeMyPassword(
+  current_password: string,
+  new_password: string,
+): Promise<AcceptedMessageResponse> {
+  return apiRequest(
+    "/me/password",
+    { method: "POST", body: { current_password, new_password } },
+    AcceptedMessageResponseSchema,
+  );
+}
+
+export async function initAvatarUpload(params: {
+  content_type: "image/jpeg" | "image/png" | "image/webp";
+  size_bytes: number;
+}): Promise<AvatarInitResponse> {
+  return apiRequest(
+    "/me/avatar/init",
+    { method: "POST", body: params },
+    AvatarInitResponseSchema,
+  );
+}
+
+export async function completeAvatarUpload(
+  object_key: string,
+): Promise<AcceptedMessageResponse> {
+  return apiRequest(
+    "/me/avatar/complete",
+    { method: "POST", body: { object_key } },
+    AcceptedMessageResponseSchema,
+  );
+}
+
+export async function deleteMyAvatar(): Promise<void> {
+  return apiRequest("/me/avatar", { method: "DELETE" }, null);
+}
+
+export async function getMyLoginActivity(params?: {
+  method?: string;
+  outcome?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PaginatedLoginActivity> {
+  const search = new URLSearchParams();
+  if (params?.method) search.set("method", params.method);
+  if (params?.outcome) search.set("outcome", params.outcome);
+  if (params?.limit !== undefined) search.set("limit", String(params.limit));
+  if (params?.offset !== undefined) search.set("offset", String(params.offset));
+  const qs = search.toString();
+  return apiRequest(
+    `/me/security/login-activity${qs ? `?${qs}` : ""}`,
+    { method: "GET" },
+    PaginatedLoginActivitySchema,
+  );
+}
+
+export async function getMyLoginStats(days = 30): Promise<LoginStatsOut> {
+  return apiRequest(
+    `/me/security/stats?days=${encodeURIComponent(String(days))}`,
+    { method: "GET" },
+    LoginStatsOutSchema,
+  );
+}
+
+export async function getMySessions(): Promise<ActiveSessionsResponse> {
+  return apiRequest("/me/sessions", { method: "GET" }, ActiveSessionsResponseSchema);
+}
+
+export async function revokeMySession(familyId: string): Promise<void> {
+  return apiRequest(
+    `/me/sessions/${encodeURIComponent(familyId)}`,
+    { method: "DELETE" },
+    null,
+  );
 }
 
 export async function deleteAccount(password: string): Promise<void> {

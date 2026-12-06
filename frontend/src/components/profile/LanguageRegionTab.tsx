@@ -5,26 +5,85 @@
  * - Live Intl.* date & number formatting previews
  */
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getActiveLocale, setActiveLocale } from "../../i18n";
 import { formatDateOnly, formatNumber, formatPercent } from "../../i18n/formatters";
+import { ApiError, getMyProfile, updateProfilePreferences } from "../../lib/apiClient";
+import { useAuth } from "../../lib/useAuth";
 import { useToast } from "../ToastProvider";
 
 export function LanguageRegionTab(): ReactNode {
   const { t } = useTranslation("profile");
   const { pushToast } = useToast();
+  const { user, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
+
+  const profileQuery = useQuery({
+    queryKey: ["me", "profile"],
+    queryFn: getMyProfile,
+    enabled: isAuthenticated,
+  });
+  const profile = profileQuery.data;
+
   const activeLocale = getActiveLocale();
-  const [timezone, setTimezone] = useState("Asia/Ho_Chi_Minh");
-  const [weekStart, setWeekStart] = useState<"auto" | "monday" | "sunday">("auto");
+  const [timezone, setTimezone] = useState(profile?.timezone ?? user?.timezone ?? "Asia/Ho_Chi_Minh");
+  const [weekStart, setWeekStart] = useState<"auto" | "monday" | "sunday">(
+    profile?.week_start ?? user?.week_start ?? "auto",
+  );
+
+  useEffect(() => {
+    if (!profile) return;
+    if (profile.timezone) setTimezone(profile.timezone);
+    if (profile.week_start) setWeekStart(profile.week_start);
+  }, [profile]);
 
   const handleSelectLanguage = async (lang: "vi" | "en"): Promise<void> => {
     if (lang !== activeLocale) {
       await setActiveLocale(lang);
+      if (isAuthenticated) {
+        try {
+          await updateProfilePreferences({ locale: lang });
+          await queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+        } catch {
+          // Toast still reflects UI switch; persistence errors shouldn't trap user
+        }
+      }
       pushToast({
         variant: "success",
         title: t("languageSettings.savedToast"),
+      });
+    }
+  };
+
+  const handleTimezoneChange = async (nextTz: string): Promise<void> => {
+    setTimezone(nextTz);
+    if (!isAuthenticated) return;
+    try {
+      await updateProfilePreferences({ timezone: nextTz });
+      await queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+      pushToast({ variant: "success", title: t("languageSettings.regionSavedToast") });
+    } catch (err: unknown) {
+      pushToast({
+        variant: "error",
+        title: err instanceof ApiError ? err.message : t("profile.saveError"),
+      });
+    }
+  };
+
+  const handleWeekStartChange = async (nextWeek: "auto" | "monday" | "sunday"): Promise<void> => {
+    setWeekStart(nextWeek);
+    if (!isAuthenticated) return;
+    try {
+      await updateProfilePreferences({ week_start: nextWeek });
+      await queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+      pushToast({ variant: "success", title: t("languageSettings.regionSavedToast") });
+    } catch (err: unknown) {
+      pushToast({
+        variant: "error",
+        title: err instanceof ApiError ? err.message : t("profile.saveError"),
       });
     }
   };
@@ -117,7 +176,7 @@ export function LanguageRegionTab(): ReactNode {
             </span>
             <select
               value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
+              onChange={(e) => void handleTimezoneChange(e.target.value)}
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2.5 font-body text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
             >
               <option value="Asia/Ho_Chi_Minh">(UTC+07:00) Asia/Ho_Chi_Minh</option>
@@ -133,7 +192,7 @@ export function LanguageRegionTab(): ReactNode {
             <select
               value={weekStart}
               onChange={(e) =>
-                setWeekStart(e.target.value as "auto" | "monday" | "sunday")
+                void handleWeekStartChange(e.target.value as "auto" | "monday" | "sunday")
               }
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2.5 font-body text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
             >

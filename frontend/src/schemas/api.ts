@@ -207,6 +207,81 @@ export const SseErrorEventSchema = z.object({
   message: z.string(),
 });
 
+export const AcceptedMessageResponseSchema = z.object({
+  status: z.string(),
+  message: z.string(),
+});
+
+export const ProfileOutSchema = UserPublicSchema.extend({
+  bio: z.string().nullable().optional(),
+  avatar_url: z.string().nullable().optional(),
+});
+
+export const AvatarInitResponseSchema = z.object({
+  object_key: z.string(),
+  upload_url: z.string().url(),
+  method: z.literal("PUT").default("PUT"),
+  headers: z.record(z.string(), z.string()),
+  expires_at: z.string(),
+});
+
+export const LoginMethodSchema = z.enum(["password", "google", "facebook"]);
+export const LoginOutcomeSchema = z.enum(["success", "failed", "locked"]);
+
+export const LoginEventOutSchema = z.object({
+  id: z.string(),
+  email_masked: z.string(),
+  method: LoginMethodSchema,
+  outcome: LoginOutcomeSchema,
+  region_approx: z.string().nullable().optional(),
+  device_summary: z.string().nullable().optional(),
+  user_agent_short: z.string().nullable().optional(),
+  is_new_device: z.boolean(),
+  created_at: z.string(),
+});
+
+export const PaginatedLoginActivitySchema = z.object({
+  items: z.array(LoginEventOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export const DailyLoginBucketSchema = z.object({
+  date: z.string(),
+  success: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+});
+
+export const DeviceStatSchema = z.object({
+  device_summary: z.string(),
+  count: z.number().int().nonnegative(),
+});
+
+export const LoginStatsOutSchema = z.object({
+  days: z.number().int().positive(),
+  total_logins: z.number().int().nonnegative(),
+  failed_logins: z.number().int().nonnegative(),
+  unusual_logins: z.number().int().nonnegative(),
+  daily_series: z.array(DailyLoginBucketSchema),
+  top_devices: z.array(DeviceStatSchema),
+  recent_unusual: z.array(LoginEventOutSchema),
+});
+
+export const ActiveSessionOutSchema = z.object({
+  family_id: z.string(),
+  device_summary: z.string().nullable().optional(),
+  user_agent_short: z.string().nullable().optional(),
+  created_at: z.string(),
+  expires_at: z.string(),
+  is_current: z.boolean().default(false),
+});
+
+export const ActiveSessionsResponseSchema = z.object({
+  items: z.array(ActiveSessionOutSchema),
+  current_family_id: z.string().nullable().optional(),
+});
+
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 export type UserPublic = z.infer<typeof UserPublicSchema>;
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
@@ -231,3 +306,13 @@ export type ChatMessageOut = z.infer<typeof ChatMessageOutSchema>;
 export type ChatSessionDetail = z.infer<typeof ChatSessionDetailSchema>;
 export type SseDoneEvent = z.infer<typeof SseDoneEventSchema>;
 export type SseErrorEvent = z.infer<typeof SseErrorEventSchema>;
+export type AcceptedMessageResponse = z.infer<typeof AcceptedMessageResponseSchema>;
+export type ProfileOut = z.infer<typeof ProfileOutSchema>;
+export type AvatarInitResponse = z.infer<typeof AvatarInitResponseSchema>;
+export type LoginEventOut = z.infer<typeof LoginEventOutSchema>;
+export type PaginatedLoginActivity = z.infer<typeof PaginatedLoginActivitySchema>;
+export type DailyLoginBucket = z.infer<typeof DailyLoginBucketSchema>;
+export type DeviceStat = z.infer<typeof DeviceStatSchema>;
+export type LoginStatsOut = z.infer<typeof LoginStatsOutSchema>;
+export type ActiveSessionOut = z.infer<typeof ActiveSessionOutSchema>;
+export type ActiveSessionsResponse = z.infer<typeof ActiveSessionsResponseSchema>;

@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout";
 import { useToast } from "../components/ToastProvider";
+import { getActiveLocale } from "../i18n";
 import { ApiError, registerUser } from "../lib/apiClient";
 import { useAuth } from "../lib/useAuth";
 
@@ -134,7 +135,10 @@ export function RegisterPage(): ReactNode {
     setErrorMessage(null);
     setSubmitting(true);
     try {
-      const resp = await registerUser(trimmedEmail, password);
+      const resp = await registerUser(trimmedEmail, password, {
+        display_name: displayName.trim() || undefined,
+        locale: getActiveLocale(),
+      });
       setAcceptedMessage(resp.message);
     } catch (err: unknown) {
       if (err instanceof ApiError) {

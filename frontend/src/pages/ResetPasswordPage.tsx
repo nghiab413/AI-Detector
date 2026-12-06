@@ -1,6 +1,5 @@
 /**
- * Stitch S01 - Reset Password Page with form, success, and expired-link states.
- * Backend token confirmation (/auth/reset-password) is scheduled for Phase 3.
+ * Stitch S01 - Reset Password Page wired to POST /api/v1/auth/reset-password.
  */
 
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Link2Off, Lock, ShieldCheck } from "lucide-react";
@@ -8,6 +7,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout";
+import { ApiError, resetPassword } from "../lib/apiClient";
 import { useAuth } from "../lib/useAuth";
 import { evaluatePasswordRules } from "./RegisterPage";
 
@@ -17,11 +17,13 @@ export function ResetPasswordPage(): ReactNode {
   const [searchParams] = useSearchParams();
 
   const token = searchParams.get("token");
-  const isExpired = searchParams.get("status") === "expired" || !token;
+  const [tokenInvalid, setTokenInvalid] = useState(false);
+  const isExpired = searchParams.get("status") === "expired" || !token || tokenInvalid;
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [succeeded, setSucceeded] = useState(false);
 
@@ -40,8 +42,12 @@ export function ResetPasswordPage(): ReactNode {
         ? "medium"
         : "weak";
 
-  const handleSubmit = (e: FormEvent): void => {
+  const handleSubmit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
+    if (!token) {
+      setTokenInvalid(true);
+      return;
+    }
     if (!rules.minLen) {
       setErrorMessage(t("register.invalidLength"));
       return;
@@ -55,7 +61,23 @@ export function ResetPasswordPage(): ReactNode {
       return;
     }
     setErrorMessage(null);
-    setSucceeded(true);
+    setSubmitting(true);
+    try {
+      await resetPassword(token, password);
+      setSucceeded(true);
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        if (err.code === "INVALID_OR_EXPIRED_TOKEN" || err.status === 400 || err.status === 410) {
+          setTokenInvalid(true);
+        } else {
+          setErrorMessage(err.details[0]?.message || err.message);
+        }
+      } else {
+        setErrorMessage(t("login.networkError"));
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -96,7 +118,6 @@ export function ResetPasswordPage(): ReactNode {
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {t("reset.successDesc")}
               </p>
-              <p className="font-body text-body-sm text-info">{t("reset.phaseNotice")}</p>
             </div>
             <Link
               to="/login"
@@ -126,7 +147,7 @@ export function ResetPasswordPage(): ReactNode {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-gutter-md">
+            <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-gutter-md">
               <div className="flex flex-col gap-gutter-xs">
                 <label
                   htmlFor="reset-new-password"
@@ -230,9 +251,10 @@ export function ResetPasswordPage(): ReactNode {
 
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-primary px-4 py-2.5 font-label text-label-lg text-light-on-primary shadow-sm hover:opacity-95 dark:bg-dark-primary dark:text-dark-on-primary"
+                disabled={submitting}
+                className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-primary px-4 py-2.5 font-label text-label-lg text-light-on-primary shadow-sm hover:opacity-95 disabled:opacity-60 dark:bg-dark-primary dark:text-dark-on-primary"
               >
-                <span>{t("reset.submit")}</span>
+                <span>{submitting ? t("reset.submitting") : t("reset.submit")}</span>
               </button>
             </form>
           </div>
