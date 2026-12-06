@@ -259,12 +259,15 @@ async def test_e2e_image_pdf_docx_analyses_and_idempotency(
 
         got_img = await client.get(f"/api/v1/analyses/{img_aid}", headers=hdr)
         assert got_img.status_code == 200
-        parsed_img = AnalysisResult.model_validate(got_img.json())
+        payload_dict = got_img.json()
+        assert "manipulation_probability" not in payload_dict
+        parsed_img = AnalysisResult.model_validate(payload_dict)
         assert parsed_img.status == "done" and parsed_img.progress == 100
-        assert parsed_img.manipulation_probability is not None
-        assert parsed_img.manipulation_probability >= 40.0
+        assert parsed_img.ai_probability is not None
+        assert parsed_img.algorithm_version == "2.0"
         assert parsed_img.explanation and len(parsed_img.remediation) >= 1
-        assert len(parsed_img.signals) >= 6
+        assert len(parsed_img.signals) == 4
+        assert all(s.target_axis == "ai" for s in parsed_img.signals)
         assert "ước lượng" in parsed_img.disclaimer.lower()
         assert len(parsed_img.artifacts) >= 1
 
@@ -335,7 +338,8 @@ async def test_e2e_image_pdf_docx_analyses_and_idempotency(
             (await client.get(f"/api/v1/analyses/{docx_aid}", headers=hdr)).json()
         )
         assert docx_res.status == "done"
-        assert any(s.signal_name == "doc_tracked_changes" for s in docx_res.signals)
+        assert all(s.signal_name != "doc_tracked_changes" for s in docx_res.signals)
+        assert all(s.target_axis == "ai" for s in docx_res.signals)
         for span in docx_res.suspicious_spans:
             assert 0 <= span.start <= span.end
     finally:
@@ -466,7 +470,7 @@ async def test_retry_idempotency_deepseek_fallback_cascade_and_concurrent_race(
                     analysis_id=aid,
                     owner_id=uuid.UUID(uid),
                     signal_name="img_ela",
-                    target_axis="manipulation",
+                    target_axis="ai",
                     value=0.1,
                     weight=0.28,
                     effective_weight=0.28,

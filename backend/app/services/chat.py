@@ -1,4 +1,4 @@
-"""Owner-scoped explanation chatbot service with SSE streaming, heartbeat & prompt defense."""
+"""Owner-scoped explanation chatbot service (HTTP-agnostic, delegates SQL to repositories)."""
 
 import asyncio
 import json
@@ -8,26 +8,26 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http import HTTPStatus
 from typing import cast
 
 import structlog
-from fastapi import Request, status
 from redis.asyncio import Redis
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import AppError
+from app.core.domain_errors import AppError
 from app.core.rate_limit import AuthRateLimiter
 from app.forensics.base import sanitize_text
 from app.models.analysis import Analysis, AnalysisSignal
 from app.models.chat import ChatMessage as ChatMessageModel
 from app.models.chat import ChatSession
 from app.models.user import User
+from app.repositories.analysis_repository import AnalysisRepository
+from app.repositories.chat_repository import ChatRepository
 from app.schemas.chat import (
     ChatMessageOut,
     ChatSessionDetail,
-    ChatSessionOut,
     CreateChatSessionRequest,
     SendChatMessageRequest,
 )
@@ -116,7 +116,7 @@ class ConcurrentStreamLimiter:
 def build_analysis_context_summary(
     analysis: Analysis, signals: Sequence[AnalysisSignal]
 ) -> dict[str, object]:
-    """Extract ONLY safe structured analysis metadata (zero S3 keys, paths, or other-user data)."""
+    """Extract ONLY safe structured AI analysis metadata (zero S3 keys, paths, or manipulation)."""
     signal_items: list[dict[str, object]] = []
     for sig in signals[:16]:
         signal_items.append(
@@ -147,9 +147,6 @@ def build_analysis_context_summary(
         "ai_probability": float(analysis.ai_probability)
         if analysis.ai_probability is not None
         else None,
-        "manipulation_probability": float(analysis.manipulation_probability)
-        if analysis.manipulation_probability is not None
-        else None,
         "confidence": float(analysis.confidence) if analysis.confidence is not None else None,
         "verdict_level": analysis.verdict_level,
         "explanation": sanitize_text(analysis.explanation or "", max_len=900),
@@ -175,7 +172,6 @@ def build_chat_prompt_messages(
     summary_json = json.dumps(analysis_summary, ensure_ascii=False)
     wrapped_summary = wrap_untrusted_content(summary_json, max_chars=8_000, nonce=nonce)
 
-    # Trim conversation history from newest backwards to stay inside history_max_tokens
     max_history_chars = max(300, history_max_tokens * 3)
     kept_rev: list[ChatMessage] = []
     used_chars = 0
@@ -222,7 +218,7 @@ _STREAM_DONE = _StreamDoneSentinel()
 
 
 class ChatService:
-    """Manages owner-scoped explanation chat sessions and cancellable SSE streaming."""
+    """HTTP-agnostic owner-scoped explanation chat service with cancellable SSE streaming."""
 
     def __init__(
         self,
@@ -232,12 +228,16 @@ class ChatService:
         stream_limiter: ConcurrentStreamLimiter,
         deepseek_client: DeepSeekClient,
         budget_tracker: TokenBudgetTracker | None = None,
+        chat_repo: ChatRepository | None = None,
+        analysis_repo: AnalysisRepository | None = None,
     ) -> None:
         self._settings = settings
         self._rate_limiter = rate_limiter
         self._stream_limiter = stream_limiter
         self._deepseek = deepseek_client
         self._budget = budget_tracker
+        self._chats = chat_repo or ChatRepository()
+        self._analyses = analysis_repo or AnalysisRepository()
 
     async def _enforce_rate_limit(
         self,
@@ -255,7 +255,7 @@ class ChatService:
         )
         if not res.allowed:
             raise AppError(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                status_code=HTTPStatus.TOO_MANY_REQUESTS,
                 code="RATE_LIMITED",
                 message="Bạn gửi yêu cầu quá nhanh, vui lòng thử lại sau ít phút.",
                 headers={"Retry-After": str(res.retry_after_seconds)},
@@ -269,16 +269,12 @@ class ChatService:
         owner_id: uuid.UUID,
         for_update: bool = False,
     ) -> ChatSession:
-        stmt = select(ChatSession).where(
-            ChatSession.id == session_id,
-            ChatSession.owner_id == owner_id,
+        row = await self._chats.get_session_scoped(
+            session, session_id=session_id, owner_id=owner_id, for_update=for_update
         )
-        if for_update:
-            stmt = stmt.with_for_update()
-        row = (await session.execute(stmt)).scalar_one_or_none()
         if row is None:
             raise AppError(
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=HTTPStatus.NOT_FOUND,
                 code="RESOURCE_NOT_FOUND",
                 message=_NOT_FOUND_MSG,
             )
@@ -290,7 +286,7 @@ class ChatService:
         *,
         user: User,
         payload: CreateChatSessionRequest,
-    ) -> ChatSessionOut:
+    ) -> ChatSession:
         """Open a new chat session bound to an owned completed analysis (IDOR -> 404)."""
         await self._enforce_rate_limit(
             namespace="chat_session_create",
@@ -298,20 +294,18 @@ class ChatService:
             limit=self._settings.chat_session_rate_limit,
             window_seconds=self._settings.chat_session_window_seconds,
         )
-        analysis_stmt = select(Analysis).where(
-            Analysis.id == payload.analysis_id,
-            Analysis.owner_id == user.id,
+        analysis = await self._analyses.get_by_id_scoped(
+            session, analysis_id=payload.analysis_id, owner_id=user.id
         )
-        analysis = (await session.execute(analysis_stmt)).scalar_one_or_none()
         if analysis is None:
             raise AppError(
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=HTTPStatus.NOT_FOUND,
                 code="RESOURCE_NOT_FOUND",
                 message=_NOT_FOUND_MSG,
             )
         if analysis.status != "done":
             raise AppError(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=HTTPStatus.BAD_REQUEST,
                 code="BAD_REQUEST",
                 message="Chỉ có thể hỏi đáp sau khi phiên phân tích đã hoàn tất.",
             )
@@ -323,10 +317,7 @@ class ChatService:
             title=clean_title,
             message_count=0,
         )
-        session.add(chat_session)
-        await session.commit()
-        await session.refresh(chat_session)
-        return ChatSessionOut.model_validate(chat_session)
+        return await self._chats.add_session(session, chat_session)
 
     async def get_session(
         self,
@@ -345,15 +336,9 @@ class ChatService:
         chat_session = await self._get_owned_session(
             session, session_id=session_id, owner_id=user.id
         )
-        msg_stmt = (
-            select(ChatMessageModel)
-            .where(
-                ChatMessageModel.session_id == chat_session.id,
-                ChatMessageModel.owner_id == user.id,
-            )
-            .order_by(ChatMessageModel.created_at.asc(), ChatMessageModel.id.asc())
+        messages = await self._chats.list_messages_scoped(
+            session, session_id=chat_session.id, owner_id=user.id
         )
-        messages = (await session.execute(msg_stmt)).scalars().all()
         return ChatSessionDetail(
             id=chat_session.id,
             analysis_id=chat_session.analysis_id,
@@ -375,8 +360,7 @@ class ChatService:
         chat_session = await self._get_owned_session(
             session, session_id=session_id, owner_id=user.id, for_update=True
         )
-        await session.delete(chat_session)
-        await session.commit()
+        await self._chats.delete_session(session, chat_session)
 
     async def prepare_message_stream(
         self,
@@ -396,14 +380,12 @@ class ChatService:
         chat_session = await self._get_owned_session(
             session, session_id=session_id, owner_id=user.id, for_update=True
         )
-        analysis_stmt = select(Analysis).where(
-            Analysis.id == chat_session.analysis_id,
-            Analysis.owner_id == user.id,
+        analysis = await self._analyses.get_by_id_scoped(
+            session, analysis_id=chat_session.analysis_id, owner_id=user.id
         )
-        analysis = (await session.execute(analysis_stmt)).scalar_one_or_none()
         if analysis is None:
             raise AppError(
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=HTTPStatus.NOT_FOUND,
                 code="RESOURCE_NOT_FOUND",
                 message=_NOT_FOUND_MSG,
             )
@@ -413,7 +395,7 @@ class ChatService:
                 await self._budget.check_available(str(user.id), _ESTIMATED_CHAT_PREFLIGHT_TOKENS)
             except DeepSeekBudgetExceededError as exc:
                 raise AppError(
-                    status_code=status.HTTP_403_FORBIDDEN,
+                    status_code=HTTPStatus.FORBIDDEN,
                     code="TOKEN_BUDGET_EXCEEDED",
                     message=str(exc),
                 ) from None
@@ -421,7 +403,7 @@ class ChatService:
         acquired = await self._stream_limiter.acquire(user.id)
         if not acquired:
             raise AppError(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                status_code=HTTPStatus.TOO_MANY_REQUESTS,
                 code="RATE_LIMITED",
                 message=(
                     "Bạn đang có quá nhiều phiên trả lời song song. "
@@ -431,25 +413,12 @@ class ChatService:
             )
 
         try:
-            sig_stmt = (
-                select(AnalysisSignal)
-                .where(
-                    AnalysisSignal.analysis_id == analysis.id,
-                    AnalysisSignal.owner_id == user.id,
-                )
-                .order_by(AnalysisSignal.id.asc())
+            signals = await self._analyses.list_signals_scoped(
+                session, analysis_id=analysis.id, owner_id=user.id
             )
-            signals = (await session.execute(sig_stmt)).scalars().all()
-
-            hist_stmt = (
-                select(ChatMessageModel)
-                .where(
-                    ChatMessageModel.session_id == chat_session.id,
-                    ChatMessageModel.owner_id == user.id,
-                )
-                .order_by(ChatMessageModel.created_at.asc(), ChatMessageModel.id.asc())
+            hist_rows = await self._chats.list_messages_scoped(
+                session, session_id=chat_session.id, owner_id=user.id
             )
-            hist_rows = (await session.execute(hist_stmt)).scalars().all()
             history_pairs = [(row.role, row.content) for row in hist_rows]
 
             user_msg = ChatMessageModel(
@@ -460,10 +429,9 @@ class ChatService:
                 truncated=False,
                 token_count=max(1, len(payload.content) // 3),
             )
-            session.add(user_msg)
+            await self._chats.add_message(session, user_msg)
             chat_session.message_count += 1
             chat_session.updated_at = datetime.now(UTC)
-            await session.commit()
         except Exception:
             await self._stream_limiter.release(user.id)
             raise
@@ -481,6 +449,10 @@ class ChatService:
             prompt_messages=prompt_messages,
             nonce=nonce,
         )
+
+    async def release_stream_slot(self, owner_id: uuid.UUID) -> None:
+        """Release acquired concurrent stream slot if commit fails before streaming starts."""
+        await self._stream_limiter.release(owner_id)
 
     async def _persist_assistant_message(
         self,
@@ -501,14 +473,10 @@ class ChatService:
                 truncated=truncated,
                 token_count=token_est,
             )
-            db_session.add(msg)
-            chat_sess = (
-                await db_session.execute(
-                    select(ChatSession)
-                    .where(ChatSession.id == session_id, ChatSession.owner_id == owner_id)
-                    .with_for_update()
-                )
-            ).scalar_one_or_none()
+            await self._chats.add_message(db_session, msg)
+            chat_sess = await self._chats.get_session_scoped(
+                db_session, session_id=session_id, owner_id=owner_id, for_update=True
+            )
             if chat_sess is not None:
                 chat_sess.message_count += 1
                 chat_sess.updated_at = datetime.now(UTC)
@@ -519,7 +487,7 @@ class ChatService:
         self,
         prepared: PreparedChatStream,
         *,
-        request: Request,
+        is_disconnected: Callable[[], Awaitable[bool]],
         session_factory: Callable[[], AbstractAsyncContextManager[AsyncSession]],
     ) -> AsyncIterator[str]:
         """Relay DeepSeek deltas as SSE events with heartbeats, disconnect cancel & truncation."""
@@ -538,7 +506,6 @@ class ChatService:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                # Forward upstream failure cleanly to consumer
                 await queue.put(exc)
             else:
                 await queue.put(_STREAM_DONE)
@@ -553,7 +520,7 @@ class ChatService:
 
         try:
             while True:
-                if await request.is_disconnected():
+                if await is_disconnected():
                     truncated = True
                     break
 
@@ -565,7 +532,7 @@ class ChatService:
                 try:
                     item = await asyncio.wait_for(queue.get(), timeout=min(hb_interval, remaining))
                 except TimeoutError:
-                    if await request.is_disconnected():
+                    if await is_disconnected():
                         truncated = True
                         break
                     if time.monotonic() >= deadline:
@@ -624,7 +591,7 @@ class ChatService:
                     truncated=truncated,
                 )
                 persisted = True
-                if not await request.is_disconnected():
+                if not await is_disconnected():
                     yield format_sse_event(
                         "done",
                         {
@@ -633,7 +600,7 @@ class ChatService:
                             "token_count": token_count,
                         },
                     )
-            elif not await request.is_disconnected():
+            elif not await is_disconnected():
                 yield format_sse_event(
                     "error",
                     {

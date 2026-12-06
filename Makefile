@@ -20,6 +20,8 @@ lint:
 	docker compose exec -T -e RUFF_CACHE_DIR=/tmp/.ruff_cache backend ruff check app tests alembic
 	docker compose exec -T -e RUFF_CACHE_DIR=/tmp/.ruff_cache backend ruff format --check app tests alembic
 	docker compose exec -T backend mypy --strict --cache-dir=/dev/null app tests
+	docker compose exec -T backend lint-imports --cache-dir=/tmp/.import_linter_cache
+	docker compose exec -T backend pytest -o cache_dir=/tmp/.pytest_cache --no-cov tests/architecture
 	docker compose exec -T backend bandit -r app -ll
 	docker run --rm -v "$(CURDIR)/frontend:/app" -v aidetector_fe_node_modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck"
 

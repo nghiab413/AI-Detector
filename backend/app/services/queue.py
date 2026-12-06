@@ -1,8 +1,17 @@
-"""Async Redis/arq job queue producer used by API services."""
+"""Async Redis/arq job queue producer supporting separate `analysis` and `default` queues."""
+
+from typing import Literal
 
 from arq.connections import ArqRedis, RedisSettings, create_pool
 
 from app.core.config import Settings
+
+QueueName = Literal["analysis", "default"]
+
+_QUEUE_MAP: dict[QueueName, str] = {
+    "analysis": "arq:analysis",
+    "default": "arq:default",
+}
 
 
 def build_arq_redis_settings(settings: Settings, *, db: int = 0) -> RedisSettings:
@@ -28,25 +37,40 @@ class JobQueueService:
             self._pool = await create_pool(self._redis_settings)
         return self._pool
 
-    async def enqueue_file_validation(self, file_id: str) -> str | None:
-        """Enqueue a file for worker-side validation and extraction."""
+    async def enqueue(
+        self,
+        job_type: str,
+        *args: object,
+        queue: QueueName = "default",
+        job_id: str | None = None,
+    ) -> str | None:
+        """Enqueue a named task on either the `analysis` or `default` arq queue."""
         pool = await self._get_pool()
         job = await pool.enqueue_job(
-            "validate_and_extract_file",
-            file_id,
-            _job_id=f"validate:{file_id}",
+            job_type,
+            *args,
+            _job_id=job_id,
+            _queue_name=_QUEUE_MAP[queue],
         )
         return str(job.job_id) if job is not None else None
 
+    async def enqueue_file_validation(self, file_id: str) -> str | None:
+        """Enqueue a file for worker-side validation and extraction on `analysis` queue."""
+        return await self.enqueue(
+            "validate_and_extract_file",
+            file_id,
+            queue="analysis",
+            job_id=f"validate:{file_id}",
+        )
+
     async def enqueue_analysis(self, analysis_id: str) -> str | None:
-        """Enqueue an analysis job for worker-side forensics/scoring execution."""
-        pool = await self._get_pool()
-        job = await pool.enqueue_job(
+        """Enqueue an analysis job for worker-side AI forensics/scoring on `analysis` queue."""
+        return await self.enqueue(
             "run_analysis_job",
             analysis_id,
-            _job_id=f"analyze:{analysis_id}",
+            queue="analysis",
+            job_id=f"analyze:{analysis_id}",
         )
-        return str(job.job_id) if job is not None else None
 
     async def close(self) -> None:
         """Close the underlying Redis pool cleanly on shutdown."""

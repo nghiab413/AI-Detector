@@ -34,7 +34,7 @@ export function DashboardPage(): ReactNode {
   const queryClient = useQueryClient();
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
-  const [sortBy, setSortBy] = useState<"created_at" | "ai_probability" | "manipulation_probability">(
+  const [sortBy, setSortBy] = useState<"created_at" | "ai_probability">(
     "created_at",
   );
   const [page, setPage] = useState(0);
@@ -84,7 +84,7 @@ export function DashboardPage(): ReactNode {
             Lịch sử phân tích của bạn
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Theo dõi trạng thái, phần trăm ước lượng AI/chỉnh sửa và xem báo cáo chi tiết.
+            Theo dõi trạng thái, phần trăm ước lượng AI và xem báo cáo chi tiết.
           </p>
         </div>
 
@@ -139,7 +139,7 @@ export function DashboardPage(): ReactNode {
             value={sortBy}
             onChange={(e) => {
               setSortBy(
-                e.target.value as "created_at" | "ai_probability" | "manipulation_probability",
+                e.target.value as "created_at" | "ai_probability",
               );
               setPage(0);
             }}
@@ -147,7 +147,6 @@ export function DashboardPage(): ReactNode {
           >
             <option value="created_at">Mới nhất</option>
             <option value="ai_probability">% AI cao nhất</option>
-            <option value="manipulation_probability">% Chỉnh sửa cao nhất</option>
           </select>
         </label>
       </div>
@@ -185,7 +184,7 @@ export function DashboardPage(): ReactNode {
             Chưa có phân tích nào
           </p>
           <p className="mt-1 max-w-md text-sm text-slate-600 dark:text-slate-400">
-            Tải lên một hình ảnh (JPEG, PNG, WebP) hoặc tài liệu (PDF, DOCX) để nhận báo cáo ước lượng AI và dấu hiệu chỉnh sửa.
+            Tải lên một hình ảnh (JPEG, PNG, WebP) hoặc tài liệu (PDF, DOCX) để nhận báo cáo ước lượng khả năng tạo sinh bởi AI.
           </p>
           <Link
             to="/upload"
@@ -204,7 +203,6 @@ export function DashboardPage(): ReactNode {
                   <th scope="col" className="px-4 py-3">Tệp</th>
                   <th scope="col" className="px-4 py-3">Trạng thái</th>
                   <th scope="col" className="px-4 py-3">% AI</th>
-                  <th scope="col" className="px-4 py-3">% Chỉnh sửa</th>
                   <th scope="col" className="px-4 py-3">Thời gian</th>
                   <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
@@ -250,11 +248,6 @@ export function DashboardPage(): ReactNode {
                     </td>
                     <td className="px-4 py-3.5 font-semibold tabular-nums text-slate-900 dark:text-white">
                       {item.ai_probability !== null ? `${item.ai_probability.toFixed(1)}%` : "—"}
-                    </td>
-                    <td className="px-4 py-3.5 font-semibold tabular-nums text-slate-900 dark:text-white">
-                      {item.manipulation_probability !== null
-                        ? `${item.manipulation_probability.toFixed(1)}%`
-                        : "—"}
                     </td>
                     <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400">
                       {formatDateTime(item.created_at)}

@@ -1,4 +1,4 @@
-"""Unit tests for DeepSeek JSON-signals report explainer & deterministic fallback (Phase 8)."""
+"""Unit tests for DeepSeek JSON-signals report explainer & deterministic fallback (v2 AI-only)."""
 
 from app.forensics.base import SignalResult
 from app.services.deepseek import (
@@ -18,24 +18,24 @@ def _sample_signals() -> list[SignalResult]:
     return [
         SignalResult(
             signal_name="img_ela",
-            display_name="Phân tích mức sai lệch nén ảnh (ELA)",
-            target_axis="manipulation",
+            display_name="Mức lỗi nén phục vụ ước lượng AI (ELA)",
+            target_axis="ai",
             value=0.86,
-            weight=0.28,
+            weight=0.20,
             effective_weight=0.42,
             status="ok",
-            evidence="Vùng trung tâm có sai lệch nén cao rõ rệt so với nền.",
+            evidence="Mức lỗi nén phục vụ ước lượng AI có chênh lệch cục bộ nổi bật.",
             details={"p98_zscore": 5.2},
         ),
         SignalResult(
-            signal_name="img_noise_inconsistency",
-            display_name="Độ đồng nhất nhiễu cảm biến theo vùng",
-            target_axis="manipulation",
+            signal_name="img_frequency_spectrum",
+            display_name="Phân tích phổ tần số hình ảnh (FFT)",
+            target_axis="ai",
             value=0.78,
-            weight=0.22,
-            effective_weight=0.33,
+            weight=0.20,
+            effective_weight=0.36,
             status="ok",
-            evidence="Độ nhiễu hạt khác biệt giữa vùng ghép và nền.",
+            evidence="Phổ tần số có đỉnh lặp bất thường ở dải chi tiết mịn.",
         ),
         SignalResult(
             signal_name="img_ai_metadata_sig",
@@ -51,13 +51,12 @@ def _sample_signals() -> list[SignalResult]:
 
 
 async def test_explainer_sends_only_wrapped_json_signals_and_validates_output() -> None:
-    """Explainer sends compact JSON signals inside nonce tags (never pixels/S3 keys)."""
+    """Explainer sends compact AI JSON signals inside nonce tags (no pixels/S3/manipulation)."""
     fake = FakeDeepSeekClient()
     out, used_fallback = await generate_report_explanation(
         deepseek_client=fake,
         file_category="image",
-        ai_probability=12.0,
-        manipulation_probability=78.5,
+        ai_probability=78.5,
         confidence=66.0,
         verdict_level="high",
         signals=_sample_signals(),
@@ -71,6 +70,7 @@ async def test_explainer_sends_only_wrapped_json_signals_and_validates_output() 
     assert "<<<UNTRUSTED_CONTENT_" in sys_msg
     assert "<<<UNTRUSTED_CONTENT_" in usr_msg
     assert "img_ela" in usr_msg
+    assert "manipulation_probability" not in usr_msg
     assert "users/" not in usr_msg
     assert len(out.explanation) >= 20
     assert len(out.remediation) >= 1
@@ -87,8 +87,7 @@ async def test_explainer_falls_back_gracefully_on_deepseek_errors() -> None:
         out, used_fallback = await generate_report_explanation(
             deepseek_client=client,
             file_category="image",
-            ai_probability=10.0,
-            manipulation_probability=74.0,
+            ai_probability=74.0,
             confidence=64.0,
             verdict_level="high",
             signals=_sample_signals(),
@@ -97,26 +96,24 @@ async def test_explainer_falls_back_gracefully_on_deepseek_errors() -> None:
         assert used_fallback is True
         assert "74.0%" in out.explanation
         assert "ELA" in out.explanation
-        assert any("gốc" in step.title.lower() for step in out.remediation)
+        assert "chỉnh sửa" not in out.explanation.lower()
+        assert any(
+            "c2pa" in step.title.lower() or "ai" in step.title.lower() for step in out.remediation
+        )
 
 
 def test_remediation_covers_image_ai_document_and_low_risk_branches() -> None:
     """Default remediation selects relevant Vietnamese verification steps per category & risk."""
-    img_ai = build_default_remediation(
-        file_category="image", ai_probability=68.0, manipulation_probability=15.0
-    )
+    img_ai = build_default_remediation(file_category="image", ai_probability=68.0)
     assert any("c2pa" in s.title.lower() or "ai" in s.title.lower() for s in img_ai)
 
-    doc_high = build_default_remediation(
-        file_category="docx", ai_probability=72.0, manipulation_probability=48.0
-    )
+    doc_high = build_default_remediation(file_category="docx", ai_probability=72.0)
     assert any("phiên bản" in s.title.lower() for s in doc_high)
     assert any("tác giả" in s.title.lower() for s in doc_high)
 
     low_risk = build_fallback_report(
         file_category="pdf",
         ai_probability=12.0,
-        manipulation_probability=8.0,
         confidence=75.0,
         verdict_level="low",
         signals=[],

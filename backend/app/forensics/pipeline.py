@@ -19,27 +19,20 @@ from app.forensics.base import (
     load_forensics_context,
 )
 from app.forensics.c2pa import C2paSignal
-from app.forensics.copy_move import CopyMoveSignal
-from app.forensics.double_jpeg import DoubleJpegSignal
 from app.forensics.ela import ElaSignal
 from app.forensics.frequency import FrequencySpectrumSignal
-from app.forensics.metadata import AiMetadataSignatureSignal, MetadataEditSignal
-from app.forensics.noise import NoiseInconsistencySignal
+from app.forensics.metadata import AiMetadataSignatureSignal
 
 logger = structlog.get_logger(__name__)
 
 
 def default_image_signals() -> list[ForensicsSignal]:
-    """Return the deterministic ordered set of pure-local Phase 6 image forensics signals."""
+    """Return the deterministic ordered set of v2 AI-only image forensics signals."""
     return [
         AiMetadataSignatureSignal(),
         C2paSignal(),
-        MetadataEditSignal(),
         ElaSignal(),
-        NoiseInconsistencySignal(),
-        CopyMoveSignal(),
         FrequencySpectrumSignal(),
-        DoubleJpegSignal(),
     ]
 
 
@@ -167,7 +160,6 @@ async def run_image_forensics(
         signals=aggregated.signals,
         overlays=overlays,
         ai_probability=aggregated.ai_probability,
-        manipulation_probability=aggregated.manipulation_probability,
         confidence=aggregated.confidence,
         verdict_level=aggregated.verdict_level,
         limitations=aggregated.limitations,

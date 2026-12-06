@@ -4,7 +4,7 @@ export const DISCLAIMER_FALLBACK =
   "Kết quả chỉ mang tính ước lượng xác suất dựa trên các tín hiệu kỹ thuật tự động, KHÔNG phải bằng chứng pháp lý hay khẳng định tuyệt đối.";
 
 export const SUGGESTED_CHAT_QUESTIONS: readonly string[] = [
-  "Vì sao hệ thống ước lượng tỷ lệ AI và chỉnh sửa ở mức này?",
+  "Vì sao hệ thống ước lượng khả năng tạo sinh bởi AI ở mức này?",
   "Tín hiệu kỹ thuật nào ảnh hưởng mạnh nhất đến kết quả?",
   "Tôi cần làm gì tiếp theo để kiểm chứng lại tệp này?",
   "Những giới hạn nào có thể làm kết quả bị sai lệch?",
@@ -72,14 +72,10 @@ export function formatVerdictLevel(level: "low" | "medium" | "high"): string {
   }
 }
 
-export function formatAxis(axis: "ai" | "manipulation" | "both"): string {
+export function formatAxis(axis: "ai"): string {
   switch (axis) {
     case "ai":
       return "Khả năng do AI";
-    case "manipulation":
-      return "Dấu hiệu chỉnh sửa";
-    case "both":
-      return "Tổng hợp";
   }
 }
 

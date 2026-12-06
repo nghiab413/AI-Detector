@@ -2,6 +2,15 @@
 
 Mọi thay đổi đáng chú ý của dự án được ghi nhận tại tệp này theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và Conventional Commits.
 
+## [2.0.0-dev] — 2026-12-06
+
+### Changed
+- **Kiến trúc Backend 4 tầng (v2 Phase 1)**: Tái cấu trúc hoàn toàn từ `api → services` sang luồng một chiều **`routes/ → controllers/ → services/ → repositories/`** (`UserRepository`, `RefreshTokenRepository`, `AuditRepository`, `FileRepository`, `AnalysisRepository`, `ChatRepository`); `services/` hoàn toàn HTTP-agnostic (không import `fastapi`), mọi truy vấn SQLAlchemy tập trung duy nhất tại `repositories/` và không tự `commit()`.
+- **Cưỡng chế hợp đồng kiến trúc**: Bổ sung `import-linter` (`lint-imports`) và bộ kiểm thử AST (`tests/architecture/test_four_layer_architecture.py`) vào `make lint`.
+- **Phạm vi phát hiện AI-only v2 (`algorithm_version = "2.0"`)**: Gỡ bỏ hoàn toàn trục phát hiện chỉnh sửa (`manipulation_probability`, gauge *"% Chỉnh sửa"*, `copy_move.py`, `double_jpeg.py`, `noise.py`, `MetadataEditSignal`, và `doc_tracked_changes` vai trò tín hiệu chỉnh sửa). Pipeline ảnh v2 chạy đúng 4 tín hiệu AI (`img_ai_metadata_sig`, `img_c2pa`, `img_ela` với diễn đạt mức lỗi nén hỗ trợ ước lượng AI, `img_frequency_spectrum`).
+- **Database Migration `0002_remove_manipulation_axis`**: Drop cột `analyses.manipulation_probability`, xóa tín hiệu `manipulation`, chuẩn hóa `target_axis = 'ai'` và nâng `algorithm_version` lên `"2.0"` để vô hiệu hóa cache cũ.
+- **Hạ tầng v2**: Bổ sung service **Mailpit** (dev) và tách worker thành 2 hàng đợi arq độc lập (`worker-analysis` trên `arq:analysis` và `worker-default` trên `arq:default`); chuẩn bị thư mục `frontend/design/stitch/`.
+
 ## [1.0.0] — 2026-11-26
 
 ### Added

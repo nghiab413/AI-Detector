@@ -73,7 +73,7 @@ export const PaginatedFilesSchema = z.object({
 
 export const AnalysisStatusSchema = z.enum(["queued", "running", "done", "failed"]);
 export const VerdictLevelSchema = z.enum(["low", "medium", "high"]);
-export const SignalAxisSchema = z.enum(["ai", "manipulation", "both"]);
+export const SignalAxisSchema = z.enum(["ai"]);
 export const SignalStatusSchema = z.enum(["ok", "n/a", "error"]);
 
 export const SignalOutSchema = z.object({
@@ -115,7 +115,6 @@ export const AnalysisResultSchema = z.object({
   progress: z.number().int().min(0).max(100),
   algorithm_version: z.string(),
   ai_probability: z.number().min(0).max(100).nullable(),
-  manipulation_probability: z.number().min(0).max(100).nullable(),
   confidence: z.number().min(0).max(100).nullable(),
   verdict_level: VerdictLevelSchema.nullable(),
   disclaimer: z.string(),
@@ -139,7 +138,6 @@ export const AnalysisListItemSchema = z.object({
   progress: z.number().int().min(0).max(100),
   algorithm_version: z.string(),
   ai_probability: z.number().min(0).max(100).nullable(),
-  manipulation_probability: z.number().min(0).max(100).nullable(),
   confidence: z.number().min(0).max(100).nullable(),
   verdict_level: VerdictLevelSchema.nullable(),
   error_code: z.string().nullable(),

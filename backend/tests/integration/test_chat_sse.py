@@ -207,11 +207,10 @@ async def _seed_analysis(
                 id=aid,
                 owner_id=owner_id,
                 file_id=fid,
-                algorithm_version="v1.0.0",
+                algorithm_version="2.0",
                 status=status_val,
                 progress=100 if status_val == "done" else 0,
                 ai_probability=Decimal("64.50") if status_val == "done" else None,
-                manipulation_probability=Decimal("78.20") if status_val == "done" else None,
                 confidence=Decimal("71.00") if status_val == "done" else None,
                 verdict_level="high" if status_val == "done" else None,
                 explanation=explanation if status_val == "done" else None,
@@ -226,7 +225,7 @@ async def _seed_analysis(
                     analysis_id=aid,
                     owner_id=owner_id,
                     signal_name="img_ela",
-                    target_axis="manipulation",
+                    target_axis="ai",
                     value=Decimal("0.8500"),
                     weight=Decimal("0.2800"),
                     effective_weight=Decimal("0.4200"),
@@ -420,7 +419,7 @@ async def test_client_disconnect_cancels_upstream_and_persists_truncated(
     emitted: list[str] = []
     async for chunk in service.stream_assistant_reply(
         prepared,
-        request=fake_req,  # type: ignore[arg-type]
+        is_disconnected=fake_req.is_disconnected,
         session_factory=factory,
     ):
         emitted.append(chunk)

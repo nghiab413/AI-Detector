@@ -5,7 +5,7 @@ import pytest
 from httpx import ASGITransport
 
 from app.main import app
-from app.workers.main import WorkerSettings
+from app.workers.main import AnalysisWorkerSettings, DefaultWorkerSettings, WorkerSettings
 
 
 @pytest.mark.asyncio
@@ -43,9 +43,11 @@ async def test_unknown_api_route_returns_404_without_docs_exposure() -> None:
 
 
 def test_arq_worker_settings_registers_validation_and_cleanup_jobs() -> None:
-    """WorkerSettings registers file validation, analysis job, and storage cleanup cron."""
-    fn_names = [fn.__name__ for fn in WorkerSettings.functions]
+    """Analysis and default arq queues register validation, analysis, and storage cleanup jobs."""
+    assert WorkerSettings is AnalysisWorkerSettings
+    fn_names = [fn.__name__ for fn in AnalysisWorkerSettings.functions]
     assert "validate_and_extract_file" in fn_names
     assert "run_analysis_job" in fn_names
-    assert len(WorkerSettings.cron_jobs) >= 1
-    assert WorkerSettings.job_timeout > 0
+    assert AnalysisWorkerSettings.job_timeout > 0
+    assert len(DefaultWorkerSettings.cron_jobs) >= 1
+    assert DefaultWorkerSettings.job_timeout > 0

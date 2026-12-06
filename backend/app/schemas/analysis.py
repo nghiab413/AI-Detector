@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 AnalysisStatus = Literal["queued", "running", "done", "failed"]
 VerdictLevel = Literal["low", "medium", "high"]
-SignalAxis = Literal["ai", "manipulation", "both"]
+SignalAxis = Literal["ai"]
 SignalStatus = Literal["ok", "n/a", "error"]
-AnalysisSortBy = Literal["created_at", "ai_probability", "manipulation_probability"]
+AnalysisSortBy = Literal["created_at", "ai_probability"]
 SortOrder = Literal["asc", "desc"]
 
 
@@ -81,7 +81,6 @@ class AnalysisResult(BaseModel):
     progress: int = Field(ge=0, le=100)
     algorithm_version: str
     ai_probability: float | None = Field(default=None, ge=0.0, le=100.0)
-    manipulation_probability: float | None = Field(default=None, ge=0.0, le=100.0)
     confidence: float | None = Field(default=None, ge=0.0, le=100.0)
     verdict_level: VerdictLevel | None = None
     disclaimer: str
@@ -109,7 +108,6 @@ class AnalysisListItem(BaseModel):
     progress: int = Field(ge=0, le=100)
     algorithm_version: str
     ai_probability: float | None = Field(default=None, ge=0.0, le=100.0)
-    manipulation_probability: float | None = Field(default=None, ge=0.0, le=100.0)
     confidence: float | None = Field(default=None, ge=0.0, le=100.0)
     verdict_level: VerdictLevel | None = None
     error_code: str | None = None

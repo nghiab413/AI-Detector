@@ -1,4 +1,4 @@
-"""Unified pure, deterministic signal aggregator for images and documents (05-detection-spec)."""
+"""Unified pure, deterministic AI-only signal aggregator for images and documents (v2)."""
 
 import math
 from collections.abc import Sequence
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.forensics.base import DISCLAIMER_VI, SignalAxis, SignalResult, VerdictLevel
+from app.forensics.base import DISCLAIMER_VI, SignalResult, VerdictLevel
 from app.schemas.file import FileCategory
 
 
@@ -22,16 +22,14 @@ class AggregationContext(BaseModel):
     is_animated: bool = False
     format_name: str | None = None
     missing_exif: bool = False
-    recompressed_jpeg: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class AggregatedScore:
-    """Deterministic aggregated outcome across AI and manipulation axes."""
+    """Deterministic aggregated outcome on the AI axis (no manipulation axis in v2)."""
 
     signals: list[SignalResult]
     ai_probability: float
-    manipulation_probability: float
     confidence: float
     verdict_level: VerdictLevel
     limitations: list[str]
@@ -44,6 +42,8 @@ def _clamp(val: float, lo: float, hi: float) -> float:
 
 def _validate_signal_bounds(sig: SignalResult) -> None:
     """Strictly validate signal value & weight bounds even for bypassed/constructed instances."""
+    if sig.target_axis != "ai":
+        raise ValueError(f"Signal '{sig.signal_name}' must use target_axis='ai' in v2")
     if math.isnan(sig.weight) or math.isinf(sig.weight) or not (0.0 <= sig.weight <= 1.0):
         raise ValueError(f"Signal '{sig.signal_name}' weight must be within [0.0, 1.0]")
     if sig.status == "ok":
@@ -57,16 +57,14 @@ def _validate_signal_bounds(sig: SignalResult) -> None:
         raise ValueError(f"Signal '{sig.signal_name}' with status!='ok' must have value=None")
 
 
-def _axis_score(
-    signals: Sequence[SignalResult], axis: SignalAxis
-) -> tuple[float, dict[str, float], bool]:
+def _ai_axis_score(signals: Sequence[SignalResult]) -> tuple[float, dict[str, float], bool]:
     active = [
         sig
         for sig in signals
         if sig.status == "ok"
         and sig.value is not None
         and sig.weight > 0.0
-        and sig.target_axis in (axis, "both")
+        and sig.target_axis == "ai"
     ]
     if not active:
         return 0.0, {}, False
@@ -110,18 +108,17 @@ def aggregate_signals(
     file_category: FileCategory,
     context: AggregationContext | None = None,
 ) -> AggregatedScore:
-    """Pure, deterministic aggregation following docs/specs/05-detection-spec.md Section 4."""
+    """Pure, deterministic AI-only aggregation following docs/specs/05-detection-spec.md."""
     ctx = context or AggregationContext()
     for sig in signals:
         _validate_signal_bounds(sig)
 
-    ai_prob, ai_eff, has_ai = _axis_score(signals, "ai")
-    manip_prob, manip_eff, has_manip = _axis_score(signals, "manipulation")
+    ai_prob, ai_eff, has_ai = _ai_axis_score(signals)
 
     normalized: list[SignalResult] = []
     limitations: list[str] = []
     for sig in signals:
-        eff_w = max(ai_eff.get(sig.signal_name, 0.0), manip_eff.get(sig.signal_name, 0.0))
+        eff_w = ai_eff.get(sig.signal_name, 0.0)
         normalized.append(sig.model_copy(update={"effective_weight": eff_w}))
         limitations.extend(sig.limitations)
 
@@ -130,11 +127,7 @@ def aggregate_signals(
         for s in signals
         if s.weight > 0.0
         and s.signal_name not in ("img_c2pa", "doc_embedded_images")
-        and not (file_category == "pdf" and s.signal_name == "doc_tracked_changes")
-        and not (ctx.format_name == "PNG" and s.signal_name in ("img_ela", "img_double_jpeg"))
-        and not (
-            ctx.format_name and ctx.format_name != "JPEG" and s.signal_name == "img_double_jpeg"
-        )
+        and not (ctx.format_name == "PNG" and s.signal_name == "img_ela")
     )
     ok_w = sum(s.weight for s in signals if s.status == "ok" and s.weight > 0.0)
     coverage_ratio = min(1.0, ok_w / expected_w) if expected_w > 0.0 else 0.0
@@ -162,7 +155,7 @@ def aggregate_signals(
             min_dim = min(ctx.orig_width, ctx.orig_height)
             if min_dim < 32:
                 penalty += 35.0
-                limitations.append("Ảnh quá nhỏ nên không thể chạy các tín hiệu pháp y điểm ảnh.")
+                limitations.append("Ảnh quá nhỏ nên không thể chạy các tín hiệu phân tích ảnh.")
             elif min_dim < 400:
                 penalty += 15.0
                 limitations.append(
@@ -171,17 +164,13 @@ def aggregate_signals(
                 )
         if ctx.missing_exif:
             penalty += 10.0
-        if ctx.recompressed_jpeg:
-            penalty += 8.0
         if ctx.is_animated:
             penalty += 5.0
 
     confidence = _clamp(base_conf - penalty, 5.0, 95.0)
-    if not has_ai or not has_manip:
+    if not has_ai:
         confidence = min(confidence, 20.0)
-        limitations.append(
-            "Không đủ tín hiệu hợp lệ trên ít nhất một trục đánh giá nên độ tin cậy bị hạ thấp."
-        )
+        limitations.append("Không đủ tín hiệu hợp lệ trên trục AI nên độ tin cậy bị hạ thấp.")
 
     if file_category == "image":
         by_name = {s.signal_name: s for s in signals}
@@ -191,14 +180,13 @@ def aggregate_signals(
         no_ai_meta = (
             ai_meta_sig is None or ai_meta_sig.status != "ok" or (ai_meta_sig.value or 0.0) < 0.5
         )
-        if no_c2pa and no_ai_meta and (ai_prob >= manip_prob or not has_manip):
+        if no_c2pa and no_ai_meta:
             confidence = min(confidence, 65.0)
 
-    max_prob = max(ai_prob, manip_prob)
     verdict: VerdictLevel
-    if max_prob < 35.0:
+    if ai_prob < 35.0:
         verdict = "low"
-    elif max_prob < 70.0:
+    elif ai_prob < 70.0:
         verdict = "medium"
     else:
         verdict = "high"
@@ -206,7 +194,6 @@ def aggregate_signals(
     return AggregatedScore(
         signals=normalized,
         ai_probability=ai_prob,
-        manipulation_probability=manip_prob,
         confidence=round(confidence, 2),
         verdict_level=verdict,
         limitations=_dedupe(limitations),

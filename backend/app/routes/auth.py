@@ -1,0 +1,121 @@
+"""Authentication and account HTTP routes (each endpoint invokes one AuthController method)."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response, status
+
+from app.controllers.auth_controller import REFRESH_COOKIE_NAME, AuthController
+from app.controllers.deps import (
+    RequestContext,
+    get_auth_controller,
+    get_current_user,
+    get_request_context,
+    verify_csrf,
+)
+from app.models.user import User
+from app.schemas.user import (
+    AuthTokenResponse,
+    DeleteAccountRequest,
+    LoginRequest,
+    RegisterRequest,
+    RegisterResponse,
+    UserPublic,
+)
+
+auth_router = APIRouter(prefix="/auth", tags=["auth"])
+account_router = APIRouter(tags=["account"])
+
+AuthControllerDep = Annotated[AuthController, Depends(get_auth_controller)]
+RequestCtxDep = Annotated[RequestContext, Depends(get_request_context)]
+CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+@auth_router.post(
+    "/register",
+    response_model=RegisterResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def register(
+    payload: RegisterRequest,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> RegisterResponse:
+    """Register a new account without disclosing whether the email already exists."""
+    return await controller.register(payload=payload, ctx=ctx)
+
+
+@auth_router.post("/login", response_model=AuthTokenResponse)
+async def login(
+    payload: LoginRequest,
+    response: Response,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> AuthTokenResponse:
+    """Authenticate and issue an in-memory access token plus HttpOnly refresh cookie."""
+    return await controller.login(payload=payload, response=response, ctx=ctx)
+
+
+@auth_router.post(
+    "/refresh",
+    response_model=AuthTokenResponse,
+    dependencies=[Depends(verify_csrf)],
+)
+async def refresh_session(
+    request: Request,
+    response: Response,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> AuthTokenResponse:
+    """Rotate refresh cookie and issue a fresh access JWT."""
+    return await controller.refresh_session(
+        raw_refresh_token=request.cookies.get(REFRESH_COOKIE_NAME),
+        response=response,
+        ctx=ctx,
+    )
+
+
+@auth_router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_csrf)],
+)
+async def logout(
+    request: Request,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> Response:
+    """Revoke the current refresh token family and clear auth cookies."""
+    return await controller.logout(
+        raw_refresh_token=request.cookies.get(REFRESH_COOKIE_NAME),
+        ctx=ctx,
+    )
+
+
+@auth_router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_all(
+    current_user: CurrentUserDep,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> Response:
+    """Revoke every active session of the authenticated user."""
+    return await controller.logout_all(user=current_user, ctx=ctx)
+
+
+@auth_router.get("/me", response_model=UserPublic)
+async def get_me(
+    current_user: CurrentUserDep,
+    controller: AuthControllerDep,
+) -> UserPublic:
+    """Return the authenticated user's public profile."""
+    return controller.get_me(user=current_user)
+
+
+@account_router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    payload: DeleteAccountRequest,
+    current_user: CurrentUserDep,
+    controller: AuthControllerDep,
+    ctx: RequestCtxDep,
+) -> Response:
+    """Re-verify password and permanently delete account and owned records."""
+    return await controller.delete_account(user=current_user, payload=payload, ctx=ctx)

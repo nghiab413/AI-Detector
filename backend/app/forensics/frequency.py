@@ -82,7 +82,7 @@ class FrequencySpectrumSignal:
     signal_name = "img_frequency_spectrum"
     display_name = "Phân tích phổ tần số hình ảnh (FFT)"
     target_axis: SignalAxis = "ai"
-    default_weight = 0.35
+    default_weight = 0.20
 
     def analyze(self, ctx: ImageForensicsContext, thresholds: ForensicsThresholds) -> SignalOutcome:
         h, w = ctx.rgb_array.shape[:2]

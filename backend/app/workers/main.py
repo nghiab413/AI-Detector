@@ -100,18 +100,43 @@ def _worker_redis_settings() -> Any:  # arq expects RedisSettings class attribut
     return build_arq_redis_settings(settings, db=0)
 
 
-class WorkerSettings:
-    """arq worker configuration loaded by `arq app.workers.main.WorkerSettings`."""
+ANALYSIS_QUEUE_NAME = "arq:analysis"
+DEFAULT_QUEUE_NAME = "arq:default"
 
+
+class AnalysisWorkerSettings:
+    """arq worker for heavy validation, AI forensics, and similarity jobs (`analysis` queue)."""
+
+    queue_name = ANALYSIS_QUEUE_NAME
     functions: ClassVar[list[Any]] = [
         validate_and_extract_file,
         run_analysis_job,
+    ]  # arq expects heterogeneous fns
+    on_startup = startup
+    on_shutdown = shutdown
+    redis_settings = _worker_redis_settings()
+    max_jobs = 4
+    job_timeout = 180
+    max_tries = 2
+    health_check_interval = 10
+
+
+class DefaultWorkerSettings:
+    """arq worker for lightweight mail, export, webhook, and cleanup jobs (`default` queue)."""
+
+    queue_name = DEFAULT_QUEUE_NAME
+    functions: ClassVar[list[Any]] = [
+        run_storage_cleanup,
     ]  # arq expects heterogeneous fns
     cron_jobs: ClassVar[list[Any]] = [cron(run_storage_cleanup, minute=15)]  # arq CronJob list
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = _worker_redis_settings()
-    max_jobs = 4
-    job_timeout = 90
-    max_tries = 2
+    max_jobs = 10
+    job_timeout = 60
+    max_tries = 3
     health_check_interval = 10
+
+
+# Backwards-compatible alias pointing to the analysis queue worker
+WorkerSettings = AnalysisWorkerSettings

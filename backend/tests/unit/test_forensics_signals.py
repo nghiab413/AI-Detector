@@ -1,4 +1,4 @@
-"""Unit, edge-case, fault-isolation, determinism, sanitization & calibration tests for Phase 6."""
+"""Unit, fault-isolation, determinism, sanitization & calibration tests for v2 AI-only forensics."""
 
 import time
 
@@ -15,17 +15,20 @@ from tests.fixtures.forensics_images import (
     make_c2pa_ai_jpeg,
     make_c2pa_camera_jpeg,
     make_clean_camera_jpeg,
-    make_copy_move_jpeg,
     make_corrupt_exif_jpeg,
     make_exotic_mode_images,
     make_malicious_metadata_jpeg,
-    make_no_exif_jpeg,
     make_periodic_ai_spectrum_jpeg,
-    make_photoshop_exif_jpeg,
-    make_recompressed_jpeg,
     make_sd_png,
     make_spliced_jpeg,
 )
+
+_EXPECTED_V2_SIGNAL_NAMES = [
+    "img_ai_metadata_sig",
+    "img_c2pa",
+    "img_ela",
+    "img_frequency_spectrum",
+]
 
 
 def _sig(report_signals: list[SignalResult], name: str) -> SignalResult:
@@ -35,74 +38,57 @@ def _sig(report_signals: list[SignalResult], name: str) -> SignalResult:
     raise AssertionError(f"Signal {name} missing from report")
 
 
-async def test_clean_camera_photo_scores_low_and_includes_disclaimer() -> None:
-    """Clean camera JPEG with consistent EXIF & matching thumbnail yields low suspicion."""
+async def test_default_pipeline_runs_only_four_ai_signals() -> None:
+    """v2 image pipeline runs strictly the 4 AI signals with target_axis='ai'."""
+    signals = default_image_signals()
+    assert [s.signal_name for s in signals] == _EXPECTED_V2_SIGNAL_NAMES
+    assert all(s.target_axis == "ai" for s in signals)
+
+
+async def test_clean_camera_photo_scores_low_and_has_no_manipulation_field() -> None:
+    """Clean camera JPEG yields low AI likelihood, ELA AI evidence, and no manipulation axis."""
     report = await run_image_forensics(make_clean_camera_jpeg())
+    assert not hasattr(report, "manipulation_probability")
     assert report.disclaimer == DISCLAIMER_VI
     assert 5.0 <= report.confidence <= 95.0
     assert report.ai_probability < 35.0
-    assert report.manipulation_probability < 35.0
     assert report.verdict_level == "low"
+    assert len(report.signals) == 4
+    assert all(s.target_axis == "ai" for s in report.signals)
 
     meta_ai = _sig(report.signals, "img_ai_metadata_sig")
-    meta_edit = _sig(report.signals, "img_metadata_edit")
     c2pa = _sig(report.signals, "img_c2pa")
     ela = _sig(report.signals, "img_ela")
     assert meta_ai.status == "ok" and meta_ai.value == 0.0
-    assert meta_edit.status == "ok" and meta_edit.value is not None and meta_edit.value <= 0.15
     assert c2pa.status == "n/a" and c2pa.value is None
     assert ela.status == "ok" and ela.value is not None and ela.value < 0.45
+    assert "ước lượng AI" in ela.evidence
+    assert "chỉnh sửa" not in ela.evidence.lower()
     assert any(ov.kind == "ela_heatmap" for ov in report.overlays)
 
 
-async def test_positive_cases_for_each_forensics_signal() -> None:
-    """Every forensics signal distinguishes its targeted forgery / AI positive sample."""
-    # 1. Stable Diffusion PNG -> img_ai_metadata_sig high; ELA & double_jpeg n/a for PNG
+async def test_positive_cases_for_each_v2_ai_signal() -> None:
+    """Every v2 AI image signal distinguishes its positive test fixture cleanly."""
+    # 1. Stable Diffusion PNG -> img_ai_metadata_sig high; ELA n/a for PNG
     sd_report = await run_image_forensics(make_sd_png())
     sd_meta = _sig(sd_report.signals, "img_ai_metadata_sig")
     assert sd_meta.status == "ok" and sd_meta.value == 0.95
     assert _sig(sd_report.signals, "img_ela").status == "n/a"
-    assert _sig(sd_report.signals, "img_double_jpeg").status == "n/a"
     assert sd_report.ai_probability >= 40.0
 
-    # 2. Photoshop EXIF + timestamp mismatch + wrong thumbnail -> img_metadata_edit high
-    ps_report = await run_image_forensics(make_photoshop_exif_jpeg())
-    ps_meta = _sig(ps_report.signals, "img_metadata_edit")
-    assert ps_meta.status == "ok" and ps_meta.value is not None and ps_meta.value >= 0.80
-    assert ps_meta.details.get("thumbnail_mismatch") is True
-    assert ps_meta.details.get("time_mismatch") is True
+    # 2. High-error JPEG -> img_ela elevated + ELA heatmap overlay generated
+    ela_report = await run_image_forensics(make_spliced_jpeg())
+    ela_sig = _sig(ela_report.signals, "img_ela")
+    assert ela_sig.status == "ok" and ela_sig.value is not None and ela_sig.value >= 0.50
+    assert any(ov.kind == "ela_heatmap" for ov in ela_report.overlays)
 
-    # 3. Spliced JPEG -> img_ela & img_noise_inconsistency elevated + ELA heatmap
-    splice_report = await run_image_forensics(make_spliced_jpeg())
-    splice_ela = _sig(splice_report.signals, "img_ela")
-    splice_noise = _sig(splice_report.signals, "img_noise_inconsistency")
-    assert splice_ela.status == "ok" and splice_ela.value is not None and splice_ela.value >= 0.50
-    assert (
-        splice_noise.status == "ok"
-        and splice_noise.value is not None
-        and splice_noise.value >= 0.45
-    )
-    assert any(ov.kind == "ela_heatmap" for ov in splice_report.overlays)
-
-    # 4. Copy-move JPEG -> img_copy_move high + copy_move_overlay PNG generated
-    cm_report = await run_image_forensics(make_copy_move_jpeg())
-    cm_sig = _sig(cm_report.signals, "img_copy_move")
-    assert cm_sig.status == "ok" and cm_sig.value is not None and cm_sig.value >= 0.55
-    assert any(ov.kind == "copy_move_overlay" for ov in cm_report.overlays)
-
-    # 5. Multi-recompressed JPEG -> img_double_jpeg elevated + limitation noted
-    recomp_report = await run_image_forensics(make_recompressed_jpeg())
-    dj_sig = _sig(recomp_report.signals, "img_double_jpeg")
-    assert dj_sig.status == "ok" and dj_sig.value is not None and dj_sig.value >= 0.25
-    assert any("JPEG" in lim for lim in recomp_report.limitations)
-
-    # 6. Periodic upsampling spectrum -> img_frequency_spectrum elevated & confidence capped <= 65
+    # 3. Periodic upsampling spectrum -> img_frequency_spectrum elevated & confidence capped <= 65
     freq_report = await run_image_forensics(make_periodic_ai_spectrum_jpeg())
     freq_sig = _sig(freq_report.signals, "img_frequency_spectrum")
     assert freq_sig.status == "ok" and freq_sig.value is not None and freq_sig.value >= 0.50
     assert freq_report.confidence <= 65.0
 
-    # 7. C2PA AI vs C2PA camera (both unverified JUMBF)
+    # 4. C2PA AI vs C2PA camera (both unverified JUMBF)
     c2pa_ai = await run_image_forensics(make_c2pa_ai_jpeg())
     c2pa_ai_sig = _sig(c2pa_ai.signals, "img_c2pa")
     assert c2pa_ai_sig.status == "ok" and c2pa_ai_sig.value == 0.85
@@ -113,12 +99,6 @@ async def test_positive_cases_for_each_forensics_signal() -> None:
     assert c2pa_cam_sig.status == "ok" and c2pa_cam_sig.value is not None
     assert c2pa_cam_sig.value <= 0.25
 
-    # 8. No-EXIF photo -> moderate metadata score (~0.45), explicit false-positive limitation
-    no_exif_report = await run_image_forensics(make_no_exif_jpeg())
-    no_exif_sig = _sig(no_exif_report.signals, "img_metadata_edit")
-    assert no_exif_sig.status == "ok" and no_exif_sig.value == 0.45
-    assert any("EXIF" in lim for lim in no_exif_report.limitations)
-
 
 async def test_edge_modes_corrupt_exif_and_tiny_images_never_crash() -> None:
     """1x1, 32x32, L, RGBA, P, CMYK, animated WebP, and corrupt EXIF all complete safely."""
@@ -128,14 +108,13 @@ async def test_edge_modes_corrupt_exif_and_tiny_images_never_crash() -> None:
     for label, payload in samples.items():
         report = await run_image_forensics(payload)
         assert 0.0 <= report.ai_probability <= 100.0, label
-        assert 0.0 <= report.manipulation_probability <= 100.0, label
         assert 5.0 <= report.confidence <= 95.0, label
-        assert len(report.signals) == 8, label
+        assert len(report.signals) == 4, label
+        assert all(s.target_axis == "ai" for s in report.signals), label
 
-    # 1x1 image must mark pixel-level spatial signals as n/a and lower confidence <= 20
     tiny_report = await run_image_forensics(samples["1x1_png"])
     assert _sig(tiny_report.signals, "img_ela").status == "n/a"
-    assert _sig(tiny_report.signals, "img_copy_move").status == "n/a"
+    assert _sig(tiny_report.signals, "img_frequency_spectrum").status == "n/a"
     assert tiny_report.confidence <= 35.0
 
 
@@ -159,7 +138,7 @@ async def test_malicious_metadata_is_sanitized_and_bounded() -> None:
 class _CrashingSignal:
     signal_name = "img_faulty_crash"
     display_name = "Tín hiệu lỗi thử nghiệm"
-    target_axis: SignalAxis = "manipulation"
+    target_axis: SignalAxis = "ai"
     default_weight = 0.25
 
     def analyze(self, ctx: ImageForensicsContext, thresholds: ForensicsThresholds) -> SignalOutcome:
@@ -190,7 +169,7 @@ class _SlowTimeoutSignal:
 
 
 async def test_error_and_timeout_isolation_renormalizes_weights() -> None:
-    """Crashing or timing-out signals become status='error' without aborting analysis."""
+    """Crashing or timing-out signals become status='error' and remaining AI weights sum to 1.0."""
     clean_bytes = make_clean_camera_jpeg(256, 256)
     signals = [*default_image_signals(), _CrashingSignal(), _SlowTimeoutSignal()]
     report = await run_image_forensics(
@@ -206,13 +185,10 @@ async def test_error_and_timeout_isolation_renormalizes_weights() -> None:
     assert crash_res.effective_weight == 0.0
     assert timeout_res.effective_weight == 0.0
 
-    # Remaining ok manipulation signals must still sum effective_weight to ~1.0
-    ok_manip_w = sum(
-        s.effective_weight
-        for s in report.signals
-        if s.status == "ok" and s.target_axis in ("manipulation", "both")
+    ok_ai_w = sum(
+        s.effective_weight for s in report.signals if s.status == "ok" and s.target_axis == "ai"
     )
-    assert abs(ok_manip_w - 1.0) < 0.01
+    assert abs(ok_ai_w - 1.0) < 0.01
 
 
 async def test_determinism_and_large_image_runtime_budget() -> None:
@@ -221,14 +197,12 @@ async def test_determinism_and_large_image_runtime_budget() -> None:
     r1 = await run_image_forensics(sample)
     r2 = await run_image_forensics(sample)
     assert r1.ai_probability == r2.ai_probability
-    assert r1.manipulation_probability == r2.manipulation_probability
     assert r1.confidence == r2.confidence
     assert r1.verdict_level == r2.verdict_level
     assert [(s.signal_name, s.status, s.value, s.effective_weight) for s in r1.signals] == [
         (s.signal_name, s.status, s.value, s.effective_weight) for s in r2.signals
     ]
 
-    # Large 3200x2400 image (~7.68 MP, resized to <= 2048px working copy) must run fast
     large_bytes = make_clean_camera_jpeg(3200, 2400, seed=999)
     large_report = await run_image_forensics(
         large_bytes, per_signal_timeout=8.0, total_timeout=20.0
@@ -238,13 +212,8 @@ async def test_determinism_and_large_image_runtime_budget() -> None:
 
 
 async def test_preliminary_calibration_sensitivity_and_specificity() -> None:
-    """Verify preliminary discrimination on synthetic calibration set (clean vs forged/AI)."""
+    """Verify preliminary AI discrimination on synthetic calibration set (clean vs AI samples)."""
     clean_samples = [make_clean_camera_jpeg(512, 512, seed=s) for s in (10, 20, 30)]
-    manip_samples = [
-        make_spliced_jpeg(512, 512, seed=110),
-        make_copy_move_jpeg(512, 512, seed=210),
-        make_photoshop_exif_jpeg(512, 512, seed=410),
-    ]
     ai_samples = [
         make_sd_png(512, 512, seed=510),
         make_c2pa_ai_jpeg(),
@@ -252,19 +221,10 @@ async def test_preliminary_calibration_sensitivity_and_specificity() -> None:
     ]
 
     clean_reports = [await run_image_forensics(b) for b in clean_samples]
-    manip_reports = [await run_image_forensics(b) for b in manip_samples]
     ai_reports = [await run_image_forensics(b) for b in ai_samples]
 
-    # Specificity: all clean camera originals stay below medium threshold (35%) on both axes
-    clean_tn = sum(
-        1 for r in clean_reports if r.ai_probability < 35.0 and r.manipulation_probability < 35.0
-    )
+    clean_tn = sum(1 for r in clean_reports if r.ai_probability < 35.0)
     assert clean_tn == len(clean_reports)
-
-    # Sensitivity: tampered & AI-tagged samples score clearly higher than clean originals
-    mean_clean_manip = sum(r.manipulation_probability for r in clean_reports) / len(clean_reports)
-    mean_forged_manip = sum(r.manipulation_probability for r in manip_reports) / len(manip_reports)
-    assert mean_forged_manip > mean_clean_manip + 20.0
 
     mean_clean_ai = sum(r.ai_probability for r in clean_reports) / len(clean_reports)
     mean_gen_ai = sum(r.ai_probability for r in ai_reports) / len(ai_reports)

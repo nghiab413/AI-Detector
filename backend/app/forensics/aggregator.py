@@ -1,11 +1,10 @@
-"""Pure, deterministic weighted signal aggregation and confidence calibration."""
+"""Pure, deterministic weighted AI-only signal aggregation and confidence calibration (v2)."""
 
 import math
 from dataclasses import dataclass
 
 from app.forensics.base import (
     ForensicsThresholds,
-    SignalAxis,
     SignalResult,
     VerdictLevel,
 )
@@ -13,11 +12,10 @@ from app.forensics.base import (
 
 @dataclass(frozen=True, slots=True)
 class AggregatedResult:
-    """Aggregated probabilities, calibrated confidence, normalized signals, and limitations."""
+    """Aggregated AI probability, calibrated confidence, normalized signals, and limitations."""
 
     signals: list[SignalResult]
     ai_probability: float
-    manipulation_probability: float
     confidence: float
     verdict_level: VerdictLevel
     limitations: list[str]
@@ -27,17 +25,15 @@ def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
 
-def _compute_axis_score(
-    signals: list[SignalResult], axis: SignalAxis
-) -> tuple[float, dict[str, float], bool]:
-    """Normalize weights across ok signals contributing to `axis` and compute 0..100 score."""
+def _compute_ai_score(signals: list[SignalResult]) -> tuple[float, dict[str, float], bool]:
+    """Normalize weights across ok AI signals and compute deterministic 0..100 score."""
     active = [
         sig
         for sig in signals
         if sig.status == "ok"
         and sig.value is not None
         and sig.weight > 0.0
-        and sig.target_axis in (axis, "both")
+        and sig.target_axis == "ai"
     ]
     if not active:
         return 0.0, {}, False
@@ -84,23 +80,20 @@ def aggregate_image_signals(
     format_name: str,
     thresholds: ForensicsThresholds,
 ) -> AggregatedResult:
-    """Deterministically combine forensics signals into AI & manipulation scores + confidence."""
-    ai_prob, ai_eff, has_ai = _compute_axis_score(signals, "ai")
-    manip_prob, manip_eff, has_manip = _compute_axis_score(signals, "manipulation")
+    """Deterministically combine AI-only image forensics signals into AI score and confidence."""
+    ai_prob, ai_eff, has_ai = _compute_ai_score(signals)
 
     normalized_signals: list[SignalResult] = []
     limitations: list[str] = []
     for sig in signals:
-        eff_w = max(ai_eff.get(sig.signal_name, 0.0), manip_eff.get(sig.signal_name, 0.0))
+        eff_w = ai_eff.get(sig.signal_name, 0.0)
         normalized_signals.append(sig.model_copy(update={"effective_weight": eff_w}))
         limitations.extend(sig.limitations)
 
     expected_w = sum(
         s.weight
         for s in signals
-        if s.signal_name != "img_c2pa"
-        and not (format_name == "PNG" and s.signal_name in ("img_ela", "img_double_jpeg"))
-        and not (format_name != "JPEG" and s.signal_name == "img_double_jpeg")
+        if s.signal_name != "img_c2pa" and not (format_name == "PNG" and s.signal_name == "img_ela")
     )
     ok_w = sum(s.weight for s in signals if s.status == "ok")
     coverage_ratio = min(1.0, (ok_w / expected_w)) if expected_w > 0 else 0.0
@@ -118,7 +111,7 @@ def aggregate_image_signals(
         penalty += 15.0
         limitations.append(
             f"Độ phân giải ảnh thấp ({orig_width}x{orig_height} px) "
-            "làm giảm độ tin cậy của phân tích pháp y."
+            "làm giảm độ tin cậy của phân tích AI."
         )
     if is_animated:
         penalty += 5.0
@@ -133,36 +126,22 @@ def aggregate_image_signals(
         )
 
     by_name = {s.signal_name: s for s in signals}
-    meta_edit = by_name.get("img_metadata_edit")
-    if meta_edit and meta_edit.details.get("has_exif") is False:
+    ai_meta_sig = by_name.get("img_ai_metadata_sig")
+    if ai_meta_sig and ai_meta_sig.details.get("has_exif") is False:
         penalty += 10.0
 
-    double_jpg = by_name.get("img_double_jpeg")
-    if (
-        double_jpg
-        and double_jpg.status == "ok"
-        and double_jpg.value is not None
-        and double_jpg.value >= thresholds.double_jpeg_comb_trigger
-    ):
-        penalty += 8.0
-
     confidence = _clamp(base_conf - penalty, 5.0, 95.0)
-    if not has_ai or not has_manip:
+    if not has_ai:
         confidence = min(confidence, 20.0)
-        limitations.append(
-            "Không đủ tín hiệu hợp lệ trên một trong hai trục đánh giá nên độ tin cậy bị hạ thấp."
-        )
+        limitations.append("Không đủ tín hiệu hợp lệ để ước lượng khả năng tạo sinh bởi AI.")
 
-    # Pure-local AI detection cap when neither C2PA nor AI metadata signature is present
     c2pa_sig = by_name.get("img_c2pa")
-    ai_meta_sig = by_name.get("img_ai_metadata_sig")
     no_c2pa = c2pa_sig is None or c2pa_sig.status != "ok"
     no_ai_meta = (
         ai_meta_sig is None or ai_meta_sig.status != "ok" or (ai_meta_sig.value or 0.0) < 0.5
     )
     if no_c2pa and no_ai_meta:
-        if ai_prob >= manip_prob or not has_manip:
-            confidence = min(confidence, 65.0)
+        confidence = min(confidence, 65.0)
         limitations.append(
             "Phân tích ảnh thuần cục bộ không có chữ ký C2PA hoặc chữ ký AI trong metadata "
             "nên khả năng nhận diện ảnh AI chỉ mang tính tham khảo."
@@ -170,14 +149,13 @@ def aggregate_image_signals(
 
     if format_name == "PNG" and not any("PNG" in item for item in limitations):
         limitations.append(
-            "Ảnh PNG không nén mất dữ liệu nên một số tín hiệu đặc thù JPEG không áp dụng."
+            "Ảnh PNG không nén mất dữ liệu nên tín hiệu mức lỗi nén (ELA) không áp dụng."
         )
 
-    max_prob = max(ai_prob, manip_prob)
     verdict: VerdictLevel
-    if max_prob < 35.0:
+    if ai_prob < 35.0:
         verdict = "low"
-    elif max_prob < 70.0:
+    elif ai_prob < 70.0:
         verdict = "medium"
     else:
         verdict = "high"
@@ -185,7 +163,6 @@ def aggregate_image_signals(
     return AggregatedResult(
         signals=normalized_signals,
         ai_probability=ai_prob,
-        manipulation_probability=manip_prob,
         confidence=round(confidence, 2),
         verdict_level=verdict,
         limitations=_dedupe_limitations(limitations),

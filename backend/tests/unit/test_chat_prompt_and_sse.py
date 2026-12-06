@@ -20,7 +20,6 @@ def test_chat_prompt_wraps_context_and_question_with_same_nonce_and_trims_histor
     """Both analysis context and user question are nonce-wrapped; old history trimmed to budget."""
     poisoned_summary: dict[str, object] = {
         "ai_probability": 72.5,
-        "manipulation_probability": 15.0,
         "suspicious_spans": [
             {
                 "start": 0,

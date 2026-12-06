@@ -57,13 +57,13 @@ describe("Accessibility (axe-core WCAG AA)", () => {
           signals={[
             {
               signal_name: "img_ela",
-              display_name: "Phân tích ELA",
-              target_axis: "manipulation",
+              display_name: "Mức lỗi nén phục vụ ước lượng AI (ELA)",
+              target_axis: "ai",
               value: 0.72,
-              weight: 0.28,
+              weight: 0.2,
               effective_weight: 0.4,
               status: "ok",
-              evidence: "Sai lệch nén cục bộ.",
+              evidence: "Mức lỗi nén hỗ trợ ước lượng AI.",
               details: { p98_zscore: 4.1 },
             },
           ]}

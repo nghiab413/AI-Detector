@@ -349,7 +349,7 @@ export async function createAnalysis(fileId: string): Promise<AnalysisResult> {
 export async function listAnalyses(params: {
   status?: string;
   file_category?: string;
-  sort_by?: "created_at" | "ai_probability" | "manipulation_probability";
+  sort_by?: "created_at" | "ai_probability";
   sort_order?: "asc" | "desc";
   limit?: number;
   offset?: number;

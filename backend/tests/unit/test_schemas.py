@@ -91,7 +91,7 @@ def test_chat_and_pagination_and_analysis_schemas_enforce_bounds() -> None:
         SignalOut(
             signal_name="img_ela",
             display_name="ELA",
-            target_axis="manipulation",
+            target_axis="ai",
             value=1.5,
             weight=0.2,
             effective_weight=0.2,
@@ -99,20 +99,34 @@ def test_chat_and_pagination_and_analysis_schemas_enforce_bounds() -> None:
             evidence="invalid value",
         )
 
+    with pytest.raises(ValidationError):
+        SignalOut.model_validate(
+            {
+                "signal_name": "img_copy_move",
+                "display_name": "Removed",
+                "target_axis": "manipulation",
+                "value": 0.5,
+                "weight": 0.2,
+                "effective_weight": 0.2,
+                "status": "ok",
+                "evidence": "disallowed axis in v2",
+            }
+        )
+
     result = AnalysisResult(
         id=uuid.uuid4(),
         file_id=uuid.uuid4(),
         status="done",
         progress=100,
-        algorithm_version="v1.0.0",
-        ai_probability=25.0,
-        manipulation_probability=70.0,
+        algorithm_version="2.0",
+        ai_probability=75.0,
         confidence=68.0,
         verdict_level="high",
         disclaimer="Chỉ là ước lượng xác suất.",
         created_at=datetime.now(UTC),
     )
     assert result.verdict_level == "high"
+    assert "manipulation_probability" not in AnalysisResult.model_fields
 
 
 def test_public_output_schemas_exclude_internal_secrets_and_keys() -> None:

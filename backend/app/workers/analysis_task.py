@@ -8,15 +8,15 @@ from decimal import Decimal
 from pathlib import Path
 
 import structlog
-from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.forensics.artifacts import persist_derived_overlays
 from app.forensics.base import SignalResult
 from app.forensics.pipeline import run_image_forensics
-from app.models.analysis import Analysis, AnalysisSignal
-from app.models.file import FileRecord
+from app.models.analysis import AnalysisSignal
+from app.repositories.analysis_repository import AnalysisRepository
+from app.repositories.file_repository import FileRepository
 from app.schemas.analysis import VerdictLevel
 from app.schemas.extraction import ExtractedDocx, ExtractedPdf
 from app.schemas.file import FileCategory
@@ -45,8 +45,9 @@ async def _set_progress(
     analysis_id: uuid.UUID,
     progress: int,
 ) -> None:
+    repo = AnalysisRepository()
     async with session_factory() as session:
-        rec = await session.get(Analysis, analysis_id)
+        rec = await repo.get_by_id_worker(session, analysis_id=analysis_id)
         if rec is not None and rec.status == "running":
             rec.progress = max(0, min(100, progress))
             await session.commit()
@@ -57,8 +58,9 @@ async def _mark_failed(
     analysis_id: uuid.UUID,
     error_code: str,
 ) -> None:
+    repo = AnalysisRepository()
     async with session_factory() as session:
-        rec = await session.get(Analysis, analysis_id)
+        rec = await repo.get_by_id_worker(session, analysis_id=analysis_id)
         if rec is None:
             return
         rec.status = "failed"
@@ -80,7 +82,6 @@ async def _persist_completed_analysis(
     owner_id: uuid.UUID,
     content_sha256: str | None,
     ai_probability: float,
-    manipulation_probability: float,
     confidence: float,
     verdict_level: VerdictLevel,
     signals: list[SignalResult],
@@ -91,37 +92,34 @@ async def _persist_completed_analysis(
     derived_artifacts: list[dict[str, object]],
 ) -> str:
     """Atomically replace any partial signals and mark the analysis done (retry-safe)."""
+    repo = AnalysisRepository()
     async with session_factory() as session:
-        rec = await session.get(Analysis, analysis_id)
+        rec = await repo.get_by_id_worker(session, analysis_id=analysis_id)
         if rec is None:
             return "missing"
 
-        # Clear any partial signals left by an interrupted earlier attempt (retry idempotency)
-        await session.execute(
-            delete(AnalysisSignal).where(AnalysisSignal.analysis_id == analysis_id)
-        )
-        for sig in signals:
-            session.add(
-                AnalysisSignal(
-                    analysis_id=analysis_id,
-                    owner_id=owner_id,
-                    signal_name=sig.signal_name[:64],
-                    target_axis=sig.target_axis,
-                    value=_to_decimal(sig.value),
-                    weight=Decimal(f"{sig.weight:.4f}"),
-                    effective_weight=Decimal(f"{sig.effective_weight:.4f}"),
-                    status=sig.status,
-                    evidence=sig.evidence,
-                    details=sig.details,
-                    duration_ms=sig.duration_ms,
-                )
+        signal_rows = [
+            AnalysisSignal(
+                analysis_id=analysis_id,
+                owner_id=owner_id,
+                signal_name=sig.signal_name[:64],
+                target_axis=sig.target_axis,
+                value=_to_decimal(sig.value),
+                weight=Decimal(f"{sig.weight:.4f}"),
+                effective_weight=Decimal(f"{sig.effective_weight:.4f}"),
+                status=sig.status,
+                evidence=sig.evidence,
+                details=sig.details,
+                duration_ms=sig.duration_ms,
             )
+            for sig in signals
+        ]
+        await repo.replace_signals(session, analysis_id=analysis_id, signals=signal_rows)
 
         rec.content_sha256 = content_sha256
         rec.status = "done"
         rec.progress = 100
         rec.ai_probability = Decimal(f"{ai_probability:.2f}")
-        rec.manipulation_probability = Decimal(f"{manipulation_probability:.2f}")
         rec.confidence = Decimal(f"{confidence:.2f}")
         rec.verdict_level = verdict_level
         rec.explanation = explanation
@@ -145,16 +143,16 @@ async def process_analysis_job(
     analysis_cache: AnalysisCache[DocumentScoringReport] | None = None,
 ) -> str:
     """Run complete image forensics or document scoring pipeline for an Analysis record."""
+    analysis_repo = AnalysisRepository()
+    file_repo = FileRepository()
     async with session_factory() as session:
-        analysis = await session.get(Analysis, analysis_id)
+        analysis = await analysis_repo.get_by_id_worker(session, analysis_id=analysis_id)
         if analysis is None or analysis.status == "done":
             return "skipped"
 
-        file_stmt = select(FileRecord).where(
-            FileRecord.id == analysis.file_id,
-            FileRecord.owner_id == analysis.owner_id,
+        file_rec = await file_repo.get_by_id_scoped(
+            session, file_id=analysis.file_id, owner_id=analysis.owner_id
         )
-        file_rec = (await session.execute(file_stmt)).scalar_one_or_none()
         if file_rec is None or file_rec.status != "ready":
             analysis.status = "failed"
             analysis.error_code = "FILE_NOT_READY"
@@ -209,7 +207,6 @@ async def process_analysis_job(
                 derived_records = [item.model_dump() for item in stored_overlays]
 
             ai_prob = img_report.ai_probability
-            manip_prob = img_report.manipulation_probability
             confidence = img_report.confidence
             verdict_level = img_report.verdict_level
             signals = img_report.signals
@@ -242,7 +239,6 @@ async def process_analysis_job(
 
             content_sha256 = doc_report.content_sha256
             ai_prob = doc_report.ai_probability
-            manip_prob = doc_report.manipulation_probability
             confidence = doc_report.confidence
             verdict_level = doc_report.verdict_level
             signals = doc_report.signals
@@ -253,7 +249,6 @@ async def process_analysis_job(
             deepseek_client=deepseek_client,
             file_category=file_category,
             ai_probability=ai_prob,
-            manipulation_probability=manip_prob,
             confidence=confidence,
             verdict_level=verdict_level,
             signals=signals,
@@ -268,7 +263,6 @@ async def process_analysis_job(
             owner_id=owner_id,
             content_sha256=content_sha256,
             ai_probability=ai_prob,
-            manipulation_probability=manip_prob,
             confidence=confidence,
             verdict_level=verdict_level,
             signals=signals,

@@ -169,14 +169,15 @@ async def test_document_scoring_pdf_docx_embedded_image_cache_and_isolation() ->
         pdf_doc,
         deepseek_client=fake,
         owner_id=owner_a,
-        algorithm_version="v1.0.0",
+        algorithm_version="2.0",
         embedded_images=[make_spliced_jpeg(256, 256)],
         cache=cache,
     )
     assert report1.cache_hit is False
     assert report1.deepseek_tokens_used > 0
-    assert report1.manipulation_probability >= 45.0
+    assert not hasattr(report1, "manipulation_probability")
     assert report1.ai_probability >= 35.0
+    assert all(s.target_axis == "ai" for s in report1.signals)
     assert len(fake.calls) == 1
 
     # 2. Same owner + same hash + same algorithm_version -> cache hit, 0 extra DeepSeek calls!
@@ -184,7 +185,7 @@ async def test_document_scoring_pdf_docx_embedded_image_cache_and_isolation() ->
         pdf_doc,
         deepseek_client=fake,
         owner_id=owner_a,
-        algorithm_version="v1.0.0",
+        algorithm_version="2.0",
         cache=cache,
     )
     assert report2.cache_hit is True
@@ -197,24 +198,24 @@ async def test_document_scoring_pdf_docx_embedded_image_cache_and_isolation() ->
         pdf_doc,
         deepseek_client=fake,
         owner_id=owner_b,
-        algorithm_version="v1.0.0",
+        algorithm_version="2.0",
         cache=cache,
     )
     assert report_b.cache_hit is False
     assert len(fake.calls) == 2
 
-    # 4. Different algorithm_version -> cache miss
+    # 4. Different algorithm_version -> cache miss (e.g. v1.0.0 vs 2.0 invalidates cache)
     report_v2 = await score_document(
         pdf_doc,
         deepseek_client=fake,
         owner_id=owner_a,
-        algorithm_version="v2.0.0",
+        algorithm_version="2.1",
         cache=cache,
     )
     assert report_v2.cache_hit is False
     assert len(fake.calls) == 3
 
-    # 5. DOCX with tracked changes & comments -> fair Vietnamese phrasing, non-zero manipulation
+    # 5. DOCX with tracked changes -> read as informational metadata ONLY (no manipulation signal)
     docx_doc = ExtractedDocx(
         paragraphs=[_HUMAN_VI_TEXT],
         full_text_length=len(_HUMAN_VI_TEXT),
@@ -233,9 +234,11 @@ async def test_document_scoring_pdf_docx_embedded_image_cache_and_isolation() ->
         sha256=hashlib.sha256(b"docx-sample-1").hexdigest(),
     )
     docx_report = await score_document(docx_doc, deepseek_client=fake, owner_id=owner_a)
-    track_sig = next(s for s in docx_report.signals if s.signal_name == "doc_tracked_changes")
-    assert track_sig.status == "ok" and (track_sig.value or 0.0) >= 0.50
-    assert "lịch sử chỉnh sửa" in track_sig.evidence.lower()
+    assert all(s.signal_name != "doc_tracked_changes" for s in docx_report.signals)
+    assert all(s.target_axis == "ai" for s in docx_report.signals)
+    assert docx_report.document_metadata["tracked_insertions_count"] == 2
+    assert docx_report.document_metadata["tracked_deletions_count"] == 1
+    assert docx_report.document_metadata["comments_count"] == 1
 
 
 async def test_document_scoring_degrades_on_upstream_error_and_raises_on_budget() -> None:
@@ -264,7 +267,7 @@ async def test_document_scoring_degrades_on_upstream_error_and_raises_on_budget(
         await cache.get(
             owner_id=owner_id,
             content_sha256=docx_doc.sha256,
-            algorithm_version="v1.0.0",
+            algorithm_version="2.0",
             model_cls=DocumentScoringReport,
         )
         is None

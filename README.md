@@ -1,6 +1,6 @@
-# AIDetector — Hệ thống Phát hiện Nội dung AI & Dấu hiệu Chỉnh sửa
+# AIDetector v2 — Nền tảng Thu nộp, Phát hiện Nội dung AI & Kiểm duyệt
 
-**AIDetector** là ứng dụng web full-stack giúp phát hiện dấu hiệu nội dung do AI tạo sinh và dấu hiệu bị chỉnh sửa trên **hình ảnh** (`JPEG`, `PNG`, `WebP`) và **tài liệu** (`PDF`, `DOCX`). Hệ thống trả về **% khả năng do AI tạo**, **% khả năng bị chỉnh sửa**, **độ tin cậy (`confidence`)**, **giải thích chi tiết**, **hướng khắc phục/kiểm chứng** và **chatbot giải thích thời gian thực (SSE)**.
+**AIDetector v2** là nền tảng full-stack phân tích khả năng nội dung do **AI tạo sinh** trên **hình ảnh** (`JPEG`, `PNG`, `WebP`) và **tài liệu** (`PDF`, `DOCX`), kiến trúc 4 tầng (`routes → controllers → services → repositories`), tiến hóa hướng tới nền tảng thu nộp, kiểm tra tương đồng và kiểm duyệt đa workspace. Hệ thống trả về **% khả năng do AI tạo**, **độ tin cậy (`confidence`)**, **giải thích chi tiết**, **hướng kiểm chứng** và **chatbot giải thích thời gian thực (SSE)**. *(v2 đã loại bỏ hoàn toàn trục phát hiện chỉnh sửa ảnh/tài liệu `manipulation`.)*
 
 > **Lưu ý quan trọng**: Mọi kết quả từ AIDetector đều là **ước lượng xác suất** dựa trên tổng hợp nhiều tín hiệu kỹ thuật tự động, **KHÔNG phải bằng chứng pháp lý hay khẳng định tuyệt đối**. DeepSeek API chỉ nhận dữ liệu văn bản/JSON đã bọc phòng vệ prompt injection và **không bao giờ** nhận pixel ảnh hoặc tệp gốc nhị phân.
 
@@ -11,11 +11,12 @@
 ```text
 Browser ──(HTTPS :443, TLS 1.2/1.3)──► Nginx (edge + internal)
                                          ├── / , /login , /dashboard ... ──► frontend (React static, no secrets)
-                                         ├── /api/v1/ (SSE no-buffer)    ──► backend (FastAPI)
+                                         ├── /api/v1/ (SSE no-buffer)    ──► backend (FastAPI, 4-layer)
                                          └── /storage/uploads/*          ──► rustfs (S3 private presigned only)
 
-backend ──► { postgres (internal), redis (internal), rustfs (internal), DeepSeek API (egress HTTPS) }
-worker  ──► { postgres (internal), redis (internal), rustfs (internal), DeepSeek API (egress HTTPS) }
+backend         ──► { postgres (internal), redis (internal), rustfs (internal), DeepSeek API (egress HTTPS) }
+worker-analysis ──► queue: analysis (forensics AI-only, DeepSeek) ──► { postgres, redis, rustfs, DeepSeek API }
+worker-default  ──► queue: default (mailpit/SMTP, cleanup, exports) ──► { postgres, redis, rustfs, mailpit (dev) }
 ```
 
 - **Cô lập mạng**: chỉ `nginx` publish cổng `80`/`443`. Các dịch vụ `postgres`, `redis`, `rustfs`, `frontend` nằm hoàn toàn trong mạng `internal: true` (không có internet). Chỉ `backend` và `worker` có mạng `egress` để gọi HTTPS ra `api.deepseek.com`.
@@ -71,7 +72,7 @@ Truy cập ứng dụng tại **`https://localhost`** (chấp nhận chứng ch�
 1. Mở `https://localhost/register` → tạo tài khoản (mật khẩu ≥ 12 ký tự) → đăng nhập tại `/login`.
 2. Vào **Phân tích mới (`/upload`)** → kéo thả một ảnh (`JPEG`/`PNG`/`WebP` ≤ 20 MB) hoặc tài liệu (`PDF`/`DOCX` ≤ 25 MB).
 3. Hệ thống tự động: xin presigned URL → tải trực tiếp lên RustFS qua Nginx `/storage/uploads/` → worker xác thực an toàn & chạy phân tích → chuyển sang trang **Kết quả (`/analyses/{id}`)**.
-4. Xem 2 đồng hồ **% AI** / **% Chỉnh sửa**, **độ tin cậy**, **cảnh báo giới hạn**, bật/tắt **lớp phủ bản đồ nhiệt** (ảnh) hoặc **đoạn văn bản đáng lưu ý** (PDF/DOCX), mở rộng từng tín hiệu kỹ thuật và đánh dấu **checklist kiểm chứng**.
+4. Xem đồng hồ **% Khả năng do AI tạo sinh**, **độ tin cậy**, **cảnh báo giới hạn**, bật/tắt **bản đồ mức lỗi nén ELA hỗ trợ ước lượng AI** (ảnh) hoặc **đoạn văn bản đáng lưu ý** (PDF/DOCX), mở rộng từng tín hiệu kỹ thuật và đánh dấu **checklist kiểm chứng**.
 5. Đặt câu hỏi ngay trong khung **Chatbot giải thích** (streaming SSE theo thời gian thực, hỗ trợ nút Dừng & Thử lại).
 6. Quản lý/xóa phân tích ở `/dashboard`, đăng xuất mọi thiết bị hoặc xóa vĩnh viễn tài khoản ở `/settings`.
 
@@ -83,7 +84,7 @@ Truy cập ứng dụng tại **`https://localhost`** (chấp nhận chứng ch�
 |---|---|
 | `make up` / `make down` | Khởi chạy / dừng toàn bộ stack Docker Compose |
 | `make migrate` | Áp dụng migration Alembic lên PostgreSQL |
-| `make lint` | Chạy `ruff`, `mypy --strict`, `bandit` (backend) và `eslint`, `tsc --noEmit` (frontend) |
+| `make lint` | Chạy `ruff`, `mypy --strict`, `import-linter` (`lint-imports`), AST 4-layer tests, `bandit` (backend) và `eslint`, `tsc --noEmit` (frontend) |
 | `make test` | Chạy `pytest` + coverage ≥ 85% (backend) và `vitest` + `vite build` + `check:bundle` (frontend) |
 | `make release-check` | Chạy trọn gói: `lint` + `test` + `gitleaks` (toàn lịch sử Git) + `check-nginx` + `backup-restore` + Playwright E2E |
 | `.\scripts\security-audit.ps1` | Quét cổng host, kiểm tra rò secret trong container/layer, `bandit`, `npm audit --omit=dev`, `gitleaks` |
@@ -96,7 +97,7 @@ Không có công cụ phát hiện AI hay pháp y ảnh nào đạt độ chính
 
 | Nhóm tệp | Tình huống làm suy giảm độ chính xác | Ảnh hưởng điển hình | Cách hệ thống xử lý |
 |---|---|---|---|
-| **Hình ảnh** | Ảnh gửi qua mạng xã hội/ứng dụng nhắn tin (Facebook, Zalo, Messenger, Telegram) | Bị nén lại nhiều lần và xóa sạch EXIF → giảm mạnh độ nhạy của ELA, double JPEG, nhiễu và metadata | Tự động hạ `confidence`, liệt kê rõ giới hạn trong `limitations` |
+| **Hình ảnh** | Ảnh gửi qua mạng xã hội/ứng dụng nhắn tin (Facebook, Zalo, Messenger, Telegram) | Bị nén lại nhiều lần và xóa sạch EXIF → giảm mạnh độ nhạy của ELA, FFT và metadata AI | Tự động hạ `confidence`, liệt kê rõ giới hạn trong `limitations` |
 | **Hình ảnh** | Ảnh chụp màn hình, ảnh xuất từ công cụ thiết kế (Canva, Figma, Photoshop) | Không có EXIF máy ảnh và có vùng đồ họa phẳng → có thể tạo dương tính giả nhẹ trên tín hiệu metadata/ELA | Không kết luận tuyệt đối; đề xuất xin tệp gốc (RAW/HEIC/JPEG gốc) |
 | **Hình ảnh** | Ảnh AI chất lượng cao đã qua chụp lại màn hình hoặc thêm nhiễu giả | Che giấu dấu vết phổ tần số & metadata công cụ AI → nguy cơ âm tính giả | Kết hợp đa tín hiệu độc lập và luôn hiển thị khuyến nghị kiểm chứng ngược |
 | **Hình ảnh** | Chứng thực Content Credentials (C2PA) | Phần lớn máy ảnh và mạng xã hội hiện chưa gắn/giữ nguyên C2PA → thường ở trạng thái `n/a` | Tự động chuẩn hóa lại trọng số các tín hiệu khả dụng |

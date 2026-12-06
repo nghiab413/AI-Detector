@@ -7,11 +7,6 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.analyses import analyses_router
-from app.api.auth import account_router, auth_router
-from app.api.chat import chat_router
-from app.api.files import files_router
-from app.api.health import router as health_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, register_redacted_secrets
@@ -19,6 +14,11 @@ from app.core.middleware import register_middlewares
 from app.core.rate_limit import AuthRateLimiter, create_redis_client
 from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
+from app.routes.analyses import analyses_router
+from app.routes.auth import account_router, auth_router
+from app.routes.chat import chat_router
+from app.routes.files import files_router
+from app.routes.health import router as health_router
 from app.services.chat import ConcurrentStreamLimiter
 from app.services.deepseek import (
     DeepSeekClient,

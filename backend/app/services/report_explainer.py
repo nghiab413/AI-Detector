@@ -43,41 +43,11 @@ def build_default_remediation(
     *,
     file_category: FileCategory,
     ai_probability: float,
-    manipulation_probability: float,
 ) -> list[RemediationStepOut]:
-    """Build actionable Vietnamese verification & remediation steps per 05-detection-spec."""
+    """Build actionable Vietnamese verification & remediation steps per 05-detection-spec (v2)."""
     steps: list[RemediationStepOut] = []
 
     if file_category == "image":
-        if manipulation_probability >= 35.0:
-            steps.extend(
-                [
-                    RemediationStepOut(
-                        title="Yêu cầu tệp ảnh gốc chưa qua nén hoặc chỉnh sửa",
-                        description=(
-                            "Đề nghị nguồn cung cấp gửi tệp gốc trực tiếp từ máy ảnh/điện thoại "
-                            "(RAW, HEIC hoặc JPEG gốc) để đối chiếu EXIF và độ phân giải."
-                        ),
-                        priority="high",
-                    ),
-                    RemediationStepOut(
-                        title="Tìm kiếm ảnh ngược (Reverse Image Search)",
-                        description=(
-                            "Đối chiếu ảnh trên các công cụ tìm kiếm ảnh ngược để tìm phiên bản "
-                            "xuất hiện sớm hơn và so sánh những vùng bị thay đổi."
-                        ),
-                        priority="high",
-                    ),
-                    RemediationStepOut(
-                        title="Kiểm tra bối cảnh vật lý và chi tiết ánh sáng",
-                        description=(
-                            "Rà soát bóng đổ, hướng sáng, chữ viết/biển báo trong ảnh và đối chiếu "
-                            "với thông tin thời gian, địa điểm của sự kiện."
-                        ),
-                        priority="medium",
-                    ),
-                ]
-            )
         if ai_probability >= 35.0:
             steps.extend(
                 [
@@ -92,22 +62,22 @@ def build_default_remediation(
                     RemediationStepOut(
                         title="Xác minh nguồn phát hành và chứng thực C2PA",
                         description=(
-                            "Hỏi nguồn cung cấp về công cụ tạo/chỉnh sửa ảnh và kiểm tra chứng "
-                            "thực nguồn gốc Content Credentials (C2PA) nếu có."
+                            "Hỏi nguồn cung cấp về công cụ tạo ảnh, yêu cầu tệp gốc chưa qua nén "
+                            "và kiểm tra chứng thực nguồn gốc Content Credentials (C2PA) nếu có."
                         ),
                         priority="medium",
                     ),
                 ]
             )
     else:
-        if ai_probability >= 35.0 or manipulation_probability >= 35.0:
+        if ai_probability >= 35.0:
             steps.extend(
                 [
                     RemediationStepOut(
                         title="Đối chiếu lịch sử phiên bản và bản nháp tài liệu",
                         description=(
-                            "Kiểm tra lịch sử chỉnh sửa (Google Docs Version History, Word Track "
-                            "Changes, hoặc bản lưu trước đó) để xác minh quá trình soạn thảo."
+                            "Kiểm tra lịch sử soạn thảo (Google Docs Version History, Word Track "
+                            "Changes, hoặc bản lưu trước đó) để xác minh quá trình viết."
                         ),
                         priority="high",
                     ),
@@ -169,7 +139,6 @@ def build_fallback_report(
     *,
     file_category: FileCategory,
     ai_probability: float,
-    manipulation_probability: float,
     confidence: float,
     verdict_level: VerdictLevel,
     signals: Sequence[SignalResult],
@@ -191,14 +160,13 @@ def build_fallback_report(
 
     explanation = (
         f"Phân tích ước lượng cho {kind_label} ghi nhận mức cảnh báo tổng thể ở mức {verdict_vi}: "
-        f"khả năng do AI tạo ước tính khoảng {ai_probability:.1f}%, khả năng có chỉnh sửa ước "
-        f"tính khoảng {manipulation_probability:.1f}% (độ tin cậy {confidence:.1f}%). "
+        f"khả năng do AI tạo ước tính khoảng {ai_probability:.1f}% "
+        f"(độ tin cậy {confidence:.1f}%). "
         f"{detail_sentence} Lưu ý đây là ước lượng xác suất, không phải khẳng định tuyệt đối."
     )
     remediation = build_default_remediation(
         file_category=file_category,
         ai_probability=ai_probability,
-        manipulation_probability=manipulation_probability,
     )
     return ReportExplanationOutput(explanation=explanation, remediation=remediation)
 
@@ -226,7 +194,6 @@ def _compact_signals_json(
     *,
     file_category: FileCategory,
     ai_probability: float,
-    manipulation_probability: float,
     confidence: float,
     verdict_level: VerdictLevel,
     signals: Sequence[SignalResult],
@@ -236,7 +203,6 @@ def _compact_signals_json(
     compact = {
         "file_category": file_category,
         "ai_probability": ai_probability,
-        "manipulation_probability": manipulation_probability,
         "confidence": confidence,
         "verdict_level": verdict_level,
         "signals": [
@@ -261,7 +227,6 @@ async def generate_report_explanation(
     deepseek_client: DeepSeekClient | None,
     file_category: FileCategory,
     ai_probability: float,
-    manipulation_probability: float,
     confidence: float,
     verdict_level: VerdictLevel,
     signals: Sequence[SignalResult],
@@ -275,7 +240,6 @@ async def generate_report_explanation(
     fallback = build_fallback_report(
         file_category=file_category,
         ai_probability=ai_probability,
-        manipulation_probability=manipulation_probability,
         confidence=confidence,
         verdict_level=verdict_level,
         signals=signals,
@@ -286,7 +250,6 @@ async def generate_report_explanation(
     signal_json = _compact_signals_json(
         file_category=file_category,
         ai_probability=ai_probability,
-        manipulation_probability=manipulation_probability,
         confidence=confidence,
         verdict_level=verdict_level,
         signals=signals,

@@ -1,5 +1,5 @@
 /**
- * Accessible SVG radial gauge for % AI and % manipulation probability.
+ * Accessible SVG radial gauge for % AI probability.
  * Uses color + text label + icon (never color alone) and zero inline CSS styles (CSP-safe).
  */
 

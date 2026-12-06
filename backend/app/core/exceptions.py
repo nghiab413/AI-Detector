@@ -9,7 +9,10 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.domain_errors import AppError
 from app.schemas.common import ErrorBody, ErrorDetail, ErrorResponse
+
+__all__ = ["AppError", "register_exception_handlers"]
 
 logger = structlog.get_logger(__name__)
 
@@ -26,28 +29,6 @@ _STATUS_TO_CODE: dict[int, str] = {
     status.HTTP_503_SERVICE_UNAVAILABLE: "UPSTREAM_UNAVAILABLE",
     status.HTTP_504_GATEWAY_TIMEOUT: "REQUEST_TIMEOUT",
 }
-
-
-class AppError(Exception):
-    """Base structured domain/HTTP error mapped to ErrorResponse."""
-
-    def __init__(
-        self,
-        *,
-        status_code: int,
-        code: str,
-        message: str,
-        details: list[ErrorDetail] | None = None,
-        headers: dict[str, str] | None = None,
-        clear_cookies: tuple[tuple[str, str], ...] = (),
-    ) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.code = code
-        self.message = message
-        self.details = details
-        self.headers = headers
-        self.clear_cookies = clear_cookies
 
 
 def _request_id(request: Request) -> str:

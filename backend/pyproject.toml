@@ -42,6 +42,7 @@ dev = [
     "ruff>=0.11.0,<1.0.0",
     "mypy>=1.15.0,<3.0.0",
     "bandit>=1.8.0,<2.0.0",
+    "import-linter>=2.3,<3.0",
 ]
 
 [tool.ruff]
@@ -93,3 +94,51 @@ addopts = "-q --cov=app --cov-report=term-missing"
 
 [tool.coverage.run]
 concurrency = ["greenlet", "thread"]
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Four-layer unidirectional architecture (routes -> controllers -> services -> repositories)"
+type = "layers"
+layers = [
+    "app.routes",
+    "app.controllers",
+    "app.services",
+    "app.repositories",
+]
+
+[[tool.importlinter.contracts]]
+name = "Routes cannot directly import services, repositories, sqlalchemy, forensics, workers, S3, or httpx"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["app.routes"]
+forbidden_modules = [
+    "app.services",
+    "app.repositories",
+    "app.forensics",
+    "app.workers",
+    "sqlalchemy",
+    "aioboto3",
+    "boto3",
+    "httpx",
+]
+
+[[tool.importlinter.contracts]]
+name = "Controllers cannot directly import repositories, forensics, workers, or httpx"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["app.controllers"]
+forbidden_modules = [
+    "app.repositories",
+    "app.forensics",
+    "app.workers",
+    "httpx",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services must stay strictly HTTP-agnostic (no FastAPI imports)"
+type = "forbidden"
+source_modules = ["app.services"]
+forbidden_modules = ["fastapi"]

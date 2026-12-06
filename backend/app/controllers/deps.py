@@ -1,4 +1,4 @@
-"""Shared FastAPI HTTP dependencies for authentication, CSRF, and service wiring."""
+"""FastAPI controller & HTTP security dependencies (keeps routes free of SQLAlchemy/services)."""
 
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
@@ -7,6 +7,16 @@ from typing import Annotated
 from fastapi import Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.controllers.analysis_controller import AnalysisController
+from app.controllers.auth_controller import (
+    CSRF_COOKIE_NAME,
+    CSRF_HEADER_NAME,
+    REFRESH_COOKIE_NAME,
+    AuthController,
+)
+from app.controllers.chat_controller import ChatController
+from app.controllers.file_controller import FileController
+from app.controllers.health_controller import HealthController
 from app.core.config import Settings
 from app.core.exceptions import AppError
 from app.core.rate_limit import AuthRateLimiter
@@ -22,15 +32,20 @@ from app.services.files import FileService
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
-REFRESH_COOKIE_NAME = "refresh_token"
-CSRF_COOKIE_NAME = "csrf_token"
-CSRF_HEADER_NAME = "X-CSRF-Token"
-
-
-def get_app_settings(request: Request) -> Settings:
-    """Return validated application settings stored on app.state."""
-    settings: Settings = request.app.state.settings
-    return settings
+__all__ = [
+    "CSRF_COOKIE_NAME",
+    "CSRF_HEADER_NAME",
+    "REFRESH_COOKIE_NAME",
+    "RequestContext",
+    "get_analysis_controller",
+    "get_auth_controller",
+    "get_chat_controller",
+    "get_current_user",
+    "get_file_controller",
+    "get_health_controller",
+    "get_request_context",
+    "verify_csrf",
+]
 
 
 def get_request_context(request: Request) -> RequestContext:
@@ -45,8 +60,7 @@ def get_request_context(request: Request) -> RequestContext:
     )
 
 
-def get_auth_service(request: Request) -> AuthService:
-    """Assemble AuthService from initialized app-level singletons."""
+def _build_auth_service(request: Request) -> AuthService:
     settings: Settings = request.app.state.settings
     passwords: PasswordService = request.app.state.password_service
     tokens: TokenService = request.app.state.token_service
@@ -63,40 +77,75 @@ def get_auth_service(request: Request) -> AuthService:
     )
 
 
-def get_file_service(request: Request) -> FileService:
-    """Assemble FileService from initialized app-level singletons."""
+def get_auth_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AuthController:
+    """Assemble AuthController with active request DB session."""
+    settings: Settings = request.app.state.settings
+    return AuthController(
+        session=session,
+        service=_build_auth_service(request),
+        settings=settings,
+    )
+
+
+def get_file_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> FileController:
+    """Assemble FileController with active request DB session."""
     settings: Settings = request.app.state.settings
     storage: StorageService = request.app.state.storage_service
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
     queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
     audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
-    return FileService(
+    service = FileService(
         settings=settings,
         storage=storage,
         rate_limiter=rate_limiter,
         audit=audit,
         queue=queue,
     )
+    return FileController(session=session, service=service)
 
 
-def get_analysis_service(request: Request) -> AnalysisService:
-    """Assemble AnalysisService from initialized app-level singletons."""
+def get_analysis_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AnalysisController:
+    """Assemble AnalysisController with active request DB session."""
     settings: Settings = request.app.state.settings
     storage: StorageService = request.app.state.storage_service
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
     queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
     audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
-    return AnalysisService(
+    service = AnalysisService(
         settings=settings,
         storage=storage,
         rate_limiter=rate_limiter,
         audit=audit,
         queue=queue,
     )
+    return AnalysisController(session=session, service=service)
 
 
-def get_chat_service(request: Request) -> ChatService:
-    """Assemble ChatService from initialized app-level singletons."""
+def _get_db_session_factory(
+    request: Request,
+) -> Callable[[], AbstractAsyncContextManager[AsyncSession]]:
+    override: Callable[[], AbstractAsyncContextManager[AsyncSession]] | None = getattr(
+        request.app.state, "db_session_factory", None
+    )
+    if override is not None:
+        return override
+    return get_session_factory()
+
+
+def get_chat_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ChatController:
+    """Assemble ChatController with active DB session and SSE session factory."""
     settings: Settings = request.app.state.settings
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
     stream_limiter: ConcurrentStreamLimiter = request.app.state.chat_stream_limiter
@@ -104,25 +153,24 @@ def get_chat_service(request: Request) -> ChatService:
     budget_tracker: TokenBudgetTracker | None = getattr(
         request.app.state, "deepseek_budget_tracker", None
     )
-    return ChatService(
+    service = ChatService(
         settings=settings,
         rate_limiter=rate_limiter,
         stream_limiter=stream_limiter,
         deepseek_client=deepseek_client,
         budget_tracker=budget_tracker,
     )
-
-
-def get_db_session_factory(
-    request: Request,
-) -> Callable[[], AbstractAsyncContextManager[AsyncSession]]:
-    """Return async session factory for background SSE persistence."""
-    override: Callable[[], AbstractAsyncContextManager[AsyncSession]] | None = getattr(
-        request.app.state, "db_session_factory", None
+    return ChatController(
+        session=session,
+        service=service,
+        session_factory=_get_db_session_factory(request),
     )
-    if override is not None:
-        return override
-    return get_session_factory()
+
+
+def get_health_controller(request: Request) -> HealthController:
+    """Assemble HealthController from app state."""
+    settings: Settings | None = getattr(request.app.state, "settings", None)
+    return HealthController(settings=settings)
 
 
 def verify_csrf(request: Request) -> None:
@@ -159,7 +207,7 @@ async def get_current_user(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> User:
-    """Authenticate Bearer JWT and load active user strictly from JWT `sub`."""
+    """Authenticate Bearer JWT and load active user strictly via AuthService."""
     auth_header = request.headers.get("Authorization", "")
     scheme, _, token = auth_header.partition(" ")
     if scheme.lower() != "bearer" or not token.strip():
@@ -180,11 +228,5 @@ async def get_current_user(
             message="Token xác thực không hợp lệ hoặc đã hết hạn.",
         ) from exc
 
-    user = await session.get(User, claims.user_id)
-    if user is None or not user.is_active:
-        raise AppError(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            code="AUTH_TOKEN_INVALID",
-            message="Tài khoản không khả dụng.",
-        )
-    return user
+    auth_service = _build_auth_service(request)
+    return await auth_service.get_active_user(session, user_id=claims.user_id)

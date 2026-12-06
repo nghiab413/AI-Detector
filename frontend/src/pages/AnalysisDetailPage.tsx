@@ -270,16 +270,11 @@ export function AnalysisDetailPage(): ReactNode {
 
       {isDone && (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-1">
             <ProbabilityGauge
               label="Khả năng do AI tạo sinh"
               value={analysis.ai_probability}
               subtitle="Ước lượng mức độ trùng khớp với đặc trưng nội dung tạo bởi AI"
-            />
-            <ProbabilityGauge
-              label="Khả năng đã bị chỉnh sửa"
-              value={analysis.manipulation_probability}
-              subtitle="Ước lượng dấu hiệu cắt ghép, nén lại hoặc can thiệp nội dung"
             />
           </div>
 

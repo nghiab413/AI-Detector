@@ -1,4 +1,4 @@
-"""Security audit logging service (persists privacy-safe events to audit_logs)."""
+"""Security audit logging service (persists privacy-safe events via AuditRepository)."""
 
 import hashlib
 import hmac
@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import sanitize_value
 from app.models.audit_log import AuditLog
+from app.repositories.audit_repository import AuditRepository
 from app.schemas.audit import AuditEventCreate
 
 
@@ -21,8 +22,9 @@ def hash_ip_address(ip_address: str | None, *, salt: str) -> str | None:
 class AuditService:
     """Service responsible for writing sanitized security audit records."""
 
-    def __init__(self, *, ip_hash_salt: str) -> None:
+    def __init__(self, *, ip_hash_salt: str, audit_repo: AuditRepository | None = None) -> None:
         self._ip_hash_salt = ip_hash_salt
+        self._audit_repo = audit_repo or AuditRepository()
 
     async def record(self, session: AsyncSession, event: AuditEventCreate) -> AuditLog:
         """Persist a sanitized security audit event without committing caller transaction."""
@@ -40,6 +42,4 @@ class AuditService:
             ip_hash=hash_ip_address(event.ip_address, salt=self._ip_hash_salt),
             event_metadata=clean_metadata,
         )
-        session.add(entry)
-        await session.flush()
-        return entry
+        return await self._audit_repo.add(session, entry)

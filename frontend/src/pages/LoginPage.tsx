@@ -67,7 +67,7 @@ export function LoginPage(): ReactNode {
             Đăng nhập AIDetector
           </h1>
           <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-            Phân tích ước lượng nội dung AI và dấu hiệu chỉnh sửa trên ảnh & tài liệu.
+            Phân tích ước lượng nội dung do AI tạo sinh trên ảnh & tài liệu.
           </p>
         </div>
 
