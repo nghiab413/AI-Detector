@@ -19,14 +19,13 @@ class User(Base):
         CheckConstraint("system_role IN ('user', 'admin')", name="system_role_valid"),
         CheckConstraint("status IN ('active', 'locked', 'deleted')", name="status_valid"),
         CheckConstraint("week_start IN ('auto', 'monday', 'sunday')", name="week_start_valid"),
-        CheckConstraint("week_start IN ('auto', 'monday', 'sunday')", name="week_start_valid"),
         CheckConstraint("daily_token_used >= 0", name="daily_token_used_non_negative"),
         Index("uq_users_email_lower", text("LOWER(email)"), unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
-    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False, server_default="user")
     system_role: Mapped[str] = mapped_column(String(16), nullable=False, server_default="user")
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)

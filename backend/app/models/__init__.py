@@ -10,6 +10,7 @@ from app.models.auth_v2 import (
 )
 from app.models.chat import ChatMessage, ChatSession
 from app.models.file import FileRecord
+from app.models.oauth_identity import OAuthIdentity
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
@@ -23,6 +24,7 @@ __all__ = [
     "EmailVerificationToken",
     "FileRecord",
     "LoginEvent",
+    "OAuthIdentity",
     "PasswordResetToken",
     "RefreshToken",
     "SystemSetting",

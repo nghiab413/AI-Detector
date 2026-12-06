@@ -7,6 +7,7 @@ from app.repositories.base import ScopedRepository, ScopeViolationError
 from app.repositories.chat_repository import ChatRepository
 from app.repositories.file_repository import FileRepository
 from app.repositories.login_event_repository import LoginEventRepository
+from app.repositories.oauth_identity_repository import OAuthIdentityRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.repositories.user_repository import UserRepository
@@ -19,6 +20,7 @@ __all__ = [
     "ChatRepository",
     "FileRepository",
     "LoginEventRepository",
+    "OAuthIdentityRepository",
     "RefreshTokenRepository",
     "ScopeViolationError",
     "ScopedRepository",
