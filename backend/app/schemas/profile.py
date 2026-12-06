@@ -37,6 +37,7 @@ class ProfileOut(BaseModel):
     locale: Literal["vi", "en"] = "vi"
     week_start: WeekStart = "auto"
     email_verified_at: datetime | None = None
+    has_password: bool = True
     memberships: list[WorkspaceMembershipSummary] = Field(default_factory=list)
     created_at: datetime
 
@@ -90,13 +91,15 @@ class ChangePasswordRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    current_password: str = Field(min_length=1, max_length=128)
+    current_password: str | None = Field(default=None, min_length=1, max_length=128)
     new_password: str = Field(min_length=12, max_length=128)
 
     @field_validator("current_password", mode="after")
     @classmethod
-    def clean_current(cls, value: str) -> str:
-        """Reject null bytes in current password."""
+    def clean_current(cls, value: str | None) -> str | None:
+        """Reject null bytes in current password when provided."""
+        if value is None:
+            return None
         return _check_no_null(value)
 
     @field_validator("new_password", mode="after")

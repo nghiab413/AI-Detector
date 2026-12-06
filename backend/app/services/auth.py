@@ -124,7 +124,9 @@ class AuthService:
 
     def build_user_public(self, user: User) -> UserPublic:
         """Convert User ORM into public DTO with short-lived avatar URL if present."""
-        dto = UserPublic.model_validate(user)
+        dto = UserPublic.model_validate(user).model_copy(
+            update={"has_password": user.password_hash is not None}
+        )
         if user.avatar_object_key and self._storage is not None:
             presigned = self._storage.create_presigned_get(
                 object_key=user.avatar_object_key,
@@ -467,7 +469,7 @@ class AuthService:
         await self._ensure_not_locked(session, email=email, ctx=ctx)
 
         user = await self._users.get_by_email(session, email)
-        if user is None:
+        if user is None or user.password_hash is None:
             self._passwords.verify_dummy(password)
             valid = False
         else:
@@ -478,7 +480,17 @@ class AuthService:
 
         assert user is not None
         await self._rate_limiter.reset_login_failures(email=email)
+        return await self.complete_login_session(session, user=user, method="password", ctx=ctx)
 
+    async def complete_login_session(
+        self,
+        session: AsyncSession,
+        *,
+        user: User,
+        method: str,
+        ctx: RequestContext,
+    ) -> IssuedSession:
+        """Record login event, detect new device, issue JWT/refresh pair, and prepare alerts."""
         ip_hash = hash_ip_address(ctx.ip_address, salt=self._settings.require_jwt_secret())
         device = summarize_device(ctx.user_agent)
         has_prior = await self._login_events.has_prior_success(session, user_id=user.id)
@@ -495,13 +507,19 @@ class AuthService:
             session,
             email=user.email,
             outcome="success",
+            method=method,
             ctx=ctx,
             user_id=user.id,
             is_new_device=is_new_device,
         )
         issued = await self._issue_new_session(session, user=user, family_id=uuid.uuid4(), ctx=ctx)
         await self._record_event(
-            session, event_type="auth.login.success", outcome="success", ctx=ctx, user_id=user.id
+            session,
+            event_type="auth.login.success",
+            outcome="success",
+            ctx=ctx,
+            user_id=user.id,
+            metadata={"method": method},
         )
         if is_new_device:
             alert = build_new_device_login_email(
@@ -761,11 +779,20 @@ class AuthService:
         session: AsyncSession,
         *,
         user: User,
-        password: str,
+        password: str | None = None,
+        confirm_email: str | None = None,
         ctx: RequestContext,
     ) -> None:
-        """Re-authenticate password and permanently delete user and cascaded data."""
-        if not self._passwords.verify_password(password, user.password_hash):
+        """Verify password or passwordless OAuth email confirmation, then delete user."""
+        if user.password_hash is not None:
+            verified = password is not None and self._passwords.verify_password(
+                password, user.password_hash
+            )
+        else:
+            verified = (
+                confirm_email is not None and confirm_email.strip().lower() == user.email.lower()
+            )
+        if not verified:
             await self._record_event(
                 session,
                 event_type="account.delete.failed",

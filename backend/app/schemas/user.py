@@ -83,16 +83,19 @@ class LoginRequest(BaseModel):
 
 
 class DeleteAccountRequest(BaseModel):
-    """Input schema requiring password confirmation before account deletion."""
+    """Input schema requiring password or email confirmation before account deletion."""
 
     model_config = ConfigDict(extra="forbid")
 
-    password: str = Field(min_length=1, max_length=128)
+    password: str | None = Field(default=None, min_length=1, max_length=128)
+    confirm_email: EmailStr | None = None
 
     @field_validator("password", mode="after")
     @classmethod
-    def validate_password_no_null(cls, value: str) -> str:
+    def validate_password_no_null(cls, value: str | None) -> str | None:
         """Reject null bytes."""
+        if value is None:
+            return None
         return _reject_null_byte(value)
 
 
@@ -124,6 +127,7 @@ class UserPublic(BaseModel):
     locale: str = "vi"
     week_start: Literal["auto", "monday", "sunday"] = "auto"
     email_verified_at: datetime | None = None
+    has_password: bool = True
     memberships: list[WorkspaceMembershipSummary] = Field(default_factory=list)
     created_at: datetime
 

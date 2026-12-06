@@ -19,6 +19,7 @@ from app.routes.auth import account_router, auth_router
 from app.routes.chat import chat_router
 from app.routes.files import files_router
 from app.routes.health import router as health_router
+from app.routes.oauth import oauth_auth_router, oauth_me_router
 from app.routes.profile import me_router
 from app.services.chat import ConcurrentStreamLimiter
 from app.services.deepseek import (
@@ -27,6 +28,7 @@ from app.services.deepseek import (
     RedisTokenBudgetTracker,
     TokenBudgetTracker,
 )
+from app.services.oauth_client import HttpOAuthProviderClient, OAuthProviderClient
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
@@ -38,6 +40,7 @@ def create_app(
     job_queue: JobQueueService | None = None,
     deepseek_client: DeepSeekClient | None = None,
     budget_tracker: TokenBudgetTracker | None = None,
+    oauth_client: OAuthProviderClient | None = None,
     db_session_factory: Callable[[], AbstractAsyncContextManager[AsyncSession]] | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
@@ -93,13 +96,16 @@ def create_app(
         active_redis, max_concurrent=cfg.chat_max_concurrent_streams_per_user
     )
     application.state.db_session_factory = db_session_factory
+    application.state.oauth_client = oauth_client or HttpOAuthProviderClient(cfg)
 
     register_exception_handlers(application)
     register_middlewares(application, cfg)
     application.include_router(health_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")
+    application.include_router(oauth_auth_router, prefix="/api/v1")
     application.include_router(account_router, prefix="/api/v1")
     application.include_router(me_router, prefix="/api/v1")
+    application.include_router(oauth_me_router, prefix="/api/v1")
     application.include_router(files_router, prefix="/api/v1")
     application.include_router(analyses_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")

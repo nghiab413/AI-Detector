@@ -14,8 +14,14 @@ from app.core.i18n import normalize_locale
 from app.core.security import PasswordService, hash_refresh_token
 from app.models.user import User
 from app.repositories.login_event_repository import LoginEventRepository
+from app.repositories.oauth_identity_repository import OAuthIdentityRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.schemas.audit import AuditEventCreate
+from app.schemas.oauth import (
+    LinkedOAuthAccountsResponse,
+    OAuthIdentityOut,
+    OAuthProviderName,
+)
 from app.schemas.profile import (
     ActiveSessionOut,
     ActiveSessionsResponse,
@@ -59,6 +65,7 @@ class ProfileService:
         queue: JobQueueService | None = None,
         refresh_tokens: RefreshTokenRepository | None = None,
         login_events: LoginEventRepository | None = None,
+        oauth_identities: OAuthIdentityRepository | None = None,
         workspace_access: WorkspaceAccessService | None = None,
     ) -> None:
         self._settings = settings
@@ -68,6 +75,7 @@ class ProfileService:
         self._queue = queue
         self._refresh_tokens = refresh_tokens or RefreshTokenRepository()
         self._login_events = login_events or LoginEventRepository()
+        self._oauth_identities = oauth_identities or OAuthIdentityRepository()
         self._workspace_access = workspace_access or WorkspaceAccessService()
 
     def _sign_avatar_url(self, avatar_object_key: str | None) -> str | None:
@@ -96,6 +104,7 @@ class ProfileService:
             locale=cast(Literal["vi", "en"], normalize_locale(user.locale)),
             week_start=cast(WeekStart, user.week_start),
             email_verified_at=user.email_verified_at,
+            has_password=user.password_hash is not None,
             memberships=memberships,
             created_at=user.created_at,
         )
@@ -148,13 +157,16 @@ class ProfileService:
         session: AsyncSession,
         *,
         user: User,
-        current_password: str,
+        current_password: str | None,
         new_password: str,
         current_refresh_token: str | None,
         ctx: RequestContext,
     ) -> tuple[AcceptedMessageResponse, tuple[OutgoingEmail, ...]]:
-        """Verify current password, hash new password, and revoke all other sessions."""
-        if not self._passwords.verify_password(current_password, user.password_hash):
+        """Verify current password (when set), hash new password, and revoke other sessions."""
+        if user.password_hash is not None and (
+            current_password is None
+            or not self._passwords.verify_password(current_password, user.password_hash)
+        ):
             await self._audit.record(
                 session,
                 AuditEventCreate(
@@ -465,5 +477,68 @@ class ProfileService:
                 outcome="success",
                 request_id=ctx.request_id,
                 ip_address=ctx.ip_address,
+            ),
+        )
+
+    async def list_linked_oauth_accounts(
+        self, session: AsyncSession, *, user: User
+    ) -> LinkedOAuthAccountsResponse:
+        """List OAuth providers linked to `user` and whether unlinking is permitted."""
+        rows = await self._oauth_identities.list_for_user(session, user_id=user.id)
+        has_password = user.password_hash is not None
+        auth_method_count = (1 if has_password else 0) + len(rows)
+        can_unlink = auth_method_count > 1
+        items = [
+            OAuthIdentityOut(
+                provider=cast(OAuthProviderName, row.provider),
+                email_at_link=row.email_at_link,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ]
+        return LinkedOAuthAccountsResponse(
+            items=items,
+            has_password=has_password,
+            can_unlink=can_unlink,
+        )
+
+    async def unlink_oauth_account(
+        self,
+        session: AsyncSession,
+        *,
+        user: User,
+        provider: OAuthProviderName,
+        ctx: RequestContext,
+    ) -> None:
+        """Unlink `provider` from `user`, preventing lockout when it is the last auth method."""
+        rows = await self._oauth_identities.list_for_user(session, user_id=user.id)
+        target = next((row for row in rows if row.provider == provider), None)
+        if target is None:
+            raise AppError(
+                status_code=HTTPStatus.NOT_FOUND,
+                code="RESOURCE_NOT_FOUND",
+                message="Không tìm thấy liên kết đăng nhập này.",
+            )
+        auth_method_count = (1 if user.password_hash is not None else 0) + len(rows)
+        if auth_method_count <= 1:
+            raise AppError(
+                status_code=HTTPStatus.CONFLICT,
+                code="LAST_AUTH_METHOD",
+                message="Không thể hủy phương thức đăng nhập duy nhất.",
+            )
+        await self._oauth_identities.delete_for_user_and_provider(
+            session, user_id=user.id, provider=provider
+        )
+        await self._audit.record(
+            session,
+            AuditEventCreate(
+                actor_user_id=user.id,
+                event_type="auth.oauth.unlinked",
+                resource_type="oauth_identity",
+                resource_id=target.id,
+                outcome="success",
+                request_id=ctx.request_id,
+                ip_address=ctx.ip_address,
+                metadata={"provider": provider},
             ),
         )

@@ -27,9 +27,10 @@ CSRF_HEADER_NAME = "X-CSRF-Token"
 _REFRESH_COOKIE_PATH = "/api/v1/auth"
 
 
-def _set_auth_cookies(
+def set_auth_cookies(
     response: Response, *, refresh_token: str, csrf_token: str, settings: Settings
 ) -> None:
+    """Attach HttpOnly refresh token and SameSite=Strict CSRF cookies."""
     max_age = settings.jwt_refresh_ttl_days * 86400
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
@@ -49,6 +50,9 @@ def _set_auth_cookies(
         samesite="strict",
         path="/",
     )
+
+
+_set_auth_cookies = set_auth_cookies
 
 
 def _clear_auth_cookies(response: Response) -> None:
@@ -276,12 +280,13 @@ class AuthController:
     async def delete_account(
         self, *, user: User, payload: DeleteAccountRequest, ctx: RequestContext
     ) -> Response:
-        """Verify password, delete account + S3 data, and clear cookies."""
+        """Re-authenticate (password or email), delete account + S3 data, and clear cookies."""
         try:
             await self._service.delete_account(
                 self._session,
                 user=user,
                 password=payload.password,
+                confirm_email=payload.confirm_email,
                 ctx=ctx,
             )
             await self._session.commit()

@@ -5,6 +5,8 @@ from app.controllers.auth_controller import AuthController
 from app.controllers.chat_controller import ChatController
 from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
+from app.controllers.oauth_controller import OAuthController
+from app.controllers.profile_controller import ProfileController
 
 __all__ = [
     "AnalysisController",
@@ -12,4 +14,6 @@ __all__ = [
     "ChatController",
     "FileController",
     "HealthController",
+    "OAuthController",
+    "ProfileController",
 ]
