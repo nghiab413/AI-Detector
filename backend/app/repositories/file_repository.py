@@ -6,12 +6,28 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.policy import AccessScope
 from app.models.file import FileRecord
+from app.repositories.base import ScopedRepository
 from app.schemas.file import FileCategory, FileStatus
 
 
-class FileRepository:
+class FileRepository(ScopedRepository):
     """Owner-scoped data-access methods for FileRecord (never commits transactions)."""
+
+    async def get_by_id_for_scope(
+        self,
+        session: AsyncSession,
+        *,
+        file_id: uuid.UUID,
+        scope: AccessScope | None,
+        for_update: bool = False,
+    ) -> FileRecord | None:
+        """Fetch a file strictly constrained to mandatory `AccessScope`."""
+        checked = self.require_scope(scope)
+        return await self.get_by_id_scoped(
+            session, file_id=file_id, owner_id=checked.actor_id, for_update=for_update
+        )
 
     async def get_by_id_scoped(
         self,

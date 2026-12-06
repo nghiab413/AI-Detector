@@ -7,10 +7,12 @@ from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.controllers.analysis_controller import AnalysisController
 from app.controllers.deps import (
+    Permission,
     RequestContext,
     get_analysis_controller,
     get_current_user,
     get_request_context,
+    require,
 )
 from app.models.user import User
 from app.schemas.analysis import (
@@ -34,6 +36,7 @@ RequestCtxDep = Annotated[RequestContext, Depends(get_request_context)]
     "",
     response_model=AnalysisResult,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require(Permission.ANALYSIS_CREATE))],
 )
 async def create_analysis(
     payload: CreateAnalysisRequest,
@@ -45,7 +48,11 @@ async def create_analysis(
     return await controller.create_analysis(user=current_user, payload=payload, response=response)
 
 
-@analyses_router.get("", response_model=PaginatedAnalyses)
+@analyses_router.get(
+    "",
+    response_model=PaginatedAnalyses,
+    dependencies=[Depends(require(Permission.ANALYSIS_READ))],
+)
 async def list_analyses(
     current_user: CurrentUserDep,
     controller: AnalysisControllerDep,
@@ -68,7 +75,11 @@ async def list_analyses(
     )
 
 
-@analyses_router.get("/{analysis_id}", response_model=AnalysisResult)
+@analyses_router.get(
+    "/{analysis_id}",
+    response_model=AnalysisResult,
+    dependencies=[Depends(require(Permission.ANALYSIS_READ))],
+)
 async def get_analysis(
     analysis_id: uuid.UUID,
     current_user: CurrentUserDep,
@@ -78,7 +89,11 @@ async def get_analysis(
     return await controller.get_analysis(user=current_user, analysis_id=analysis_id)
 
 
-@analyses_router.delete("/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT)
+@analyses_router.delete(
+    "/{analysis_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require(Permission.ANALYSIS_DELETE))],
+)
 async def delete_analysis(
     analysis_id: uuid.UUID,
     current_user: CurrentUserDep,

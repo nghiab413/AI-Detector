@@ -14,6 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
     "@tanstack/react-query": "^5.72.0",
     "eventsource-parser": "^3.0.1",
     "lucide-react": "^0.487.0",

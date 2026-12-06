@@ -15,6 +15,7 @@ from app.db.session import create_engine_from_settings
 from app.services.analysis_cache import RedisAnalysisCache
 from app.services.deepseek import HttpDeepSeekClient, RedisTokenBudgetTracker
 from app.services.document_scoring import DocumentScoringReport
+from app.services.mailer import MailerService
 from app.services.queue import build_arq_redis_settings
 from app.services.storage import StorageService
 from app.workers.analysis_task import process_analysis_job
@@ -62,6 +63,26 @@ async def run_storage_cleanup(
     )
 
 
+async def send_email_job(
+    ctx: dict[str, Any],  # arq context dict holds heterogeneous runtime dependencies
+    to_email: str,
+    subject: str,
+    template_name: str,
+    context: dict[str, object],
+    text_fallback: str | None = None,
+) -> str:
+    """arq task delivering a templated email via MailerService on the `default` queue."""
+    mailer: MailerService = ctx["mailer"]
+    await mailer.send_templated_email(
+        to_email=to_email,
+        subject=subject,
+        template_name=template_name,
+        context=context,
+        text_fallback=text_fallback,
+    )
+    return "sent"
+
+
 async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
     """Initialize DB engine, Redis cache/budget, StorageService, and DeepSeek client."""
     settings = get_settings()
@@ -79,6 +100,7 @@ async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
         bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
     )
     ctx["storage"] = StorageService(settings)
+    ctx["mailer"] = MailerService(settings)
     ctx["deepseek"] = HttpDeepSeekClient.from_settings(settings, budget_tracker=budget)
     ctx["analysis_cache"] = RedisAnalysisCache[DocumentScoringReport](redis_client)
     logger.info("worker_started", role=settings.app_role)
@@ -127,6 +149,7 @@ class DefaultWorkerSettings:
     queue_name = DEFAULT_QUEUE_NAME
     functions: ClassVar[list[Any]] = [
         run_storage_cleanup,
+        send_email_job,
     ]  # arq expects heterogeneous fns
     cron_jobs: ClassVar[list[Any]] = [cron(run_storage_cleanup, minute=15)]  # arq CronJob list
     on_startup = startup

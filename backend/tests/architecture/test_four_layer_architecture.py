@@ -210,3 +210,63 @@ def test_architecture_guard_catches_intentional_violations() -> None:
     assert find_direct_sql_imports(bad_service) == ["sqlalchemy.select"]
     bad_repo = "async def save(session):\n    await session.commit()\n"
     assert find_repository_commits(bad_repo) == [2]
+
+
+def _iter_api_routes(fastapi_app: object) -> list[object]:
+    """Flatten all FastAPI APIRoutes including FastAPI 0.135+ `_IncludedRouter` wrappers."""
+    from fastapi.routing import APIRoute
+
+    resolved: list[object] = []
+    for route in getattr(fastapi_app, "routes", []):
+        if hasattr(route, "effective_route_contexts"):
+            for ctx in route.effective_route_contexts():
+                if isinstance(getattr(ctx, "original_route", None), APIRoute):
+                    resolved.append(ctx)
+        elif isinstance(route, APIRoute):
+            resolved.append(route)
+    return resolved
+
+
+def find_unprotected_routes(fastapi_app: object) -> list[str]:
+    """Return any FastAPI APIRoute missing both `require(Permission.X)` and `@public_endpoint`."""
+    from app.core.policy import is_public_endpoint
+
+    missing: list[str] = []
+    for route in _iter_api_routes(fastapi_app):
+        endpoint = getattr(route, "endpoint", None)
+        if is_public_endpoint(endpoint):
+            continue
+        dependant = getattr(route, "dependant", None)
+        deps = getattr(dependant, "dependencies", []) if dependant is not None else []
+        has_perm = any(getattr(dep.call, "_required_permission", None) is not None for dep in deps)
+        if not has_perm:
+            methods = ",".join(sorted(getattr(route, "methods", set()) or set()))
+            path = str(getattr(route, "path", ""))
+            missing.append(f"{methods} {path}")
+    return missing
+
+
+def test_every_api_route_declares_permission_or_public_endpoint() -> None:
+    """RBAC Deny-by-Default scanner: 100% of API endpoints must declare permission or public."""
+    from fastapi import APIRouter, FastAPI
+
+    from app.main import app as prod_app
+
+    scanned = _iter_api_routes(prod_app)
+    assert len(scanned) >= 20, f"Expected >= 20 API routes scanned, got {len(scanned)}"
+
+    unprotected = find_unprotected_routes(prod_app)
+    assert not unprotected, (
+        f"Routes missing require(Permission.X) or @public_endpoint: {unprotected}"
+    )
+
+    # Negative check: an unannotated route MUST be caught by the scanner
+    dummy = FastAPI()
+    rogue = APIRouter()
+
+    @rogue.get("/rogue-unprotected")
+    async def _rogue() -> dict[str, bool]:
+        return {"ok": True}
+
+    dummy.include_router(rogue)
+    assert find_unprotected_routes(dummy) == ["GET /rogue-unprotected"]

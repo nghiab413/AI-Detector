@@ -16,10 +16,28 @@ export const ErrorResponseSchema = z.object({
   }),
 });
 
+export const WorkspaceRoleSchema = z.enum(["reviewer", "author", "member", "guest"]);
+export type WorkspaceRole = z.infer<typeof WorkspaceRoleSchema>;
+
+export const WorkspaceMembershipSchema = z.object({
+  workspace_id: z.string().min(1),
+  workspace_name: z.string(),
+  workspace_slug: z.string(),
+  role: WorkspaceRoleSchema,
+  is_owner: z.boolean().default(false),
+});
+export type WorkspaceMembership = z.infer<typeof WorkspaceMembershipSchema>;
+
 export const UserPublicSchema = z.object({
   id: z.string().min(1),
   email: z.string().email(),
   role: z.enum(["user", "admin"]),
+  system_role: z.enum(["user", "admin"]).default("user"),
+  display_name: z.string().nullable().optional(),
+  timezone: z.string().default("Asia/Ho_Chi_Minh"),
+  locale: z.string().default("vi"),
+  email_verified_at: z.string().nullable().optional(),
+  memberships: z.array(WorkspaceMembershipSchema).default([]),
   created_at: z.string(),
 });
 

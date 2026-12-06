@@ -148,6 +148,10 @@ describe("Auth forms, in-memory token security, and 401 silent refresh", () => {
         id: "11111111-1111-4111-8111-111111111111",
         email: "alice@example.com",
         role: "user",
+        system_role: "user",
+        timezone: "Asia/Ho_Chi_Minh",
+        locale: "vi",
+        memberships: [],
         created_at: "2026-11-25T10:00:00Z",
       },
     });

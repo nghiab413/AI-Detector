@@ -1,0 +1,69 @@
+"""WorkspaceAccessRepository — loads workspace membership for Policy Engine & `/auth/me`."""
+
+from typing import cast
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.policy import AccessScope, WorkspaceRole
+from app.models.workspace import Workspace, WorkspaceMember
+from app.repositories.base import ScopedRepository
+from app.schemas.user import WorkspaceMembershipSummary
+
+
+class WorkspaceAccessRepository(ScopedRepository):
+    """Read-only repository loading user workspace memberships for RBAC authorization."""
+
+    async def get_membership(
+        self,
+        session: AsyncSession,
+        *,
+        scope: AccessScope,
+    ) -> WorkspaceMember | None:
+        """Load the membership row for `(scope.actor_id, scope.workspace_id)`."""
+        checked = self.require_scope(scope, require_workspace=True)
+        stmt = (
+            select(WorkspaceMember)
+            .join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
+            .where(
+                WorkspaceMember.user_id == checked.actor_id,
+                WorkspaceMember.workspace_id == checked.workspace_id,
+                Workspace.archived_at.is_(None),
+            )
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    async def list_user_memberships(
+        self,
+        session: AsyncSession,
+        *,
+        scope: AccessScope,
+    ) -> list[WorkspaceMembershipSummary]:
+        """List all active workspace memberships for `scope.actor_id`."""
+        checked = self.require_scope(scope)
+        stmt = (
+            select(
+                WorkspaceMember.workspace_id,
+                Workspace.name,
+                Workspace.slug,
+                WorkspaceMember.role,
+                WorkspaceMember.is_owner,
+            )
+            .join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
+            .where(
+                WorkspaceMember.user_id == checked.actor_id,
+                Workspace.archived_at.is_(None),
+            )
+            .order_by(Workspace.name.asc())
+        )
+        rows = (await session.execute(stmt)).all()
+        return [
+            WorkspaceMembershipSummary(
+                workspace_id=row[0],
+                workspace_name=str(row[1]),
+                workspace_slug=str(row[2]),
+                role=cast(WorkspaceRole, str(row[3])),
+                is_owner=bool(row[4]),
+            )
+            for row in rows
+        ]

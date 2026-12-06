@@ -72,6 +72,26 @@ class JobQueueService:
             job_id=f"analyze:{analysis_id}",
         )
 
+    async def enqueue_email(
+        self,
+        *,
+        to_email: str,
+        subject: str,
+        template_name: str,
+        context: dict[str, object],
+        text_fallback: str | None = None,
+    ) -> str | None:
+        """Enqueue an outgoing templated email on the `default` queue."""
+        return await self.enqueue(
+            "send_email_job",
+            to_email,
+            subject,
+            template_name,
+            context,
+            text_fallback,
+            queue="default",
+        )
+
     async def close(self) -> None:
         """Close the underlying Redis pool cleanly on shutdown."""
         if self._pool is not None:

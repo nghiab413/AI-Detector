@@ -5,12 +5,28 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.policy import AccessScope
 from app.models.chat import ChatMessage as ChatMessageModel
 from app.models.chat import ChatSession
+from app.repositories.base import ScopedRepository
 
 
-class ChatRepository:
+class ChatRepository(ScopedRepository):
     """Owner-scoped data-access methods for ChatSession & ChatMessage (never commits)."""
+
+    async def get_session_for_scope(
+        self,
+        session: AsyncSession,
+        *,
+        session_id: uuid.UUID,
+        scope: AccessScope | None,
+        for_update: bool = False,
+    ) -> ChatSession | None:
+        """Fetch a chat session strictly constrained to mandatory `AccessScope`."""
+        checked = self.require_scope(scope)
+        return await self.get_session_scoped(
+            session, session_id=session_id, owner_id=checked.actor_id, for_update=for_update
+        )
 
     async def get_session_scoped(
         self,

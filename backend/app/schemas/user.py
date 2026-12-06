@@ -76,6 +76,18 @@ class DeleteAccountRequest(BaseModel):
         return _reject_null_byte(value)
 
 
+class WorkspaceMembershipSummary(BaseModel):
+    """Summary of an authenticated user's membership in a workspace for UI RBAC gating."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace_id: uuid.UUID
+    workspace_name: str
+    workspace_slug: str
+    role: Literal["reviewer", "author", "member", "guest"]
+    is_owner: bool = False
+
+
 class UserPublic(BaseModel):
     """Public user DTO — never exposes password_hash or internal fields."""
 
@@ -84,6 +96,12 @@ class UserPublic(BaseModel):
     id: uuid.UUID
     email: EmailStr
     role: Literal["user", "admin"]
+    system_role: Literal["user", "admin"] = "user"
+    display_name: str | None = None
+    timezone: str = "Asia/Ho_Chi_Minh"
+    locale: str = "vi"
+    email_verified_at: datetime | None = None
+    memberships: list[WorkspaceMembershipSummary] = Field(default_factory=list)
     created_at: datetime
 
 

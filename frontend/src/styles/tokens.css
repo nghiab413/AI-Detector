@@ -1,0 +1,26 @@
+/**
+ * AIDetector v2 Design Tokens (Stitch S00 — Tailwind CSS v4 @theme)
+ * Primary: Indigo #4F46E5 | Accent: Teal #0D9488 | Font: Self-hosted Inter (Vietnamese)
+ */
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --color-primary-50: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --color-primary-500: #6366f1;
+  --color-primary-600: #4f46e5;
+  --color-primary-700: #4338ca;
+
+  --color-accent-50: #f0fdfa;
+  --color-accent-500: #14b8a6;
+  --color-accent-600: #0d9488;
+  --color-accent-700: #0f766e;
+
+  --color-status-clean: #16a34a;
+  --color-status-suspicious: #d97706;
+  --color-status-flagged: #dc2626;
+  --color-status-info: #2563eb;
+
+  --radius-card: 0.75rem;
+}

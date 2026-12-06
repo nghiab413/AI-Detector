@@ -4,6 +4,12 @@ Mọi thay đổi đáng chú ý của dự án được ghi nhận tại tệp 
 
 ## [2.0.0-dev] — 2026-12-06
 
+### Added
+- **Schema v2 & Migration `0003_v2_core_schema_rbac` (v2 Phase 2)**: Mở rộng bảng `users` (`system_role`, `display_name`, `avatar_object_key`, `email_verified_at`, `timezone`, `locale`, `status`, `notification_prefs`) và tạo bảng nền `workspaces`, `workspace_members` kèm ràng buộc toàn vẹn `CHECK (NOT is_owner OR role = 'reviewer')`, `UNIQUE (workspace_id, user_id)` và kiểm thử `upgrade/downgrade`.
+- **RBAC Policy Engine Deny-by-Default (`app/core/policy.py`)**: Phân tách `system_role` (`admin` | `user`) và `workspace_role` (`reviewer` [có `is_owner`] | `author` | `member` | `guest`), dependency `require(Permission.X, workspace_id_param=...)`, decorator `@public_endpoint`, route-permission scanner tự động (quét 100% API endpoints kể cả `_IncludedRouter` trên FastAPI 0.135+), `ScopedRepository` cưỡng chế `AccessScope` bắt buộc và mở rộng `/api/v1/auth/me` trả về `system_role` + `memberships`.
+- **Mailer Service & Worker Queue `default`**: `MailerService` dùng `aiosmtplib` + Jinja2 (`autoescape=True`, `StrictUndefined`), bảo vệ chống CRLF header injection, khử URL nguy hiểm (`javascript:`), che email khi log (`a***@domain`), task `send_email_job` trên `worker-default` và xác minh gửi nhận trực tiếp qua **Mailpit**.
+- **Khung Frontend S00 (Design System & AppShell)**: Token Tailwind v4 `@theme` (`src/styles/tokens.css`), font **Inter** tự host (`@fontsource-variable/inter`), `AppShell` (sidebar thu gọn, workspace switcher, điều hướng lọc theo RBAC + nhóm quản trị cho admin, topbar, dark/light mode, không inline style/không CDN), `can()`/`useCan()`/`RoleGate`, `ToastProvider`, `ErrorBoundary`, các trang lỗi `403`/`404`/`500` và route lazy-loading đạt WCAG 2.1 AA (`axe-core`).
+
 ### Changed
 - **Kiến trúc Backend 4 tầng (v2 Phase 1)**: Tái cấu trúc hoàn toàn từ `api → services` sang luồng một chiều **`routes/ → controllers/ → services/ → repositories/`** (`UserRepository`, `RefreshTokenRepository`, `AuditRepository`, `FileRepository`, `AnalysisRepository`, `ChatRepository`); `services/` hoàn toàn HTTP-agnostic (không import `fastapi`), mọi truy vấn SQLAlchemy tập trung duy nhất tại `repositories/` và không tự `commit()`.
 - **Cưỡng chế hợp đồng kiến trúc**: Bổ sung `import-linter` (`lint-imports`) và bộ kiểm thử AST (`tests/architecture/test_four_layer_architecture.py`) vào `make lint`.

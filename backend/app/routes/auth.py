@@ -6,12 +6,15 @@ from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.controllers.auth_controller import REFRESH_COOKIE_NAME, AuthController
 from app.controllers.deps import (
+    Permission,
     RequestContext,
     get_auth_controller,
     get_current_user,
     get_request_context,
+    require,
     verify_csrf,
 )
+from app.core.policy import public_endpoint
 from app.models.user import User
 from app.schemas.user import (
     AuthTokenResponse,
@@ -35,6 +38,7 @@ CurrentUserDep = Annotated[User, Depends(get_current_user)]
     response_model=RegisterResponse,
     status_code=status.HTTP_202_ACCEPTED,
 )
+@public_endpoint
 async def register(
     payload: RegisterRequest,
     controller: AuthControllerDep,
@@ -45,6 +49,7 @@ async def register(
 
 
 @auth_router.post("/login", response_model=AuthTokenResponse)
+@public_endpoint
 async def login(
     payload: LoginRequest,
     response: Response,
@@ -60,6 +65,7 @@ async def login(
     response_model=AuthTokenResponse,
     dependencies=[Depends(verify_csrf)],
 )
+@public_endpoint
 async def refresh_session(
     request: Request,
     response: Response,
@@ -79,6 +85,7 @@ async def refresh_session(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(verify_csrf)],
 )
+@public_endpoint
 async def logout(
     request: Request,
     controller: AuthControllerDep,
@@ -91,7 +98,11 @@ async def logout(
     )
 
 
-@auth_router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+@auth_router.post(
+    "/logout-all",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require(Permission.SESSION_MANAGE))],
+)
 async def logout_all(
     current_user: CurrentUserDep,
     controller: AuthControllerDep,
@@ -101,16 +112,24 @@ async def logout_all(
     return await controller.logout_all(user=current_user, ctx=ctx)
 
 
-@auth_router.get("/me", response_model=UserPublic)
+@auth_router.get(
+    "/me",
+    response_model=UserPublic,
+    dependencies=[Depends(require(Permission.PROFILE_READ))],
+)
 async def get_me(
     current_user: CurrentUserDep,
     controller: AuthControllerDep,
 ) -> UserPublic:
-    """Return the authenticated user's public profile."""
-    return controller.get_me(user=current_user)
+    """Return the authenticated user's public profile and workspace memberships."""
+    return await controller.get_me(user=current_user)
 
 
-@account_router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+@account_router.delete(
+    "/account",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require(Permission.PROFILE_DELETE))],
+)
 async def delete_account(
     payload: DeleteAccountRequest,
     current_user: CurrentUserDep,

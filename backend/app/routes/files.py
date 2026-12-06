@@ -6,10 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.controllers.deps import (
+    Permission,
     RequestContext,
     get_current_user,
     get_file_controller,
     get_request_context,
+    require,
 )
 from app.controllers.file_controller import FileController
 from app.models.user import User
@@ -34,6 +36,7 @@ RequestCtxDep = Annotated[RequestContext, Depends(get_request_context)]
     "/presign-upload",
     response_model=PresignUploadResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require(Permission.DOCUMENT_CREATE))],
 )
 async def presign_upload(
     payload: PresignUploadRequest,
@@ -48,6 +51,7 @@ async def presign_upload(
     "/{file_id}/complete",
     response_model=FileOut,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require(Permission.DOCUMENT_CREATE))],
 )
 async def complete_upload(
     file_id: uuid.UUID,
@@ -59,7 +63,11 @@ async def complete_upload(
     return await controller.complete_upload(user=current_user, file_id=file_id, ctx=ctx)
 
 
-@files_router.get("", response_model=PaginatedFiles)
+@files_router.get(
+    "",
+    response_model=PaginatedFiles,
+    dependencies=[Depends(require(Permission.DOCUMENT_READ))],
+)
 async def list_files(
     current_user: CurrentUserDep,
     controller: FileControllerDep,
@@ -78,7 +86,11 @@ async def list_files(
     )
 
 
-@files_router.get("/{file_id}", response_model=FileOut)
+@files_router.get(
+    "/{file_id}",
+    response_model=FileOut,
+    dependencies=[Depends(require(Permission.DOCUMENT_READ))],
+)
 async def get_file(
     file_id: uuid.UUID,
     current_user: CurrentUserDep,
@@ -88,7 +100,11 @@ async def get_file(
     return await controller.get_file(user=current_user, file_id=file_id)
 
 
-@files_router.get("/{file_id}/download-url", response_model=FileDownloadUrlResponse)
+@files_router.get(
+    "/{file_id}/download-url",
+    response_model=FileDownloadUrlResponse,
+    dependencies=[Depends(require(Permission.DOCUMENT_READ))],
+)
 async def get_download_url(
     file_id: uuid.UUID,
     current_user: CurrentUserDep,
@@ -98,7 +114,11 @@ async def get_download_url(
     return await controller.get_download_url(user=current_user, file_id=file_id)
 
 
-@files_router.delete("/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+@files_router.delete(
+    "/{file_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require(Permission.DOCUMENT_DELETE))],
+)
 async def delete_file(
     file_id: uuid.UUID,
     current_user: CurrentUserDep,

@@ -1,6 +1,7 @@
 """FastAPI controller & HTTP security dependencies (keeps routes free of SQLAlchemy/services)."""
 
-from collections.abc import Callable
+import uuid
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Annotated
 
@@ -19,6 +20,12 @@ from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
 from app.core.config import Settings
 from app.core.exceptions import AppError
+from app.core.policy import (
+    AccessScope,
+    Permission,
+    ResourceContext,
+    authorize,
+)
 from app.core.rate_limit import AuthRateLimiter
 from app.core.security import PasswordService, TokenService, constant_time_equals
 from app.db.session import get_db_session, get_session_factory
@@ -31,11 +38,14 @@ from app.services.deepseek import DeepSeekClient, TokenBudgetTracker
 from app.services.files import FileService
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
+from app.services.workspace_access import WorkspaceAccessService
 
 __all__ = [
     "CSRF_COOKIE_NAME",
     "CSRF_HEADER_NAME",
     "REFRESH_COOKIE_NAME",
+    "AccessScope",
+    "Permission",
     "RequestContext",
     "get_analysis_controller",
     "get_auth_controller",
@@ -44,6 +54,7 @@ __all__ = [
     "get_file_controller",
     "get_health_controller",
     "get_request_context",
+    "require",
     "verify_csrf",
 ]
 
@@ -230,3 +241,41 @@ async def get_current_user(
 
     auth_service = _build_auth_service(request)
     return await auth_service.get_active_user(session, user_id=claims.user_id)
+
+
+def require(
+    permission: Permission,
+    *,
+    workspace_id_param: str | None = None,
+) -> Callable[..., Awaitable[AccessScope]]:
+    """Build a FastAPI RBAC dependency enforcing `permission` (deny-by-default)."""
+
+    async def _enforce_permission(
+        request: Request,
+        current_user: Annotated[User, Depends(get_current_user)],
+        session: Annotated[AsyncSession, Depends(get_db_session)],
+    ) -> AccessScope:
+        ws_id: uuid.UUID | None = None
+        if workspace_id_param is not None:
+            raw_ws = request.path_params.get(workspace_id_param) or request.query_params.get(
+                workspace_id_param
+            )
+            if raw_ws is not None:
+                try:
+                    ws_id = uuid.UUID(str(raw_ws))
+                except ValueError as exc:
+                    raise AppError(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        code="RESOURCE_NOT_FOUND",
+                        message="Không tìm thấy tài nguyên.",
+                    ) from exc
+
+        access_svc = WorkspaceAccessService()
+        actor = await access_svc.resolve_actor_context(
+            session, user=current_user, workspace_id=ws_id
+        )
+        decision = authorize(actor, permission, ResourceContext(workspace_id=ws_id))
+        return decision.scope
+
+    _enforce_permission._required_permission = permission  # type: ignore[attr-defined]
+    return _enforce_permission

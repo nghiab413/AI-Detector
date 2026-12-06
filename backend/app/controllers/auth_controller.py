@@ -15,6 +15,7 @@ from app.schemas.user import (
     UserPublic,
 )
 from app.services.auth import AuthService, RequestContext
+from app.services.workspace_access import WorkspaceAccessService
 
 REFRESH_COOKIE_NAME = "refresh_token"
 CSRF_COOKIE_NAME = "csrf_token"
@@ -72,10 +73,12 @@ class AuthController:
         session: AsyncSession,
         service: AuthService,
         settings: Settings,
+        workspace_access: WorkspaceAccessService | None = None,
     ) -> None:
         self._session = session
         self._service = service
         self._settings = settings
+        self._workspace_access = workspace_access or WorkspaceAccessService()
 
     async def register(self, *, payload: RegisterRequest, ctx: RequestContext) -> RegisterResponse:
         """Register a new account and commit transaction."""
@@ -178,9 +181,11 @@ class AuthController:
         _clear_auth_cookies(resp)
         return resp
 
-    def get_me(self, *, user: User) -> UserPublic:
-        """Map authenticated user ORM model to public DTO."""
-        return UserPublic.model_validate(user)
+    async def get_me(self, *, user: User) -> UserPublic:
+        """Map authenticated user ORM model plus active workspace memberships to public DTO."""
+        memberships = await self._workspace_access.list_memberships(self._session, user=user)
+        base = UserPublic.model_validate(user)
+        return base.model_copy(update={"memberships": memberships})
 
     async def delete_account(
         self, *, user: User, payload: DeleteAccountRequest, ctx: RequestContext

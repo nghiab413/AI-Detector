@@ -131,6 +131,17 @@ class Settings(BaseSettings):
     deepseek_daily_token_budget_per_user: int = Field(default=50_000, ge=500, le=5_000_000)
     algorithm_version: str = "2.0"
 
+    # SMTP / Mailer (Mailpit in dev, TLS/STARTTLS in prod)
+    smtp_host: str = "mailpit"
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_use_tls: bool = False
+    smtp_starttls: bool = False
+    smtp_from_email: str = "no-reply@aidetector.local"
+    smtp_from_name: str = "AIDetector"
+    smtp_timeout_seconds: float = Field(default=10.0, gt=0.5, le=60.0)
+
     # HTTP middleware limits
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=10_485_760)
     request_timeout_seconds: float = Field(default=30.0, gt=0.1, le=300.0)
@@ -229,6 +240,8 @@ class Settings(BaseSettings):
             values.append(self.jwt_secret.get_secret_value())
         if self.jwt_secret_prev is not None:
             values.append(self.jwt_secret_prev.get_secret_value())
+        if self.smtp_password is not None:
+            values.append(self.smtp_password.get_secret_value())
         return tuple(values)
 
 

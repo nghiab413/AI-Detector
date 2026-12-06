@@ -8,8 +8,10 @@ from typing import Any
 from sqlalchemy import asc, delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.policy import AccessScope
 from app.models.analysis import Analysis, AnalysisSignal
 from app.models.file import FileRecord
+from app.repositories.base import ScopedRepository
 from app.schemas.analysis import AnalysisSortBy, AnalysisStatus, SortOrder
 from app.schemas.file import FileCategory
 
@@ -19,8 +21,22 @@ _SORT_COLUMNS: dict[AnalysisSortBy, Any] = {  # SQLAlchemy ColumnElement union
 }
 
 
-class AnalysisRepository:
+class AnalysisRepository(ScopedRepository):
     """Owner-scoped data-access methods for Analysis & AnalysisSignal (never commits)."""
+
+    async def get_by_id_for_scope(
+        self,
+        session: AsyncSession,
+        *,
+        analysis_id: uuid.UUID,
+        scope: AccessScope | None,
+        for_update: bool = False,
+    ) -> Analysis | None:
+        """Fetch an analysis strictly constrained to mandatory `AccessScope`."""
+        checked = self.require_scope(scope)
+        return await self.get_by_id_scoped(
+            session, analysis_id=analysis_id, owner_id=checked.actor_id, for_update=for_update
+        )
 
     async def get_by_id_scoped(
         self,

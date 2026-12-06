@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import StreamingResponse
 
 from app.controllers.chat_controller import ChatController
-from app.controllers.deps import get_chat_controller, get_current_user
+from app.controllers.deps import Permission, get_chat_controller, get_current_user, require
 from app.models.user import User
 from app.schemas.chat import (
     ChatSessionDetail,
@@ -26,6 +26,7 @@ ChatControllerDep = Annotated[ChatController, Depends(get_chat_controller)]
     "/sessions",
     response_model=ChatSessionOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require(Permission.CHAT_USE))],
 )
 async def create_chat_session(
     payload: CreateChatSessionRequest,
@@ -36,7 +37,11 @@ async def create_chat_session(
     return await controller.create_session(user=current_user, payload=payload)
 
 
-@chat_router.get("/sessions/{session_id}", response_model=ChatSessionDetail)
+@chat_router.get(
+    "/sessions/{session_id}",
+    response_model=ChatSessionDetail,
+    dependencies=[Depends(require(Permission.CHAT_USE))],
+)
 async def get_chat_session(
     session_id: uuid.UUID,
     current_user: CurrentUserDep,
@@ -46,7 +51,11 @@ async def get_chat_session(
     return await controller.get_session(user=current_user, session_id=session_id)
 
 
-@chat_router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+@chat_router.delete(
+    "/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require(Permission.CHAT_USE))],
+)
 async def delete_chat_session(
     session_id: uuid.UUID,
     current_user: CurrentUserDep,
@@ -56,7 +65,10 @@ async def delete_chat_session(
     return await controller.delete_session(user=current_user, session_id=session_id)
 
 
-@chat_router.post("/sessions/{session_id}/messages")
+@chat_router.post(
+    "/sessions/{session_id}/messages",
+    dependencies=[Depends(require(Permission.CHAT_USE))],
+)
 async def send_chat_message(
     session_id: uuid.UUID,
     payload: SendChatMessageRequest,

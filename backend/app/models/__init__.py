@@ -6,6 +6,7 @@ from app.models.chat import ChatMessage, ChatSession
 from app.models.file import FileRecord
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
+from app.models.workspace import Workspace, WorkspaceMember
 
 __all__ = [
     "Analysis",
@@ -16,4 +17,6 @@ __all__ = [
     "FileRecord",
     "RefreshToken",
     "User",
+    "Workspace",
+    "WorkspaceMember",
 ]
