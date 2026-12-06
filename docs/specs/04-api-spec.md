@@ -1,359 +1,155 @@
-# 04 — Đặc tả API (`docs/specs/04-api-spec.md`)
-
-Tất cả endpoint nghiệp vụ đặt dưới tiền tố **`/api/v1`**, chỉ truy cập qua Nginx HTTPS cùng origin. Mọi payload JSON được validate nghiêm ngặt bằng Pydantic v2 (`extra="forbid"`).
-
----
+# Đặc tả Giao diện API — AIDetector v2 (`docs/specs/04-api-spec.md`)
 
 ## 1. Quy ước chung
 
-- **Header xác thực**: `Authorization: Bearer <access_token>` cho mọi endpoint yêu cầu đăng nhập.
-- **Header CSRF** (chỉ cho các endpoint dùng cookie refresh `/api/v1/auth/refresh` và `/api/v1/auth/logout`): `X-CSRF-Token: <csrf_token>` khớp cookie CSRF double-submit + xác thực `Origin`/`Sec-Fetch-Site`.
-- **Header tương quan**: Mọi response trả `X-Request-ID` để đối chiếu log mà không lộ chi tiết nội bộ.
-- **Quy tắc chống IDOR (`NFR-SEC-03`)**: Mọi tài nguyên theo `{id}` không tồn tại **hoặc thuộc sở hữu người khác** đều trả thống nhất **`404 Not Found`** với cùng mã lỗi `RESOURCE_NOT_FOUND`.
-
----
-
-## 2. Định dạng Lỗi Thống nhất
-
-Mọi lỗi (`4xx`, `5xx`) trả JSON theo cấu trúc duy nhất:
-
-```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Dữ liệu đầu vào không hợp lệ.",
-    "request_id": "req_01JXYZ9A2B3C4D",
-    "details": [
-      {
-        "field": "size_bytes",
-        "message": "Kích thước tệp vượt quá giới hạn cho phép."
-      }
-    ]
+- **Base URL**: `/api/v1` (phục vụ qua HTTPS trên Nginx).
+- **Xác thực**:
+  - Người dùng trình duyệt: `Authorization: Bearer <access_token>` (sống 10–15 phút, chỉ giữ trong bộ nhớ JS); Refresh token qua cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth` kèm header `X-CSRF-Token`.
+  - Lập trình viên (API Key): `Authorization: Bearer ak_<prefix>_<secret>` — chỉ gọi được endpoint thuộc `scopes` của key và quyền luôn `⊆` quyền thực tế hiện tại của chủ key.
+- **RBAC bắt buộc**: Mọi endpoint đều gắn `require(Permission.X)` hoặc `@public_endpoint`. Không có tài nguyên/ngoài workspace → **`404 Not Found`** (chống IDOR); thuộc workspace nhưng sai vai trò → **`403 Forbidden`**.
+- **Format lỗi thống nhất**:
+  ```json
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Bạn không có quyền thực hiện thao tác này.",
+      "request_id": "req_...",
+      "details": null
+    }
   }
-}
-```
-
-| HTTP Status | Mã `error.code` chuẩn | Khi nào trả |
-|---|---|---|
-| `400` | `BAD_REQUEST`, `FILE_NOT_READY`, `UPLOAD_INCOMPLETE` | Trạng thái nghiệp vụ không hợp lệ |
-| `401` | `AUTH_INVALID_CREDENTIALS`, `AUTH_TOKEN_INVALID`, `AUTH_TOKEN_EXPIRED`, `AUTH_REFRESH_REUSED` | Chưa xác thực hoặc token/phiên không hợp lệ |
-| `403` | `CSRF_FAILED`, `ACCOUNT_DISABLED`, `QUOTA_EXCEEDED`, `TOKEN_BUDGET_EXCEEDED` | Vi phạm CSRF hoặc vượt hạn mức sử dụng |
-| `404` | `RESOURCE_NOT_FOUND` | Không tìm thấy tài nguyên hoặc thuộc user khác |
-| `409` | `CONFLICT` | Xung đột trạng thái / race condition không thể tự gộp |
-| `413` | `PAYLOAD_TOO_LARGE` | Request body vượt giới hạn |
-| `422` | `VALIDATION_ERROR` | Lỗi schema Pydantic (kiểu sai, thiếu trường, trường thừa) |
-| `429` | `RATE_LIMITED` | Vượt tần suất hoặc tài khoản bị khóa tạm (kèm header `Retry-After`) |
-| `500` | `INTERNAL_ERROR` | Lỗi hệ thống nội bộ (**không bao giờ** trả stacktrace/SQL/path) |
-| `503` | `UPSTREAM_UNAVAILABLE` | Dịch vụ phụ tạm gián đoạn |
+  ```
+- **Loại bỏ hoàn toàn khỏi mọi schema response v2**: `manipulation_probability`, `manipulation_verdict`, `manipulation_signals`.
 
 ---
 
-## 3. Bảng Danh sách Endpoint (`/api/v1`)
+## 2. Xác thực v2, Hồ sơ & OAuth (`Phase 3`)
 
-### 3.1 Hệ thống & Xác thực
-| Method | Path | Auth | Request Schema | Response (Status) | Mã lỗi chính | Rate Limit |
-|---|---|---|---|---|---|---|
-| `GET` | `/api/v1/health` | Công khai | — | `200 HealthResponse` | `503` | 60 req/phút/IP |
-| `POST` | `/api/v1/auth/register` | Công khai | `RegisterRequest` | `202 RegisterResponse` (phản hồi & thời gian đồng nhất cho email mới/trùng để chống account enumeration) | `422`, `429` | 5 req/15 phút/IP |
-| `POST` | `/api/v1/auth/login` | Công khai | `LoginRequest` | `200 AuthTokenResponse` + Set-Cookie `refresh_token` | `401`, `422`, `429` | 10 req/15 phút/IP & 5 lần sai/email → khóa lũy tiến |
-| `POST` | `/api/v1/auth/refresh` | Cookie `refresh_token` + CSRF | — | `200 AuthTokenResponse` + Set-Cookie mới | `401`, `403`, `429` | 30 req/15 phút/IP |
-| `POST` | `/api/v1/auth/logout` | Cookie `refresh_token` + CSRF (hoặc Bearer) | — | `204 No Content` + Xóa cookie | `401`, `403` | 30 req/15 phút/IP |
-| `POST` | `/api/v1/auth/logout-all` | Bearer JWT | — | `204 No Content` + Xóa cookie | `401` | 10 req/15 phút/user |
-| `GET` | `/api/v1/auth/me` | Bearer JWT | — | `200 UserPublic` | `401` | 60 req/phút/user |
-| `DELETE` | `/api/v1/account` | Bearer JWT | `DeleteAccountRequest` | `204 No Content` + Xóa cookie | `401`, `422`, `429` | 3 req/giờ/user |
-
-### 3.2 Quản lý Tệp (RustFS Presigned Flow)
-| Method | Path | Auth | Request Schema | Response (Status) | Mã lỗi chính | Rate Limit |
-|---|---|---|---|---|---|---|
-| `POST` | `/api/v1/files/presign-upload` | Bearer JWT | `PresignUploadRequest` | `201 PresignUploadResponse` | `401`, `403` (quota), `422`, `429` | 20 req/10 phút/user |
-| `POST` | `/api/v1/files/{id}/complete` | Bearer JWT (owner) | — | `202 FileOut` (idempotent nếu đã `uploaded`/`validating`/`ready`) | `400`, `401`, `404`, `409`, `429` | 30 req/10 phút/user |
-| `GET` | `/api/v1/files` | Bearer JWT (owner) | Query: `status?`, `file_category?`, `limit=20(1..100)`, `offset=0` | `200 PaginatedFiles` | `401`, `422` | 60 req/phút/user |
-| `GET` | `/api/v1/files/{id}` | Bearer JWT (owner) | — | `200 FileOut` | `401`, `404` | 60 req/phút/user |
-| `GET` | `/api/v1/files/{id}/download-url` | Bearer JWT (owner) | — | `200 FileDownloadUrlResponse` (TTL ≤ 120s) | `400` (chưa sẵn sàng), `401`, `404`, `429` | 30 req/10 phút/user |
-| `DELETE` | `/api/v1/files/{id}` | Bearer JWT (owner) | — | `204 No Content` | `401`, `404` | 30 req/10 phút/user |
-
-### 3.3 Phân tích & Báo cáo
-| Method | Path | Auth | Request Schema | Response (Status) | Mã lỗi chính | Rate Limit |
-|---|---|---|---|---|---|---|
-| `POST` | `/api/v1/analyses` | Bearer JWT (owner của `file_id`) | `CreateAnalysisRequest` | `202 AnalysisResult` (hoặc `200` nếu idempotent đã `done`) | `400` (`FILE_NOT_READY`), `401`, `403` (quota), `404`, `422`, `429` | 15 req/10 phút/user; tối đa 50/ngày |
-| `GET` | `/api/v1/analyses` | Bearer JWT (owner) | Query: `status?`, `file_category?`, `sort_by` (whitelist: `created_at`, `ai_probability`, `manipulation_probability`), `sort_order` (`asc`/`desc`), `limit(1..100)`, `offset(>=0)` | `200 PaginatedAnalyses` | `401`, `422` | 60 req/phút/user |
-| `GET` | `/api/v1/analyses/{id}` | Bearer JWT (owner) | — | `200 AnalysisResult` | `401`, `404` | 120 req/phút/user (hỗ trợ polling) |
-| `DELETE` | `/api/v1/analyses/{id}` | Bearer JWT (owner) | — | `204 No Content` | `401`, `404` | 30 req/10 phút/user |
-
-### 3.4 Chatbot Giải thích (SSE)
-| Method | Path | Auth | Request Schema | Response (Status) | Mã lỗi chính | Rate Limit |
-|---|---|---|---|---|---|---|
-| `POST` | `/api/v1/chat/sessions` | Bearer JWT (owner của `analysis_id`) | `CreateChatSessionRequest` | `201 ChatSessionOut` | `400` (analysis chưa `done`), `401`, `404`, `422`, `429` | 20 req/10 phút/user |
-| `GET` | `/api/v1/chat/sessions/{id}` | Bearer JWT (owner) | — | `200 ChatSessionDetail` | `401`, `404` | 60 req/phút/user |
-| `DELETE` | `/api/v1/chat/sessions/{id}` | Bearer JWT (owner) | — | `204 No Content` | `401`, `404` | 30 req/10 phút/user |
-| `POST` | `/api/v1/chat/sessions/{id}/messages` | Bearer JWT (owner) | `SendChatMessageRequest` (`content`: 1..2000 ký tự) | `200 text/event-stream` (SSE) | `401`, `403` (token budget), `404`, `422`, `429` (và lỗi trong stream qua `event: error`) | 10 tin/phút/user; tối đa 2 stream đồng thời/user |
+| Method | Path | Quyền / Auth | Mô tả |
+|---|---|---|---|
+| `POST` | `/auth/register` | `@public_endpoint` | Đăng ký email + mật khẩu (Argon2id), gửi email xác minh qua worker `default` |
+| `POST` | `/auth/login` | `@public_endpoint` | Đăng nhập, khóa tạm lũy tiến khi sai nhiều lần, ghi `login_events` |
+| `POST` | `/auth/refresh` | Cookie + CSRF | Xoay vòng refresh token + reuse detection |
+| `POST` | `/auth/logout` | Authenticated + CSRF | Thu hồi refresh family & xóa cookie |
+| `POST` | `/auth/verify-email/request` | Authenticated | Gửi lại email xác minh (rate-limited) |
+| `POST` | `/auth/verify-email/confirm` | `@public_endpoint` | Xác nhận token xác minh email (single-use) |
+| `POST` | `/auth/password-reset/request` | `@public_endpoint` | Luôn trả `202 Accepted` chống liệt kê email; gửi token 15 phút |
+| `POST` | `/auth/password-reset/confirm` | `@public_endpoint` | Đổi mật khẩu, thu hồi **toàn bộ** refresh family |
+| `GET` | `/auth/oauth/{provider}/start` | `@public_endpoint` | Khởi tạo OAuth (`google` \| `facebook`) với PKCE `S256`, `state`, `nonce` |
+| `POST` | `/auth/oauth/{provider}/callback` | `@public_endpoint` | Đổi code, kiểm chứng ID token/Graph, không auto-link email chưa verify |
+| `GET` / `PATCH` | `/users/me` | `PROFILE_READ` / `PROFILE_UPDATE` | Xem/cập nhật hồ sơ (`full_name`, `timezone`, `locale`, `notification_prefs`) |
+| `POST` / `DELETE` | `/users/me/avatar` | `PROFILE_UPDATE` | Tải ảnh đại diện (resize + **strip toàn bộ EXIF** trước khi lưu RustFS) |
+| `POST` | `/users/me/change-password` | `PROFILE_UPDATE` | Đổi mật khẩu (yêu cầu mật khẩu cũ), thu hồi phiên khác |
+| `GET` | `/users/me/login-events` | `PROFILE_READ` | Lịch sử đăng nhập & phiên gần đây |
+| `DELETE` | `/users/me` | `PROFILE_DELETE` | Xóa tài khoản & toàn bộ dữ liệu cá nhân (kèm xác nhận mật khẩu) |
 
 ---
 
-## 4. Định dạng Sự kiện SSE (`/api/v1/chat/sessions/{id}/messages`)
+## 3. Workspaces, Thành viên, Lời mời & Campaigns (`Phase 4`)
 
-- **Response Headers bắt buộc**:
-  - `Content-Type: text/event-stream; charset=utf-8`
-  - `Cache-Control: no-cache, no-transform`
-  - `Connection: keep-alive`
-  - `X-Accel-Buffering: no`
-- **Heartbeat**: Mỗi `15 giây` không có token mới, backend gửi dòng comment SSE `: heartbeat\n\n` để giữ kết nối qua proxy.
-- **Các loại sự kiện**:
-  1. `event: token` — Gửi từng đoạn văn bản stream từ DeepSeek:
-     ```text
-     event: token
-     data: {"delta":"Dựa trên tín hiệu ELA (0.82), "}
-     ```
-  2. `event: done` — Luôn là sự kiện cuối cùng khi hoàn tất bình thường, chứa ID tin nhắn assistant đã lưu:
-     ```text
-     event: done
-     data: {"message_id":"7e4c...","truncated":false,"token_count":184}
-     ```
-  3. `event: error` — Gửi khi upstream lỗi 429/5xx/timeout hoặc vượt giới hạn giữa chừng (không lộ chi tiết nội bộ/key):
-     ```text
-     event: error
-     data: {"code":"UPSTREAM_UNAVAILABLE","message":"Trợ lý tạm thời bận, vui lòng thử lại sau ít phút."}
-     ```
-- **Hành vi khi access token hết hạn giữa chừng stream**: Stream đã xác thực lúc bắt đầu được phép chạy tiếp tối đa trong giới hạn `stream_max_duration_seconds` (mặc định `90 giây`); mọi request mới sau đó phải refresh access token.
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` / `POST` | `/workspaces` | `WORKSPACE_LIST` / `WORKSPACE_CREATE` | Liệt kê workspace của user / Tạo workspace mới (người tạo là `reviewer` + `is_owner=true`) |
+| `GET` / `PATCH` / `DELETE` | `/workspaces/{ws_id}` | `WORKSPACE_READ` / `WORKSPACE_UPDATE` / `WORKSPACE_DELETE` | Xem / Cập nhật cấu hình (ngưỡng AI, Similarity, `allow_cross_workspace_matching`) / Lưu trữ-xóa |
+| `GET` / `PATCH` / `DELETE` | `/workspaces/{ws_id}/members/{uid}` | `MEMBER_READ` / `MEMBER_MANAGE` | Danh sách thành viên / Đổi vai trò / Xóa thành viên (chặn hạ cấp hoặc xóa Owner cuối cùng) |
+| `POST` | `/workspaces/{ws_id}/transfer-ownership` | `WORKSPACE_OWNER_TRANSFER` | Chuyển `is_owner` sang một `reviewer` khác |
+| `POST` / `GET` / `DELETE` | `/workspaces/{ws_id}/invites` | `MEMBER_INVITE` | Tạo lời mời qua email hoặc mã mời (`code`, `max_uses`, `expires_at`), thu hồi lời mời |
+| `POST` | `/invites/accept` | Authenticated | Chấp nhận lời mời bằng token email hoặc mã code (atomic `use_count`) |
+| `GET` / `POST` | `/workspaces/{ws_id}/campaigns` | `CAMPAIGN_READ` / `CAMPAIGN_MANAGE` | Danh sách / Tạo đợt nộp (`start_at ≤ deadline ≤ end_at`, MIME whitelist, ngưỡng cờ) |
+| `GET` / `PATCH` / `DELETE` | `/workspaces/{ws_id}/campaigns/{cid}` | `CAMPAIGN_READ` / `CAMPAIGN_MANAGE` | Xem / Cập nhật / Chuyển trạng thái (`draft/open/closed/archived`) |
 
 ---
 
-## 5. Schema `AnalysisResult` (Đầu ra phân tích chuẩn)
+## 4. Calendar quản lý đợt nộp (`Phase 5`)
 
-```json
-{
-  "id": "b1f2c3d4-0000-4000-8000-000000000001",
-  "file_id": "a1b2c3d4-0000-4000-8000-000000000002",
-  "status": "done",
-  "progress": 100,
-  "algorithm_version": "v1.0.0",
-  "ai_probability": 24.5,
-  "manipulation_probability": 76.2,
-  "confidence": 68.0,
-  "verdict_level": "high",
-  "disclaimer": "Kết quả trên chỉ là ước lượng xác suất dựa trên các tín hiệu kỹ thuật tự động, KHÔNG phải bằng chứng pháp lý hay khẳng định chắc chắn.",
-  "signals": [
-    {
-      "signal_name": "img_ela",
-      "display_name": "Phân tích mức lỗi nén (ELA)",
-      "target_axis": "manipulation",
-      "value": 0.82,
-      "weight": 0.28,
-      "effective_weight": 0.31,
-      "status": "ok",
-      "evidence": "Vùng góc phải có sai lệch mức nén cao hơn rõ rệt so với phần nền xung quanh.",
-      "details": {
-        "max_block_zscore": 4.1,
-        "suspect_area_ratio": 0.14
-      }
-    }
-  ],
-  "explanation": "Ảnh ít có dấu hiệu được tạo hoàn toàn bằng AI, nhưng nhiều tín hiệu pháp y ảnh cho thấy khả năng cao có vùng đã được chỉnh sửa hoặc ghép đè.",
-  "remediation": [
-    {
-      "title": "Yêu cầu tệp ảnh gốc chưa qua chỉnh sửa",
-      "description": "Đề nghị nguồn cung cấp gửi tệp gốc trực tiếp từ máy ảnh/điện thoại (RAW/HEIC/JPEG gốc) để đối chiếu EXIF và độ phân giải.",
-      "priority": "high"
-    }
-  ],
-  "limitations": [
-    "Ảnh thiếu thông tin C2PA/Content Credentials nên không thể xác minh chữ ký nguồn gốc mật mã.",
-    "Nếu ảnh từng bị nén lại qua mạng xã hội, độ nhạy của tín hiệu ELA và phổ tần số có thể suy giảm."
-  ],
-  "suspicious_spans": [],
-  "artifacts": [
-    {
-      "kind": "ela_heatmap",
-      "label": "Bản đồ nhiệt vùng nghi chỉnh sửa (ELA)",
-      "url": "https://localhost/storage/uploads/users/.../derived/.../ela.png?X-Amz-...",
-      "expires_at": "2026-11-22T13:35:00Z"
-    }
-  ],
-  "error_code": null,
-  "created_at": "2026-11-22T13:30:00Z",
-  "completed_at": "2026-11-22T13:30:08Z"
-}
-```
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/calendar/events` | `CALENDAR_READ` | Trả sự kiện campaign theo `from`, `to`, `workspace_id?`, `status?`, `tz` (mặc định user timezone) |
+| `PATCH` | `/campaigns/{cid}/schedule` | `CAMPAIGN_MANAGE` | Cập nhật `start_at`/`deadline`/`end_at` (kéo thả/resize); **bắt buộc header `If-Match`** (ETag từ `campaigns.version`) → `409 Conflict` nếu trùng sửa đồng thời |
+| `GET` | `/calendar/export.ics` | `CALENDAR_READ` | Xuất lịch iCalendar `.ics` đọc-chỉ (tùy chọn theo phạm vi workspace của user) |
 
-> *Đã cập nhật ở Phase 8*: Dưới đây là 2 ví dụ JSON kết quả chạy thực tế từ pipeline hoàn chỉnh (`GET /api/v1/analyses/{id}`).
+---
 
-### 5.1 Ví dụ kết quả thực tế — Ảnh JPEG nghi vá ghép (có ELA heatmap presigned URL)
+## 5. Documents, Versions, Folders, Tags, Trash & Clipboard (`Phase 6`)
 
-```json
-{
-  "id": "b1f2c3d4-0000-4000-8000-000000000001",
-  "file_id": "a1b2c3d4-0000-4000-8000-000000000002",
-  "status": "done",
-  "progress": 100,
-  "algorithm_version": "v1.0.0",
-  "ai_probability": 0.0,
-  "manipulation_probability": 59.0,
-  "confidence": 34.03,
-  "verdict_level": "medium",
-  "disclaimer": "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý.",
-  "signals": [
-    {
-      "signal_name": "img_ai_metadata_sig",
-      "display_name": "Chữ ký công cụ AI trong siêu dữ liệu",
-      "target_axis": "ai",
-      "value": 0.0,
-      "weight": 0.1,
-      "effective_weight": 0.2222,
-      "status": "ok",
-      "evidence": "Không tìm thấy chữ ký công cụ tạo ảnh AI trong thông tin đi kèm tệp (lưu ý: thông tin này dễ bị xóa khi ảnh gửi qua mạng xã hội).",
-      "details": { "matched_tools": [], "metadata_tag_count": 0 }
-    },
-    {
-      "signal_name": "img_c2pa",
-      "display_name": "Chứng thực nguồn gốc Content Credentials (C2PA)",
-      "target_axis": "both",
-      "value": null,
-      "weight": 0.2,
-      "effective_weight": 0.0,
-      "status": "n/a",
-      "evidence": "Ảnh không gắn chứng thực nguồn gốc Content Credentials (C2PA); đa số ảnh thông thường hiện nay chưa có thông tin này.",
-      "details": { "present": false, "verified": false, "source": "none" }
-    },
-    {
-      "signal_name": "img_metadata_edit",
-      "display_name": "Dấu vết chỉnh sửa trong thông tin tệp (EXIF)",
-      "target_axis": "manipulation",
-      "value": 0.45,
-      "weight": 0.2,
-      "effective_weight": 0.2,
-      "status": "ok",
-      "evidence": "Ảnh không còn thông tin máy ảnh gốc (EXIF). Dấu hiệu này chỉ ở mức trung bình vì ảnh nhắn tin hoặc chụp màn hình cũng mất EXIF.",
-      "details": { "has_exif": false, "editors": [], "has_camera_info": false }
-    },
-    {
-      "signal_name": "img_ela",
-      "display_name": "Phân tích mức sai lệch nén ảnh (ELA)",
-      "target_axis": "manipulation",
-      "value": 1.0,
-      "weight": 0.28,
-      "effective_weight": 0.28,
-      "status": "ok",
-      "evidence": "Phát hiện một số vùng trên ảnh có mức sai lệch khi nén lại cao bất thường so với phần nền xung quanh — dấu hiệu thường gặp khi có vùng bị cắt ghép hoặc chèn thêm.",
-      "details": {
-        "median_block_error": 0.2493,
-        "p98_zscore": 14.747,
-        "peak_to_median_ratio": 10.8216,
-        "hotspot_fraction": 0.1111,
-        "has_heatmap": true
-      }
-    }
-  ],
-  "explanation": "Kết quả ước lượng tổng hợp từ nhiều tín hiệu độc lập cho thấy cần đối chiếu thêm nguồn gốc tệp và bối cảnh thực tế. Đây là ước lượng xác suất, không phải bằng chứng pháp lý.",
-  "remediation": [
-    {
-      "title": "Đối chiếu tệp gốc và lịch sử chỉnh sửa",
-      "description": "Yêu cầu nguồn cung cấp tệp gốc chưa qua nén hoặc kiểm tra lịch sử phiên bản để xác minh thêm.",
-      "priority": "high"
-    },
-    {
-      "title": "Kiểm chứng chéo bằng nguồn độc lập",
-      "description": "Kết hợp tìm kiếm ảnh ngược, kiểm tra trích dẫn và bối cảnh thực tế trước khi đưa ra kết luận.",
-      "priority": "medium"
-    }
-  ],
-  "limitations": [
-    "Không thấy chữ ký AI trong metadata; ảnh tải qua mạng xã hội hoặc chụp màn hình thường bị xóa sạch thông tin này.",
-    "Ảnh thiếu thông tin máy ảnh (EXIF); điều này thường gặp ở ảnh chụp màn hình hoặc ảnh gửi qua mạng xã hội (Zalo, Facebook).",
-    "Mức sai lệch nén toàn ảnh rất phẳng (thường do ảnh bị nén lại nhiều lần hoặc nén chất lượng thấp), làm giảm độ tin cậy của ELA."
-  ],
-  "suspicious_spans": [],
-  "artifacts": [
-    {
-      "kind": "ela_heatmap",
-      "label": "Bản đồ nhiệt vùng nghi chỉnh sửa (ELA)",
-      "url": "https://localhost/storage/uploads/users/<user_id>/derived/<analysis_id>/ela_heatmap.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=120",
-      "expires_at": "2026-11-25T17:32:07Z"
-    }
-  ],
-  "error_code": null,
-  "created_at": "2026-11-25T17:32:07Z",
-  "completed_at": "2026-11-25T17:32:07Z"
-}
-```
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` / `POST` / `PATCH` / `DELETE` | `/workspaces/{ws_id}/folders` | `FOLDER_READ` / `FOLDER_MANAGE` | Cây thư mục lồng nhau (tối đa 5 cấp, chặn vòng lặp cha-con) |
+| `GET` / `POST` / `DELETE` | `/workspaces/{ws_id}/tags` | `TAG_READ` / `TAG_MANAGE` | Quản lý nhãn trong workspace |
+| `POST` | `/workspaces/{ws_id}/documents/upload-init` | `DOCUMENT_CREATE` | Cấp presigned PUT (hỗ trợ multi-file batch, kiểm hạn nộp `late`, chặn sau `end_at`, kiểm MIME/size) |
+| `POST` | `/workspaces/{ws_id}/documents/{doc_id}/versions/complete` | `DOCUMENT_CREATE` | Hoàn tất tải lên, kiểm magic bytes + SHA-256 dedupe, tự động enqueue `analysis` + `similarity` |
+| `GET` | `/workspaces/{ws_id}/documents` | `DOCUMENT_READ` | Tìm kiếm/lọc đa tiêu chí (`q`, `campaign_id`, `folder_id`, `tag_ids`, `status`, `ai_min/max`, `sim_min/max`, `sort`, `cursor`) |
+| `GET` / `PATCH` / `DELETE` | `/workspaces/{ws_id}/documents/{doc_id}` | `DOCUMENT_READ` / `DOCUMENT_UPDATE` / `DOCUMENT_DELETE` | Chi tiết / Đổi tên, gắn tag, di chuyển / Đưa vào Trash (soft delete 30 ngày) |
+| `GET` | `/workspaces/{ws_id}/documents/{doc_id}/versions` | `DOCUMENT_READ` | Danh sách lịch sử phiên bản |
+| `GET` | `/workspaces/{ws_id}/documents/{doc_id}/versions/{vid}/download` | `DOCUMENT_READ` | Cấp presigned GET ≤ 2 phút (`Content-Disposition: attachment`) |
+| `POST` | `/workspaces/{ws_id}/documents/clipboard` | `DOCUMENT_UPDATE` | Thao tác `copy` / `move` (Cut/Paste) nhiều tài liệu sang thư mục đích (copy luôn tạo physical object mới nếu khác owner) |
+| `GET` / `POST` / `DELETE` | `/workspaces/{ws_id}/trash` | `DOCUMENT_READ` / `DOCUMENT_DELETE` / `DOCUMENT_PURGE` | Liệt kê thùng rác / Khôi phục (`/restore`) / Xóa vĩnh viễn (`/purge` — xóa sạch DB + RustFS + ELA + fingerprints) |
 
-### 5.2 Ví dụ kết quả thực tế — Tài liệu DOCX tiếng Việt (có `suspicious_spans` & tín hiệu chỉnh sửa)
+---
 
-```json
-{
-  "id": "b1f2c3d4-0000-4000-8000-000000000009",
-  "file_id": "a1b2c3d4-0000-4000-8000-000000000010",
-  "status": "done",
-  "progress": 100,
-  "algorithm_version": "v1.0.0",
-  "ai_probability": 59.88,
-  "manipulation_probability": 59.12,
-  "confidence": 74.31,
-  "verdict_level": "medium",
-  "disclaimer": "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý.",
-  "signals": [
-    {
-      "signal_name": "txt_burstiness",
-      "display_name": "Độ biến thiên độ dài câu (Burstiness)",
-      "target_axis": "ai",
-      "value": 1.0,
-      "weight": 0.18,
-      "effective_weight": 0.18,
-      "status": "ok",
-      "evidence": "Độ dài các câu trong văn bản khá đều đặn, ít có sự thay đổi nhịp điệu giữa câu ngắn và câu dài — đặc trưng hay gặp ở văn bản sinh tự động.",
-      "details": { "sentence_count": 7, "mean_sentence_words": 24.86, "length_cv": 0.1084 }
-    },
-    {
-      "signal_name": "txt_template_markers",
-      "display_name": "Mật độ cụm từ nối khuôn mẫu",
-      "target_axis": "ai",
-      "value": 1.0,
-      "weight": 0.12,
-      "effective_weight": 0.12,
-      "status": "ok",
-      "evidence": "Xuất hiện mật độ cao các cụm từ chuyển ý khuôn mẫu hay gặp ở AI ('tóm lại', 'bên cạnh đó', 'đóng vai trò quan trọng', 'một cách toàn diện').",
-      "details": { "language": "vi", "marker_hits": 11, "hits_per_300_words": 18.97 }
-    },
-    {
-      "signal_name": "txt_deepseek_judge",
-      "display_name": "Đánh giá phong cách văn bản bổ trợ (DeepSeek)",
-      "target_axis": "ai",
-      "value": 0.72,
-      "weight": 0.4,
-      "effective_weight": 0.4,
-      "status": "ok",
-      "evidence": "Đánh giá ước lượng phong cách văn bản dựa trên mức độ khuôn mẫu và tính biến thiên câu.",
-      "details": { "chunks_analyzed": 1, "total_tokens": 350, "suspicious_span_count": 1, "edit_signs_count": 0 }
-    }
-  ],
-  "explanation": "Kết quả ước lượng tổng hợp từ nhiều tín hiệu độc lập cho thấy cần đối chiếu thêm nguồn gốc tệp và bối cảnh thực tế. Đây là ước lượng xác suất, không phải bằng chứng pháp lý.",
-  "remediation": [
-    {
-      "title": "Đối chiếu tệp gốc và lịch sử chỉnh sửa",
-      "description": "Yêu cầu nguồn cung cấp tệp gốc chưa qua nén hoặc kiểm tra lịch sử phiên bản để xác minh thêm.",
-      "priority": "high"
-    },
-    {
-      "title": "Kiểm chứng chéo bằng nguồn độc lập",
-      "description": "Kết hợp tìm kiếm ảnh ngược, kiểm tra trích dẫn và bối cảnh thực tế trước khi đưa ra kết luận.",
-      "priority": "medium"
-    }
-  ],
-  "limitations": [
-    "Văn bản hành chính, pháp lý hoặc báo cáo kỹ thuật của con người cũng thường có độ dài câu khá đều nhau.",
-    "Bài viết lặp lại thuật ngữ chuyên ngành hoặc do người không phải bản ngữ viết có thể cho độ đa dạng từ vựng thấp tự nhiên.",
-    "Hợp đồng, biểu mẫu chuẩn hóa hoặc giáo trình liệt kê có cấu trúc lặp tự nhiên."
-  ],
-  "suspicious_spans": [
-    {
-      "start": 0,
-      "end": 120,
-      "reason": "Đoạn văn sử dụng nhiều cụm từ nối khuôn mẫu và cấu trúc lập luận cân đối.",
-      "severity": "medium"
-    }
-  ],
-  "artifacts": [],
-  "error_code": null,
-  "created_at": "2026-11-25T17:32:07Z",
-  "completed_at": "2026-11-25T17:32:07Z"
-}
-```
+## 6. Jobs, Realtime SSE & Notifications (`Phase 7`)
+
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/events/stream` | Authenticated (Header `Bearer`) | Luồng SSE realtime (`job.updated`, `job.completed`, `job.failed`, `notification.created`, `review.updated`), hỗ trợ `Last-Event-ID` |
+| `GET` / `POST` | `/jobs` & `/jobs/{job_id}/cancel` | `JOB_READ` / `JOB_CANCEL` | Theo dõi tiến trình tác vụ hàng đợi & hủy job còn `queued` |
+| `GET` / `PATCH` | `/notifications` & `/notifications/{id}/read` & `/notifications/read-all` | `NOTIFICATION_READ` | Danh sách thông báo, số chưa đọc, đánh dấu đã đọc |
+
+---
+
+## 7. Phân tích AI-only v2, Revision Advisor & Chatbot (`Phase 8`)
+
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/documents/{doc_id}/versions/{vid}/analyses` | `ANALYSIS_READ` | Lịch sử các lần chạy phân tích AI (chỉ `ai_probability`, `confidence`, `signals` với `target_axis='ai'`, `exif_tree` đã lọc GPS theo role, `ela_url` presigned ngắn hạn, `suspicious_spans`) |
+| `POST` | `/documents/{doc_id}/versions/{vid}/analyses/rerun` | `ANALYSIS_RERUN` | Tạo lần chạy `run_no + 1` mới qua hàng đợi `analysis` (rate-limited) |
+| `GET` | `/documents/{doc_id}/compare?v1={vid1}&v2={vid2}` | `ANALYSIS_READ` | So sánh diff văn bản, biến động `ai_probability`, `similarity_score` và tín hiệu giữa 2 phiên bản |
+| `GET` | `/analyses/{analysis_id}/revision-suggestions` | `ANALYSIS_READ` | Gợi ý cải thiện tính nguyên bản/minh bạch + câu hỏi tự phản biện (không chứa mẹo né AI detector) |
+| `POST` / `GET` | `/chat/sessions` & `/chat/sessions/{sid}/messages` | `CHAT_USE` | Tạo phiên & gửi câu hỏi Chatbot SSE giải thích báo cáo AI/Similarity |
+
+---
+
+## 8. Kiểm tra Tương đồng & Thư viện tham chiếu (`Phase 9`)
+
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/documents/{doc_id}/versions/{vid}/similarity` | `SIMILARITY_READ` | Xem `similarity_score`, danh sách `matches`, `matched_spans` (nguồn liên workspace bị che danh tính/trích đoạn gốc) |
+| `POST` | `/documents/{doc_id}/versions/{vid}/similarity/rerun` | `SIMILARITY_RERUN` | Chạy lại kiểm tra tương đồng qua hàng đợi `analysis` |
+| `GET` / `POST` / `DELETE` | `/workspaces/{ws_id}/references` | `REFERENCE_READ` / `REFERENCE_MANAGE` | Quản lý thư viện mẫu tham chiếu (Reference Library) của workspace |
+
+---
+
+## 9. Kiểm duyệt, Ghi chú & Kháng cáo (`Phase 10`)
+
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/workspaces/{ws_id}/review-queue` | `REVIEW_READ` | Hàng đợi kiểm duyệt lọc theo `flagged`, `pending_review`, `appealed`, `campaign_id`, `ai_min`, `sim_min`, `duplicate` |
+| `POST` | `/documents/{doc_id}/reviews` | `REVIEW_DECIDE` | Ra quyết định `approved` / `rejected` (bắt buộc `reason`) / `changes_requested` |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/documents/{doc_id}/notes` | `NOTE_READ` / `NOTE_CREATE` | Ghi chú gắn vị trí (`text_offset` / `image_bbox`); Author chỉ thấy `visibility='author_visible'` |
+| `POST` | `/documents/{doc_id}/appeals` | `APPEAL_CREATE` | Author gửi kháng cáo kèm tệp minh chứng gốc (khi trạng thái là `rejected`) |
+| `POST` | `/appeals/{appeal_id}/resolve` | `APPEAL_RESOLVE` | Reviewer kết luận kháng cáo → đặt `is_final=true` (khóa trạng thái) |
+
+---
+
+## 10. Chia sẻ bảo mật, Xuất báo cáo, API Keys & Webhooks (`Phase 11`)
+
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `POST` / `GET` / `DELETE` | `/documents/{doc_id}/share-links` | `SHARE_MANAGE` | Tạo link chia sẻ (mật khẩu tùy chọn, TTL, `max_views`, `anonymize_author`), xem thống kê & thu hồi |
+| `POST` / `GET` | `/public/reports/{token}` | `@public_endpoint` | Mở báo cáo công khai (`/r/{token}`); xác thực mật khẩu nếu có, tăng `view_count` nguyên tử, `noindex`/`no-store` |
+| `POST` | `/documents/{doc_id}/exports/pdf` | `EXPORT_CREATE` | Enqueue xuất PDF+QR (`/verify/{code}`) + SHA-256 trên worker `default` |
+| `POST` | `/workspaces/{ws_id}/exports/tabular` | `EXPORT_CREATE` | Enqueue xuất CSV/XLSX tổng hợp campaign/workspace (đã vô hiệu hóa formula injection) |
+| `GET` | `/public/verify/{code}` | `@public_endpoint` | Xác thực chữ ký HMAC & SHA-256 của báo cáo PDF đã xuất (chỉ trả metadata xác thực, không lộ nội dung nhạy cảm) |
+| `GET` / `POST` / `DELETE` | `/developer/api-keys` | `API_KEY_MANAGE` | Quản lý Personal API Keys (`ak_...`, scopes, TTL); secret chỉ hiển thị đúng 1 lần khi tạo |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/workspaces/{ws_id}/webhooks` | `WEBHOOK_MANAGE` | Quản lý Webhook HTTPS (kiểm tra chống SSRF ngay khi đăng ký & khi gửi), xem `deliveries`, thử gửi lại |
+
+---
+
+## 11. Admin Console, Analytics, Audit & Cấu hình động (`Phase 12`)
+
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/analytics/workspace/{ws_id}` | `ANALYTICS_WORKSPACE_READ` | Thống kê tỷ lệ gắn cờ AI/Similarity, tiến độ nộp, SLA duyệt trong workspace |
+| `GET` | `/admin/analytics/overview` | `ADMIN_ANALYTICS_READ` | Chỉ số tổng hợp toàn hệ thống (users, workspaces, jobs, lưu lượng DeepSeek, tỷ lệ lỗi) |
+| `GET` / `PATCH` | `/admin/users` & `/admin/users/{uid}` | `ADMIN_USER_MANAGE` | Tra cứu, khóa/mở khóa, đổi `system_role` (ghi `audit_logs`) |
+| `GET` | `/admin/audit-logs` | `ADMIN_AUDIT_READ` | Tra cứu/lọc nhật ký kiểm toán bất biến (`actor`, `action`, `workspace_id`, khoảng thời gian) |
+| `GET` / `PATCH` | `/admin/settings` | `ADMIN_SETTINGS_MANAGE` | Đọc/cập nhật cấu hình động (`system_settings` validate từng khóa bằng Pydantic; phát Redis Pub/Sub reload; không vượt trần Nginx) |
