@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import type { ReactNode } from "react";
@@ -21,6 +21,7 @@ import viProfile from "../i18n/locales/vi/profile.json";
 import { resetAuthStoreForTests, setAuthSession } from "../lib/authStore";
 import { ThemeProvider } from "../lib/theme";
 import { ForgotPasswordPage } from "../pages/ForgotPasswordPage";
+import { LoginPage } from "../pages/LoginPage";
 import { OAuthCallbackPage } from "../pages/OAuthCallbackPage";
 import { ResetPasswordPage } from "../pages/ResetPasswordPage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -230,6 +231,12 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
+      if (url.endsWith("/api/v1/me/oauth") && method === "GET") {
+        return new Response(
+          JSON.stringify({ has_password: true, can_unlink: false, items: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
       if (url.endsWith("/api/v1/me/sessions") && method === "GET") {
         return new Response(
           JSON.stringify({
@@ -383,6 +390,12 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
+      if (url.endsWith("/api/v1/me/oauth") && method === "GET") {
+        return new Response(
+          JSON.stringify({ has_password: true, can_unlink: false, items: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
       if (url.endsWith("/api/v1/me/sessions")) {
         return new Response(JSON.stringify({ items: [], current_family_id: null }), {
           status: 200,
@@ -430,5 +443,210 @@ describe("Stitch S01, S02, LanguageSwitcher, and i18n parity", () => {
       expect.objectContaining({ method: "POST" }),
     );
     settings.unmount();
+  });
+
+  it("wires Phase 4 OAuth start redirects, callback refresh, link/unlink, last-method guard, and passwordless delete/password", async () => {
+    const apiClientModule = await import("../lib/apiClient");
+    const redirectSpy = vi
+      .spyOn(apiClientModule, "redirectToExternalUrl")
+      .mockImplementation(() => undefined);
+
+    const user = userEvent.setup();
+
+    // 1. LoginPage OAuth buttons navigate to /api/v1/auth/oauth/{provider}/start
+    const loginView = wrapWithProviders(<LoginPage />, "/login");
+    await user.click(screen.getByRole("button", { name: /Tiếp tục với Google/i }));
+    expect(redirectSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/auth\/oauth\/google\/start\?/),
+    );
+    await user.click(screen.getByRole("button", { name: /Tiếp tục với Facebook/i }));
+    expect(redirectSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/auth\/oauth\/facebook\/start\?/),
+    );
+    loginView.unmount();
+
+    // 2. OAuthCallbackPage renders specific link_required and email_unavailable guidance
+    const linkErr = wrapWithProviders(
+      <OAuthCallbackPage />,
+      "/oauth/callback?provider=facebook&error=link_required",
+    );
+    expect(screen.getByText(/Cần liên kết tài khoản thủ công/i)).toBeInTheDocument();
+    linkErr.unmount();
+
+    const noEmailErr = wrapWithProviders(
+      <OAuthCallbackPage />,
+      "/oauth/callback?provider=facebook&error=email_unavailable",
+    );
+    expect(screen.getByText(/Không nhận được địa chỉ email từ Facebook/i)).toBeInTheDocument();
+    noEmailErr.unmount();
+
+    // 3. OAuthCallbackPage status=ok exchanges CSRF cookie via POST /auth/refresh into JS memory only
+    Object.defineProperty(document, "cookie", {
+      writable: true,
+      value: "csrf_token=oauth_csrf_123",
+    });
+    const oauthUser = {
+      id: "55555555-5555-4555-8555-555555555555",
+      email: "oauth.only@example.com",
+      role: "user" as const,
+      system_role: "user" as const,
+      display_name: "OAuth User",
+      bio: null,
+      avatar_url: null,
+      timezone: "Asia/Ho_Chi_Minh",
+      locale: "vi" as const,
+      week_start: "auto" as const,
+      email_verified_at: "2026-12-06T12:00:00Z",
+      has_password: false,
+      memberships: [],
+      created_at: "2026-12-06T12:00:00Z",
+    };
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/api/v1/auth/refresh") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            access_token: "oauth_mem_access",
+            token_type: "bearer",
+            expires_in: 900,
+            csrf_token: "oauth_csrf_123",
+            user: oauthUser,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/me/oauth") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            has_password: false,
+            can_unlink: false,
+            items: [
+              {
+                provider: "google",
+                email_at_link: "oauth.only@example.com",
+                created_at: "2026-12-06T12:00:00Z",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/me/oauth/facebook/link-start") && method === "POST") {
+        return new Response(
+          JSON.stringify({ authorize_url: "https://www.facebook.com/v21.0/dialog/oauth?state=1" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/me/password") && method === "POST") {
+        return new Response(
+          JSON.stringify({ status: "accepted", message: "Mật khẩu đã được tạo." }),
+          { status: 202, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/me/profile") && method === "GET") {
+        return new Response(
+          JSON.stringify({ ...oauthUser, has_password: true }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/account") && method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes("/api/v1/me/security/stats")) {
+        return new Response(
+          JSON.stringify({
+            days: 30,
+            total_logins: 1,
+            failed_logins: 0,
+            unusual_logins: 0,
+            daily_series: [],
+            top_devices: [],
+            recent_unusual: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/me/security/login-activity")) {
+        return new Response(JSON.stringify({ items: [], total: 0, limit: 10, offset: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/me/sessions")) {
+        return new Response(JSON.stringify({ items: [], current_family_id: null }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(null, { status: 204 });
+    });
+
+    const cbOk = wrapWithProviders(
+      <OAuthCallbackPage />,
+      "/oauth/callback?provider=google&status=ok&next=%2Fdashboard",
+    );
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/auth/refresh",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+    expect(window.localStorage.length).toBe(0);
+    cbOk.unmount();
+
+    // 4. LinkedAccountsTab renders sole-method lock, Connect flow, & email-confirm delete
+    const linkedView = wrapWithProviders(<SettingsPage />, "/settings?tab=linked");
+    const unlinkBtn = await screen.findByRole("button", { name: /^Hủy liên kết$/i });
+    expect(unlinkBtn).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /^Liên kết$/i }));
+    expect(redirectSpy).toHaveBeenCalledWith(
+      "https://www.facebook.com/v21.0/dialog/oauth?state=1",
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Xóa tài khoản$/i }));
+    await user.type(
+      screen.getByPlaceholderText("oauth.only@example.com"),
+      "oauth.only@example.com",
+    );
+    const deleteButtons = screen.getAllByRole("button", { name: /^Xóa tài khoản$/i });
+    const modalConfirmDelete = deleteButtons[deleteButtons.length - 1];
+    if (!modalConfirmDelete) {
+      throw new Error("Missing confirm delete button in modal");
+    }
+    await user.click(modalConfirmDelete);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/account",
+      expect.objectContaining({
+        method: "DELETE",
+        body: JSON.stringify({ confirm_email: "oauth.only@example.com" }),
+      }),
+    );
+    linkedView.unmount();
+
+    // 5. SecurityTab allows passwordless OAuth user to set initial password without current_password
+    setAuthSession({
+      access_token: "oauth_mem_access",
+      token_type: "bearer",
+      expires_in: 900,
+      csrf_token: "oauth_csrf_123",
+      user: oauthUser,
+    });
+    const secView = wrapWithProviders(<SettingsPage />, "/settings?tab=security");
+    expect(screen.getByRole("heading", { name: /Thiết lập mật khẩu/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Mật khẩu hiện tại/i)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Mật khẩu mới$/i), "InitialStrongPass!2026");
+    await user.type(screen.getByLabelText(/Xác nhận mật khẩu mới/i), "InitialStrongPass!2026");
+    await user.click(screen.getByRole("button", { name: /^Tạo mật khẩu$/i }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/me/password",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ new_password: "InitialStrongPass!2026" }),
+      }),
+    );
+    secView.unmount();
   });
 });

@@ -200,6 +200,7 @@ async def test_register_login_duplicate_case_and_cookie_flags(
 
     async with factory() as session:
         user = (await session.execute(select(User).where(User.email == email.lower()))).scalar_one()
+        assert user.password_hash is not None
         assert user.password_hash.startswith("$argon2id$")
         assert UNICODE_PW not in user.password_hash
 
