@@ -163,3 +163,31 @@ make migrate
 | Báo cáo phân tích ghi nhận `used_fallback=true` hoặc chatbot trả `UPSTREAM_UNAVAILABLE` | DeepSeek API lỗi 429/5xx, timeout hoặc circuit breaker đang mở | Kiểm tra hạn mức trên DeepSeek Console và log `backend`/`worker` (không có API key trong log). Hệ thống tự hồi phục sau `DEEPSEEK_CIRCUIT_RECOVERY_SECONDS` (60s). |
 | `worker` báo `unhealthy` | Tải CPU cao khi chạy nhiều ảnh lớn đồng thời | Kiểm tra `docker compose logs worker`, `docker stats`; điều chỉnh `cpus`/`mem_limit` hoặc nhân bản container `worker`. |
 | Người dùng gặp `429 RATE_LIMITED` | Vượt ngưỡng đăng nhập/upload/chat theo cửa sổ trượt | Xem header `Retry-After`; không tắt rate limit mà chỉ điều chỉnh biến cấu hình hợp lý trong `Settings`. |
+
+---
+
+## 7. Cấu hình OAuth 2.0 (Google OIDC & Facebook Graph) — Production & Staging
+
+> Trạng thái chưa cấu hình: trong môi trường `dev`, `scripts/init-dev-secrets.{ps1,sh}` tạo sẵn placeholder `dev-oauth-*-unconfigured`. Khi chưa có credential thật, backend chủ động fail-closed trả `503 OAUTH_PROVIDER_DISABLED` thay vì mở bypass.
+
+### 7.1 Google Cloud Console (OIDC + PKCE `S256` + JWKS `RS256`)
+
+1. Truy cập **Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID** (Application type: **Web application**).
+2. Cấu hình **Authorized JavaScript origins**: `{PUBLIC_ORIGIN}` (ví dụ `https://aidetector.example.edu.vn`).
+3. Cấu hình **Authorized redirect URIs**: `{PUBLIC_ORIGIN}/api/v1/auth/oauth/google/callback` (chính xác từng ký tự, bắt buộc HTTPS ở production).
+4. Sao chép **Client ID** vào `.env` (`OAUTH_GOOGLE_CLIENT_ID=...`) và **Client Secret** vào `./secrets/oauth_google_client_secret` (chmod `600`, không kết thúc bằng newline thừa, không commit vào Git).
+
+### 7.2 Meta for Developers (Facebook Login + `appsecret_proof`)
+
+1. Tạo ứng dụng tại **developers.facebook.com → My Apps → Create App**, bật sản phẩm **Facebook Login for Business**.
+2. Trong **Facebook Login → Settings**, bật **Client OAuth Login**, **Web OAuth Login**, **Enforce HTTPS**, **Strict Mode for Redirect URIs**.
+3. Khai báo **Valid OAuth Redirect URIs**: `{PUBLIC_ORIGIN}/api/v1/auth/oauth/facebook/callback`.
+4. Yêu cầu quyền `email` và `public_profile` (App Review nếu ở Live mode).
+5. Sao chép **App ID** vào `.env` (`OAUTH_FACEBOOK_APP_ID=...`) và **App Secret** vào `./secrets/oauth_facebook_app_secret` (backend tự tính HMAC-SHA256 `appsecret_proof` khi gọi Graph API).
+
+### 7.3 Kiểm tra bảo mật & Xử lý sự cố OAuth
+
+- **Redirect URI allowlist**: nếu dùng đa tên miền (staging/custom domain), liệt kê tường minh trong `OAUTH_REDIRECT_URI_ALLOWLIST` (JSON array/danh sách phân tách dấu phẩy); mặc định chỉ chấp nhận `${PUBLIC_ORIGIN}/api/v1/auth/oauth/{google,facebook}/callback`.
+- **Chống chiếm tài khoản**: Google chỉ auto-link với email đã có khi `email_verified=true` trong ID token đã ký `RS256`; Facebook **không bao giờ** auto-link vào tài khoản sẵn có — người dùng sẽ được chuyển về `/oauth/callback?error=link_required` để đăng nhập cách cũ rồi liên kết chủ động tại **Cài đặt → Tài khoản liên kết**.
+- **Không lưu provider token**: DB (`oauth_identities`) chỉ lưu `(provider, provider_user_id, email_at_link)` — không lưu OAuth access/refresh token của Google hay Facebook.
+- **Sự cố `invalid_state`**: kiểm tra đồng bộ đồng hồ NTP, header `Host`/`X-Forwarded-Proto` qua Nginx, và cookie `oauth_tx` (`SameSite=Lax; Secure; HttpOnly; Path=/api/v1/auth/oauth`, TTL 10 phút).
