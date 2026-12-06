@@ -88,9 +88,20 @@ class Settings(BaseSettings):
     auth_reset_ip_limit: int = Field(default=10, ge=1, le=500)
     auth_reset_email_limit: int = Field(default=5, ge=1, le=100)
     auth_verify_resend_limit: int = Field(default=5, ge=1, le=100)
+    auth_oauth_ip_limit: int = Field(default=30, ge=1, le=500)
     email_verification_ttl_hours: int = Field(default=24, ge=1, le=72)
     password_reset_ttl_minutes: int = Field(default=15, ge=5, le=60)
     avatar_max_bytes: int = Field(default=2_097_152, ge=10_240, le=5_242_880)
+
+    # OAuth 2.0 PKCE (Google OIDC & Facebook Graph — optional in dev, backend-only secrets)
+    oauth_google_client_id: str | None = None
+    oauth_google_client_secret: SecretStr | None = None
+    oauth_facebook_app_id: str | None = None
+    oauth_facebook_app_secret: SecretStr | None = None
+    oauth_redirect_uri_allowlist: list[str] = Field(default_factory=list)
+    oauth_http_timeout_seconds: float = Field(default=10.0, gt=0.5, le=30.0)
+    oauth_jwks_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    oauth_tx_ttl_seconds: int = Field(default=600, ge=60, le=1800)
 
     # RustFS
     rustfs_internal_endpoint: str = "http://rustfs:9000"
@@ -215,7 +226,49 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name} cannot use a placeholder value in production")
         if any(origin == "*" for origin in self.allowed_origins):
             raise ValueError("wildcard CORS origin is forbidden in production")
+        if self.oauth_google_client_id:
+            if (
+                self.oauth_google_client_secret is None
+                or "unconfigured" in self.oauth_google_client_secret.get_secret_value().lower()
+                or "placeholder" in self.oauth_google_client_secret.get_secret_value().lower()
+            ):
+                raise ValueError(
+                    "oauth_google_client_secret must be configured cleanly in production"
+                )
+        if self.oauth_facebook_app_id:
+            if (
+                self.oauth_facebook_app_secret is None
+                or "unconfigured" in self.oauth_facebook_app_secret.get_secret_value().lower()
+                or "placeholder" in self.oauth_facebook_app_secret.get_secret_value().lower()
+            ):
+                raise ValueError(
+                    "oauth_facebook_app_secret must be configured cleanly in production"
+                )
         return self
+
+    def allowed_oauth_redirect_uris(self) -> tuple[str, ...]:
+        """Return explicit redirect_uri allowlist or safe server-derived defaults."""
+        if self.oauth_redirect_uri_allowlist:
+            return tuple(u.strip() for u in self.oauth_redirect_uri_allowlist if u.strip())
+        base = self.public_origin.rstrip("/")
+        return (
+            f"{base}/api/v1/auth/oauth/google/callback",
+            f"{base}/api/v1/auth/oauth/facebook/callback",
+        )
+
+    def oauth_google_enabled(self) -> bool:
+        """Return True when both Google OAuth client ID and non-placeholder secret exist."""
+        if not self.oauth_google_client_id or self.oauth_google_client_secret is None:
+            return False
+        raw = self.oauth_google_client_secret.get_secret_value().strip().lower()
+        return bool(raw) and "unconfigured" not in raw and raw not in _WEAK_PLACEHOLDERS
+
+    def oauth_facebook_enabled(self) -> bool:
+        """Return True when both Facebook app ID and non-placeholder secret exist."""
+        if not self.oauth_facebook_app_id or self.oauth_facebook_app_secret is None:
+            return False
+        raw = self.oauth_facebook_app_secret.get_secret_value().strip().lower()
+        return bool(raw) and "unconfigured" not in raw and raw not in _WEAK_PLACEHOLDERS
 
     def require_jwt_secret(self) -> str:
         """Return JWT signing key string, raising if accessed without jwt_secret."""
@@ -248,6 +301,14 @@ class Settings(BaseSettings):
             values.append(self.jwt_secret_prev.get_secret_value())
         if self.smtp_password is not None:
             values.append(self.smtp_password.get_secret_value())
+        if self.oauth_google_client_secret is not None:
+            raw = self.oauth_google_client_secret.get_secret_value().strip()
+            if "unconfigured" not in raw.lower():
+                values.append(raw)
+        if self.oauth_facebook_app_secret is not None:
+            raw = self.oauth_facebook_app_secret.get_secret_value().strip()
+            if "unconfigured" not in raw.lower():
+                values.append(raw)
         return tuple(values)
 
 

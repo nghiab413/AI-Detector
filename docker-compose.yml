@@ -86,6 +86,9 @@ services:
       RUSTFS_BUCKET: ${RUSTFS_BUCKET:-uploads}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://localhost}
+      OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
+      OAUTH_FACEBOOK_APP_ID: ${OAUTH_FACEBOOK_APP_ID:-}
     secrets:
       - db_password
       - redis_password
@@ -93,6 +96,8 @@ services:
       - rustfs_app_access_key
       - rustfs_app_secret_key
       - deepseek_api_key
+      - oauth_google_client_secret
+      - oauth_facebook_app_secret
     tmpfs:
       - /tmp:size=64m,noexec,nosuid,nodev
     read_only: true
@@ -408,3 +413,7 @@ secrets:
     file: ./secrets/rustfs_app_secret_key
   deepseek_api_key:
     file: ./secrets/deepseek_api_key
+  oauth_google_client_secret:
+    file: ./secrets/oauth_google_client_secret
+  oauth_facebook_app_secret:
+    file: ./secrets/oauth_facebook_app_secret
