@@ -15,6 +15,7 @@ from app.core.policy import AccessScope
 from app.models.campaign import Campaign
 from app.models.user import User
 from app.repositories.campaign_repository import CampaignRepository
+from app.repositories.document_repository import DocumentRepository
 from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.repositories.workspace_access_repository import WorkspaceAccessRepository
 from app.schemas.audit import AuditEventCreate
@@ -162,6 +163,7 @@ class CampaignService:
         audit: AuditService,
         queue: JobQueueService | None = None,
         repo: CampaignRepository | None = None,
+        doc_repo: DocumentRepository | None = None,
         settings_repo: SystemSettingsRepository | None = None,
         access_repo: WorkspaceAccessRepository | None = None,
     ) -> None:
@@ -169,6 +171,7 @@ class CampaignService:
         self._audit = audit
         self._queue = queue
         self._repo = repo or CampaignRepository()
+        self._docs = doc_repo or DocumentRepository()
         self._settings_repo = settings_repo or SystemSettingsRepository()
         self._access_repo = access_repo or WorkspaceAccessRepository()
 
@@ -648,28 +651,40 @@ class CampaignService:
             end_utc=range_end,
             workspace_id_filter=workspace_id_filter,
         )
-        events = [
-            CalendarEventOut(
-                id=campaign.id,
-                workspace_id=ws.id,
-                workspace_name=ws.name,
-                title=campaign.title,
-                status=campaign.status,
-                color=campaign.color,
-                start_at=campaign.start_at,
-                deadline=campaign.deadline,
-                end_at=campaign.end_at,
-                allow_late_submission=campaign.allow_late_submission,
-                version=campaign.version,
-                etag=format_campaign_etag(campaign.id, campaign.version),
-                can_edit_schedule=(
-                    scope.system_role == "admin"
-                    or (member is not None and member.role == "reviewer")
-                ),
-                stats=CampaignStatsSummary(),
+        stats_map = await self._docs.get_stats_by_campaign_ids(
+            session,
+            scope=scope,
+            campaign_ids=[campaign.id for campaign, _ws, _m in rows],
+        )
+        events: list[CalendarEventOut] = []
+        for campaign, ws, member in rows:
+            tot, sub, flg, rev = stats_map.get(campaign.id, (0, 0, 0, 0))
+            events.append(
+                CalendarEventOut(
+                    id=campaign.id,
+                    workspace_id=ws.id,
+                    workspace_name=ws.name,
+                    title=campaign.title,
+                    status=campaign.status,
+                    color=campaign.color,
+                    start_at=campaign.start_at,
+                    deadline=campaign.deadline,
+                    end_at=campaign.end_at,
+                    allow_late_submission=campaign.allow_late_submission,
+                    version=campaign.version,
+                    etag=format_campaign_etag(campaign.id, campaign.version),
+                    can_edit_schedule=(
+                        scope.system_role == "admin"
+                        or (member is not None and member.role == "reviewer")
+                    ),
+                    stats=CampaignStatsSummary(
+                        total_documents=tot,
+                        submitted_count=sub,
+                        flagged_count=flg,
+                        reviewed_count=rev,
+                    ),
+                )
             )
-            for campaign, ws, member in rows
-        ]
         return CalendarEventsResponse(
             items=events,
             start=range_start,

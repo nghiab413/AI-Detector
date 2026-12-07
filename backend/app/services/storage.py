@@ -12,7 +12,7 @@ Host/endpoint architecture (Nginx `/storage/` proxy):
   strictly through `https://localhost/storage/uploads/...` without ever exposing `rustfs:9000`.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
@@ -231,6 +231,27 @@ class StorageService:
                 code = str(exc.response.get("Error", {}).get("Code", ""))
                 if code not in ("404", "NoSuchKey", "NotFound"):
                     raise
+
+    async def delete_objects(self, keys: Iterable[str]) -> int:
+        """Delete each valid non-empty object key idempotently under users/ or workspaces/."""
+        removed = 0
+        for raw_key in keys:
+            if not raw_key:
+                continue
+            await self.delete_object(raw_key)
+            removed += 1
+        return removed
+
+    async def copy_object(self, *, source_key: str, dest_key: str) -> None:
+        """Copy an existing object server-side inside the private bucket without sharing keys."""
+        safe_src = validate_object_key(source_key)
+        safe_dst = validate_object_key(dest_key)
+        async with self._internal_client() as client:
+            await client.copy_object(
+                Bucket=self._bucket,
+                CopySource={"Bucket": self._bucket, "Key": safe_src},
+                Key=safe_dst,
+            )
 
     async def list_keys(self, prefix: str = _SAFE_KEY_PREFIX) -> list[str]:
         """List all object keys under a prefix within `users/` or `workspaces/`."""

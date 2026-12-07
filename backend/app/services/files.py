@@ -1,7 +1,5 @@
 """Owner-scoped file lifecycle service (HTTP-agnostic, delegates SQL to repositories)."""
 
-import re
-import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -11,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.domain_errors import AppError
 from app.core.rate_limit import AuthRateLimiter
+from app.core.sanitize import sanitize_filename
 from app.models.file import FileRecord
 from app.models.user import User
 from app.repositories.analysis_repository import AnalysisRepository
@@ -33,43 +32,8 @@ from app.services.auth import RequestContext
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
-_BIDI_AND_CONTROL_CHARS = frozenset(
-    {
-        "\u200e",
-        "\u200f",
-        "\u202a",
-        "\u202b",
-        "\u202c",
-        "\u202d",
-        "\u202e",
-        "\u2066",
-        "\u2067",
-        "\u2068",
-        "\u2069",
-        "\ufeff",
-    }
-)
-_WHITESPACE_COLLAPSE = re.compile(r"\s+")
-_MAX_FILENAME_LEN = 180
 _NOT_FOUND_MSG = "Không tìm thấy tài nguyên."
-
-
-def sanitize_filename(raw_name: str) -> str:
-    """Strip path traversal, null/control/bidi-override chars, and bound display filename."""
-    normalized = raw_name.replace("\\", "/")
-    basename = normalized.rsplit("/", maxsplit=1)[-1]
-    cleaned_chars: list[str] = []
-    for ch in basename:
-        if ch in _BIDI_AND_CONTROL_CHARS:
-            continue
-        cat = unicodedata.category(ch)
-        if cat.startswith("C"):
-            continue
-        cleaned_chars.append(ch)
-    cleaned = _WHITESPACE_COLLAPSE.sub(" ", "".join(cleaned_chars)).strip(" .")
-    if not cleaned:
-        return "unnamed"
-    return cleaned[:_MAX_FILENAME_LEN]
+__all__ = ["FileService", "sanitize_filename"]
 
 
 class FileService:

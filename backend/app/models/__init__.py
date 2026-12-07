@@ -10,6 +10,7 @@ from app.models.auth_v2 import (
 )
 from app.models.campaign import Campaign, Notification
 from app.models.chat import ChatMessage, ChatSession
+from app.models.document import Document, DocumentTag, DocumentVersion, Folder, Tag
 from app.models.file import FileRecord
 from app.models.oauth_identity import OAuthIdentity
 from app.models.refresh_token import RefreshToken
@@ -23,14 +24,19 @@ __all__ = [
     "Campaign",
     "ChatMessage",
     "ChatSession",
+    "Document",
+    "DocumentTag",
+    "DocumentVersion",
     "EmailVerificationToken",
     "FileRecord",
+    "Folder",
     "LoginEvent",
     "Notification",
     "OAuthIdentity",
     "PasswordResetToken",
     "RefreshToken",
     "SystemSetting",
+    "Tag",
     "User",
     "Workspace",
     "WorkspaceInvite",

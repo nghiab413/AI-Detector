@@ -18,6 +18,7 @@ from app.controllers.auth_controller import (
 )
 from app.controllers.campaign_controller import CampaignController
 from app.controllers.chat_controller import ChatController
+from app.controllers.document_controller import DocumentController
 from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
 from app.controllers.oauth_controller import OAuthController
@@ -47,6 +48,7 @@ from app.services.auth import AuthService, RequestContext
 from app.services.campaigns import CampaignService
 from app.services.chat import ChatService, ConcurrentStreamLimiter
 from app.services.deepseek import DeepSeekClient, TokenBudgetTracker
+from app.services.documents import DocumentService
 from app.services.files import FileService
 from app.services.oauth import OAuthService
 from app.services.oauth_client import OAuthProviderClient
@@ -68,6 +70,7 @@ __all__ = [
     "get_campaign_controller",
     "get_chat_controller",
     "get_current_user",
+    "get_document_controller",
     "get_file_controller",
     "get_health_controller",
     "get_oauth_controller",
@@ -284,6 +287,24 @@ def get_campaign_controller(
         queue=queue,
     )
     return CampaignController(session=session, service=service)
+
+
+def get_document_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> DocumentController:
+    """Assemble DocumentController with active DB session, RustFS storage, & queue."""
+    settings: Settings = request.app.state.settings
+    storage: StorageService = request.app.state.storage_service
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    service = DocumentService(
+        settings=settings,
+        storage=storage,
+        audit=audit,
+        queue=queue,
+    )
+    return DocumentController(session=session, service=service)
 
 
 def get_health_controller(request: Request) -> HealthController:

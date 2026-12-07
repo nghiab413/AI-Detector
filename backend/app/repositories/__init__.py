@@ -6,6 +6,11 @@ from app.repositories.auth_token_repository import AuthTokenRepository
 from app.repositories.base import ScopedRepository, ScopeViolationError
 from app.repositories.campaign_repository import CampaignRepository
 from app.repositories.chat_repository import ChatRepository
+from app.repositories.document_repository import (
+    DocumentRepository,
+    FolderRepository,
+    TagRepository,
+)
 from app.repositories.file_repository import FileRepository
 from app.repositories.login_event_repository import LoginEventRepository
 from app.repositories.oauth_identity_repository import OAuthIdentityRepository
@@ -21,13 +26,16 @@ __all__ = [
     "AuthTokenRepository",
     "CampaignRepository",
     "ChatRepository",
+    "DocumentRepository",
     "FileRepository",
+    "FolderRepository",
     "LoginEventRepository",
     "OAuthIdentityRepository",
     "RefreshTokenRepository",
     "ScopeViolationError",
     "ScopedRepository",
     "SystemSettingsRepository",
+    "TagRepository",
     "UserRepository",
     "WorkspaceAccessRepository",
     "WorkspaceRepository",

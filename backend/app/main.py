@@ -22,6 +22,7 @@ from app.routes.campaigns import (
     workspace_campaigns_router,
 )
 from app.routes.chat import chat_router
+from app.routes.documents import ws_docs_router
 from app.routes.files import files_router
 from app.routes.health import router as health_router
 from app.routes.oauth import oauth_auth_router, oauth_me_router
@@ -120,6 +121,7 @@ def create_app(
     application.include_router(workspace_campaigns_router, prefix="/api/v1")
     application.include_router(campaign_schedule_router, prefix="/api/v1")
     application.include_router(calendar_router, prefix="/api/v1")
+    application.include_router(ws_docs_router, prefix="/api/v1")
     return application
 
 

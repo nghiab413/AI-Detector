@@ -64,6 +64,15 @@ class JobQueueService:
             job_id=f"validate:{file_id}",
         )
 
+    async def enqueue_document_validation(self, version_id: str) -> str | None:
+        """Enqueue a Phase 7 DocumentVersion for validation, dedupe & extraction."""
+        return await self.enqueue(
+            "validate_document_version_job",
+            version_id,
+            queue="analysis",
+            job_id=f"docval:{version_id}",
+        )
+
     async def enqueue_analysis(
         self, analysis_id: str, *, output_language: str = DEFAULT_LOCALE
     ) -> str | None:

@@ -20,6 +20,10 @@ from app.services.queue import build_arq_redis_settings
 from app.services.storage import StorageService
 from app.workers.analysis_task import process_analysis_job
 from app.workers.avatar_task import process_avatar_image, process_workspace_cover_image
+from app.workers.document_task import (
+    process_document_version_validation,
+    run_scheduled_trash_purge,
+)
 from app.workers.tasks import process_file_validation, run_scheduled_cleanup
 
 logger = structlog.get_logger(__name__)
@@ -69,6 +73,32 @@ async def validate_and_extract_file(
     """arq task wrapper that validates and extracts an uploaded file."""
     return await process_file_validation(
         file_id=uuid.UUID(file_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+    )
+
+
+async def validate_document_version_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    version_id: str,
+) -> str:
+    """arq task validating Phase 7 DocumentVersion, SHA-256 dedupe, and extraction."""
+    return await process_document_version_validation(
+        version_id=uuid.UUID(version_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+    )
+
+
+async def run_trash_purge_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+) -> dict[str, int]:
+    """arq cron task permanently removing Trash documents past retention window."""
+    return await run_scheduled_trash_purge(
         session_factory=ctx["session_factory"],
         storage=ctx["storage"],
         settings=ctx["settings"],
@@ -177,6 +207,7 @@ class AnalysisWorkerSettings:
     queue_name = ANALYSIS_QUEUE_NAME
     functions: ClassVar[list[Any]] = [
         validate_and_extract_file,
+        validate_document_version_job,
         run_analysis_job,
         process_avatar_job,
         process_workspace_cover_job,
@@ -196,9 +227,13 @@ class DefaultWorkerSettings:
     queue_name = DEFAULT_QUEUE_NAME
     functions: ClassVar[list[Any]] = [
         run_storage_cleanup,
+        run_trash_purge_job,
         send_email_job,
     ]  # arq expects heterogeneous fns
-    cron_jobs: ClassVar[list[Any]] = [cron(run_storage_cleanup, minute=15)]  # arq CronJob list
+    cron_jobs: ClassVar[list[Any]] = [
+        cron(run_storage_cleanup, minute=15),
+        cron(run_trash_purge_job, hour=2, minute=30),
+    ]  # arq CronJob list
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = _worker_redis_settings()
