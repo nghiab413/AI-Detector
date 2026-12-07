@@ -1,6 +1,6 @@
 # Design Gaps — Google Stitch vs Backend API (AIDetector v2)
 
-Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DETECTOR`) yêu cầu UI/luồng dữ liệu nhưng backend hiện còn chờ theo lộ trình Phase 8+ trong `AGENTS.md` (không tự bịa API; giao diện hiển thị trạng thái minh bạch). Các hạng mục thuộc **Phase 3, Phase 4, Phase 5, Phase 6 & Phase 7** đã được nối API thật đầy đủ.
+Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DETECTOR`) yêu cầu UI/luồng dữ liệu nhưng backend hiện còn chờ theo lộ trình Phase 9+ trong `AGENTS.md` (không tự bịa API; giao diện hiển thị trạng thái minh bạch). Các hạng mục thuộc **Phase 3, Phase 4, Phase 5, Phase 6, Phase 7 & Phase 8** đã được nối API thật đầy đủ.
 
 ## 1. Nhóm S01 — Authentication
 
@@ -22,7 +22,7 @@ Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DET
 | `S02 - Đổi mật khẩu` (`SecurityTab`) | Form đổi mật khẩu hiện tại → mới | **Đã nối API (Phase 3)**: `POST /api/v1/me/password` (giữ phiên hiện tại, thu hồi phiên khác + gửi email cảnh báo) | Hoàn thành Phase 3. |
 | `S02 - Thống kê đăng nhập & Phiên` (`SecurityTab`) | KPI 30 ngày, biểu đồ SVG 30 ngày, bảng lịch sử đăng nhập có lọc, thu hồi từng phiên | **Đã nối API (Phase 3)**: `/me/security/stats`, `/me/security/login-activity`, `/me/sessions`, `DELETE /me/sessions/{family_id}` | Hoàn thành Phase 3. |
 | `S02 - Tài khoản liên kết` (`LinkedAccountsTab`) | Liên kết / hủy liên kết Google & Facebook (chặn hủy phương thức cuối) | **Đã nối API (Phase 4)**: `GET /me/oauth`, `POST /me/oauth/{provider}/link-start`, `DELETE /me/oauth/{provider}` (`409 LAST_AUTH_METHOD`), cùng tạo mật khẩu ban đầu & xóa tài khoản xác nhận email cho user OAuth | Hoàn thành Phase 4. |
-| `S02 - Thông báo` (`NotificationsTab`) | Bật/tắt tùy chọn thông báo email & in-app | Chưa có API `notification_prefs` | **Phase 7**: lưu và áp dụng tùy chọn thông báo khi worker gửi email/SSE. |
+| `S02 - Thông báo` (`NotificationsTab`) | Bật/tắt tùy chọn thông báo email & in-app | **Đã nối API (Phase 8)**: `GET/PATCH /api/v1/me/notifications/prefs` (`email_mode`: `immediate`/`daily_digest`/`off`, `security_alerts` luôn khóa bật) | Hoàn thành Phase 8 (chia sẻ `NotificationPrefsPanel` với `/notifications`). |
 | `Language Switcher` (`LanguageSwitcher`) | Đồng bộ lựa chọn `vi` ↔ `en` lên server khi đã đăng nhập | **Đã nối API (Phase 3)**: gọi `PATCH /me/profile { locale }` khi người dùng đã đăng nhập | Hoàn thành Phase 3. |
 
 ## 3. Nhóm S03 — Workspaces, Thành viên & Lời mời (Phase 5)
@@ -49,6 +49,15 @@ Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DET
 | Màn hình / Thành phần | Thiết kế Stitch | Trạng thái Backend | Ghi chú / Phase xử lý |
 |---|---|---|---|
 | `S06 - Thư viện Tài liệu Lưới & Danh sách` (`DocumentsPage`, `FolderTreeSidebar`, `DocumentContextMenu`) | Cây thư mục ≤ 5 cấp (kiểm tra vòng lặp CTE), nhãn màu, tìm kiếm `pg_trgm`, lọc đa tiêu chí đồng bộ URL, đa chọn (Ctrl/Shift/Clipboard Copy-Cut-Paste) + `HotkeyManager` | **Đã nối API (Phase 7)**: `/workspaces/{ws_id}/{folders,tags,documents,documents/clipboard}` (che hoàn toàn `has_cross_author_duplicate` với Author/Member) | Hoàn thành Phase 7. |
-| `S06 - Hàng đợi Tải lên nhiều tệp` (`DocumentUploadQueueModal`) | Kéo thả ≤ 50 tệp (gửi lô ≤ 20, tối đa 4 PUT đồng thời lên RustFS, AbortController hủy từng tệp), kiểm tra định dạng/hạn Campaign & SHA-256 cùng tác giả vs khác tác giả | **Đã nối API (Phase 7)**: `POST /documents/upload-init`, `POST /documents/{id}/versions/complete`, worker `validate_document_version_job` (`analysis` queue) | Polling ngắn trạng thái `pending/uploaded`; SSE `/events/stream` mở khóa ở Phase 8. |
+| `S06 - Hàng đợi Tải lên nhiều tệp` (`DocumentUploadQueueModal`) | Kéo thả ≤ 50 tệp (gửi lô ≤ 20, tối đa 4 PUT đồng thời lên RustFS, AbortController hủy từng tệp), kiểm tra định dạng/hạn Campaign & SHA-256 cùng tác giả vs khác tác giả | **Đã nối API (Phase 7 & 8)**: `POST /documents/upload-init`, `POST /documents/{id}/versions/complete`, worker `validate_document_version_job` (`analysis` queue) + cập nhật SSE `/events/stream` | Hoàn thành Phase 8 (polling 5s chỉ chạy dự phòng khi SSE lỗi 3 lần). |
+
+## 6. Nhóm S07 — Tiến trình xử lý nền, SSE Realtime & Thông báo (Phase 8)
+
+| Màn hình / Thành phần | Thiết kế Stitch | Trạng thái Backend | Ghi chú / Phase xử lý |
+|---|---|---|---|
+| `S07 - Ngăn kéo Tiến trình xử lý` (`JobsDrawer`, `RealtimeContext`) | Nút Activity trên Topbar, ngăn kéo tiến độ 0–100%, lọc trạng thái, Hủy / Thử lại, chỉ báo SSE / Polling | **Đã nối API (Phase 8)**: `GET /jobs`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry`, `GET /api/v1/events/stream` (`Authorization: Bearer` + `Last-Event-ID`, giới hạn 3 kết nối/user) | Hoàn thành Phase 8 (worker checkpoint + backoff retry + stale job recovery cron). |
+| `S07 - Dropdown Thông báo & Toast` (`NotificationBellPopover`, `ToastProvider`) | Chuông thông báo + huy hiệu chưa đọc, đánh dấu đã đọc khi nhấp, đọc tất cả, Toast hoàn tất/lỗi/cảnh báo | **Đã nối API (Phase 8)**: `GET /notifications`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` + SSE `notification.created` / `job.updated` | Hoàn thành Phase 8. |
+| `S07 - Trang Thông báo & Cài đặt Email` (`NotificationsPage`, `NotificationPrefsPanel`) | Hộp thư thông báo phân trang (Tất cả / Chưa đọc), cấu hình `immediate` / `daily_digest` / `off` & theo loại sự kiện | **Đã nối API (Phase 8)**: `/notifications*`, `/me/notifications/prefs`, cron `run_daily_notification_digest` gửi `notification_digest.html` song ngữ `vi/en` | Hoàn thành Phase 8. |
+| `S06/S07 - Kích hoạt quét thủ công & Cảnh báo tệp lớn` (`DocumentContextMenu`, `validate_document_version_job`) | Nút "Quét ngay" trên menu tài liệu `pending_review` khi Campaign tắt `auto_scan`; tự động quét khi `auto_scan=true`; cảnh báo tệp vượt ngưỡng lớn | **Đã nối API (Phase 8)**: `POST /workspaces/{ws_id}/documents/{doc_id}/scan`, `document_task` tự động chuyển `scan_document_version_job` & thông báo `document.validated_large` | Hoàn thành Phase 8 (engine phân tích AI sâu & Similarity chi tiết thực hiện ở Phase 9 & 10). |
 | `S06 - Lịch sử Phiên bản` (`DocumentVersionsDrawer`) | Lịch sử v1..vN, SHA-256 (nút sao chép), pHash/dHash, word_count, tải xuống presigned ≤ 2 phút, nộp phiên bản mới (chặn khi `is_final=true`) | **Đã nối API (Phase 7)**: `GET/POST /documents/{id}/versions`, `GET .../download` (khóa `FOR UPDATE` monotonic `version_no`) | Hoàn thành Phase 7. |
 | `S06 - Thùng rác & Xóa vĩnh viễn` (`TrashPanel`) | Đếm ngược 30 ngày (`purge_after`), Khôi phục (kể cả khi thư mục gốc đã xóa), Xác nhận `alertdialog` xóa vĩnh viễn + Cron dọn rác S3 | **Đã nối API (Phase 7)**: `/workspaces/{ws_id}/trash*` + `run_trash_purge_job` | Hoàn thành Phase 7. |
