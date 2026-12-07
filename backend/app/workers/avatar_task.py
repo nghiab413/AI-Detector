@@ -1,86 +1,36 @@
 """Worker task for avatar validation, pixel-flood guard, EXIF/XMP/GPS stripping, and WebP output."""
 
 import asyncio
-import io
-import re
 import uuid
-import warnings
 from typing import Final
 
 import structlog
-from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.repositories.user_repository import UserRepository
+from app.repositories.workspace_repository import WorkspaceRepository
 from app.schemas.audit import AuditEventCreate
 from app.services.audit import AuditService
+from app.services.image_sanitizer import MAX_IMAGE_PIXELS, sanitize_image_bytes
 from app.services.storage import StorageService, validate_object_key
 
 logger = structlog.get_logger(__name__)
 
 MAX_AVATAR_BYTES: Final[int] = 2 * 1024 * 1024
-MAX_AVATAR_PIXELS: Final[int] = 25_000_000
+MAX_AVATAR_PIXELS: Final[int] = MAX_IMAGE_PIXELS
 MAX_AVATAR_DIM: Final[int] = 512
-
-_POLYGLOT_REGEX: Final[re.Pattern[bytes]] = re.compile(
-    rb"<svg[\s/>]|<!doctype\s+html|<html[\s>]|<script[\s>]|<\?xml|<\?php|%pdf-|javascript:",
-    re.IGNORECASE,
-)
-
-
-def _detect_avatar_format(raw_bytes: bytes) -> str | None:
-    if raw_bytes[:3] == b"\xff\xd8\xff":
-        return "JPEG"
-    if raw_bytes[:8] == b"\x89PNG\r\n\x1a\n":
-        return "PNG"
-    if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
-        return "WEBP"
-    return None
+MAX_COVER_DIM: Final[int] = 1600
 
 
 def sanitize_avatar_bytes(raw_bytes: bytes, *, max_bytes: int = MAX_AVATAR_BYTES) -> bytes:
     """Validate magic bytes, block SVG/polyglots/pixel-floods, strip all metadata, and emit WebP."""
-    if len(raw_bytes) < 12 or len(raw_bytes) > max_bytes:
-        raise ValueError("invalid_size")
-
-    expected_format = _detect_avatar_format(raw_bytes)
-    if expected_format is None:
-        raise ValueError("unsupported_magic_bytes")
-
-    if b"PK\x03\x04" in raw_bytes or _POLYGLOT_REGEX.search(raw_bytes) is not None:
-        raise ValueError("polyglot_or_script_payload")
-
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(raw_bytes)) as img:
-                if (img.format or "").upper() != expected_format:
-                    raise ValueError("format_mismatch")
-                width, height = img.size
-                if width < 1 or height < 1 or (width * height) > MAX_AVATAR_PIXELS:
-                    raise ValueError("pixel_limit_exceeded")
-                img.load()
-
-                transposed = ImageOps.exif_transpose(img)
-                has_alpha = transposed.mode in ("RGBA", "LA", "PA") or (
-                    transposed.mode == "P" and "transparency" in transposed.info
-                )
-                target_mode = "RGBA" if has_alpha else "RGB"
-                converted = transposed.convert(target_mode)
-                converted.thumbnail((MAX_AVATAR_DIM, MAX_AVATAR_DIM), Image.Resampling.LANCZOS)
-
-                # Rebuild from raw pixel bytes to eradicate EXIF, GPS, XMP, ICC, and text chunks.
-                clean = Image.frombytes(target_mode, converted.size, converted.tobytes())
-                out = io.BytesIO()
-                clean.save(out, format="WEBP", quality=85, method=4)
-                return out.getvalue()
-    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
-        raise ValueError("pixel_limit_exceeded") from exc
-    except ValueError:
-        raise
-    except (UnidentifiedImageError, OSError, EOFError, SyntaxError) as exc:
-        raise ValueError("corrupted_image") from exc
+    return sanitize_image_bytes(
+        raw_bytes,
+        max_bytes=max_bytes,
+        max_dim=MAX_AVATAR_DIM,
+        max_pixels=MAX_AVATAR_PIXELS,
+    )
 
 
 async def _read_bounded_stream(
@@ -239,6 +189,80 @@ async def process_avatar_image(
                     resource_id=user.id,
                     outcome="success",
                     metadata={"bytes": len(clean_webp)},
+                ),
+            )
+            await session.commit()
+    except Exception:
+        await _safe_delete_object(storage, clean_key)
+        await _safe_delete_object(storage, safe_raw_key)
+        raise
+
+    await _safe_delete_object(storage, safe_raw_key)
+    if previous_key and previous_key != clean_key:
+        await _safe_delete_object(storage, previous_key)
+    return "ready"
+
+
+async def process_workspace_cover_image(
+    *,
+    workspace_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    raw_object_key: str,
+    session_factory: async_sessionmaker[AsyncSession],
+    storage: StorageService,
+    settings: Settings,
+    audit: AuditService | None = None,
+) -> str:
+    """Download raw workspace cover, strip EXIF/polyglots to WebP, and bind cleanly."""
+    audit_service = audit or AuditService(ip_hash_salt=settings.db_password.get_secret_value())
+    ws_repo = WorkspaceRepository()
+    expected_prefix = f"workspaces/{workspace_id}/cover/raw/"
+    try:
+        safe_raw_key = validate_object_key(raw_object_key)
+    except ValueError:
+        return "rejected"
+    if not safe_raw_key.startswith(expected_prefix):
+        return "rejected"
+
+    try:
+        raw_bytes = await _read_bounded_stream(
+            storage,
+            object_key=safe_raw_key,
+            max_bytes=settings.workspace_cover_max_bytes,
+        )
+        clean_webp = await asyncio.to_thread(
+            sanitize_image_bytes,
+            raw_bytes,
+            max_bytes=settings.workspace_cover_max_bytes,
+            max_dim=MAX_COVER_DIM,
+        )
+    except ValueError as exc:
+        logger.warning("workspace_cover_rejected", workspace_id=str(workspace_id), reason=str(exc))
+        await _safe_delete_object(storage, safe_raw_key)
+        return "rejected"
+
+    clean_key = f"workspaces/{workspace_id}/cover/clean/{uuid.uuid4().hex}.webp"
+    await storage.put_bytes(object_key=clean_key, data=clean_webp, content_type="image/webp")
+
+    previous_key: str | None = None
+    try:
+        async with session_factory() as session:
+            ws = await ws_repo.get_by_id_raw(session, workspace_id)
+            if ws is None:
+                await _safe_delete_object(storage, clean_key)
+                await _safe_delete_object(storage, safe_raw_key)
+                return "missing"
+            previous_key = ws.cover_object_key
+            ws.cover_object_key = clean_key
+            await audit_service.record(
+                session,
+                AuditEventCreate(
+                    actor_user_id=actor_user_id,
+                    event_type="workspace.cover.updated",
+                    resource_type="workspace",
+                    resource_id=workspace_id,
+                    outcome="success",
+                    metadata={"workspace_id": str(workspace_id), "bytes": len(clean_webp)},
                 ),
             )
             await session.commit()

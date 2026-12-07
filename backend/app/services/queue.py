@@ -86,6 +86,22 @@ class JobQueueService:
             queue="analysis",
         )
 
+    async def enqueue_workspace_cover_processing(
+        self,
+        *,
+        workspace_id: str,
+        actor_user_id: str,
+        raw_object_key: str,
+    ) -> str | None:
+        """Enqueue EXIF-stripping workspace cover processing on `analysis` queue."""
+        return await self.enqueue(
+            "process_workspace_cover_job",
+            workspace_id,
+            actor_user_id,
+            raw_object_key,
+            queue="analysis",
+        )
+
     async def enqueue_email(
         self,
         *,

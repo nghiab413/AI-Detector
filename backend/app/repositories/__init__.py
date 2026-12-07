@@ -12,6 +12,7 @@ from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.workspace_access_repository import WorkspaceAccessRepository
+from app.repositories.workspace_repository import WorkspaceRepository
 
 __all__ = [
     "AnalysisRepository",
@@ -27,4 +28,5 @@ __all__ = [
     "SystemSettingsRepository",
     "UserRepository",
     "WorkspaceAccessRepository",
+    "WorkspaceRepository",
 ]

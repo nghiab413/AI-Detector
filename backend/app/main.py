@@ -21,6 +21,7 @@ from app.routes.files import files_router
 from app.routes.health import router as health_router
 from app.routes.oauth import oauth_auth_router, oauth_me_router
 from app.routes.profile import me_router
+from app.routes.workspaces import invites_router, workspaces_router
 from app.services.chat import ConcurrentStreamLimiter
 from app.services.deepseek import (
     DeepSeekClient,
@@ -109,6 +110,8 @@ def create_app(
     application.include_router(files_router, prefix="/api/v1")
     application.include_router(analyses_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
+    application.include_router(workspaces_router, prefix="/api/v1")
+    application.include_router(invites_router, prefix="/api/v1")
     return application
 
 

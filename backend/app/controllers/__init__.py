@@ -7,6 +7,7 @@ from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
 from app.controllers.oauth_controller import OAuthController
 from app.controllers.profile_controller import ProfileController
+from app.controllers.workspace_controller import WorkspaceController
 
 __all__ = [
     "AnalysisController",
@@ -16,4 +17,5 @@ __all__ = [
     "HealthController",
     "OAuthController",
     "ProfileController",
+    "WorkspaceController",
 ]

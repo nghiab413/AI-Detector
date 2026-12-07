@@ -21,6 +21,7 @@ from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
 from app.controllers.oauth_controller import OAuthController
 from app.controllers.profile_controller import ProfileController
+from app.controllers.workspace_controller import WorkspaceController
 from app.core.config import Settings
 from app.core.exceptions import AppError
 from app.core.i18n import (
@@ -51,6 +52,7 @@ from app.services.profile import ProfileService
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 from app.services.workspace_access import WorkspaceAccessService
+from app.services.workspaces import WorkspaceService
 
 __all__ = [
     "CSRF_COOKIE_NAME",
@@ -68,6 +70,7 @@ __all__ = [
     "get_oauth_controller",
     "get_profile_controller",
     "get_request_context",
+    "get_workspace_controller",
     "require",
     "verify_csrf",
 ]
@@ -242,6 +245,26 @@ def get_chat_controller(
         service=service,
         session_factory=_get_db_session_factory(request),
     )
+
+
+def get_workspace_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> WorkspaceController:
+    """Assemble WorkspaceController with active request DB session, storage, & queue."""
+    settings: Settings = request.app.state.settings
+    rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
+    storage: StorageService = request.app.state.storage_service
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    service = WorkspaceService(
+        settings=settings,
+        rate_limiter=rate_limiter,
+        audit=audit,
+        storage=storage,
+        queue=queue,
+    )
+    return WorkspaceController(session=session, service=service)
 
 
 def get_health_controller(request: Request) -> HealthController:

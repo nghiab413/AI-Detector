@@ -255,3 +255,105 @@ async def dispatch_outgoing_emails(
             text_fallback=item.text_fallback,
             locale=item.locale,
         )
+
+
+def _strip_crlf(raw: str) -> str:
+    return " ".join(raw.replace("\r", " ").replace("\n", " ").split())
+
+
+def build_workspace_invite_email(
+    *,
+    to_email: str,
+    workspace_name: str,
+    inviter_name: str,
+    role: str,
+    raw_token: str,
+    public_origin: str,
+    locale: str | None,
+    ttl_days: int,
+) -> OutgoingEmail:
+    """Build autoescaped bilingual email invitation for joining a workspace."""
+    lang = normalize_locale(locale)
+    action_url = (
+        f"{_origin_base(public_origin)}/workspaces/accept-invite?token={quote(raw_token, safe='')}"
+    )
+    safe_ws_subject = _strip_crlf(workspace_name)[:80]
+    if lang == "en":
+        return OutgoingEmail(
+            to_email=to_email,
+            subject=f"Invitation to join {safe_ws_subject} on AIDetector",
+            template_name="notification.html",
+            context={
+                "heading": f"You are invited to {workspace_name}",
+                "body": (
+                    f"{inviter_name} invited you to join workspace {workspace_name} "
+                    f"with the {role} role."
+                ),
+                "action_url": action_url,
+                "action_label": "Accept invitation",
+                "note": f"This single-use invitation link expires in {ttl_days} days.",
+            },
+            text_fallback=f"Join {safe_ws_subject} on AIDetector ({role}): {action_url}",
+            locale="en",
+        )
+    return OutgoingEmail(
+        to_email=to_email,
+        subject=f"Lời mời tham gia {safe_ws_subject} trên AIDetector",
+        template_name="notification.html",
+        context={
+            "heading": f"Bạn được mời tham gia {workspace_name}",
+            "body": (
+                f"{inviter_name} đã mời bạn tham gia không gian làm việc "
+                f"{workspace_name} với vai trò {role}."
+            ),
+            "action_url": action_url,
+            "action_label": "Chấp nhận lời mời",
+            "note": f"Liên kết mời chỉ sử dụng một lần và có hiệu lực trong {ttl_days} ngày.",
+        },
+        text_fallback=f"Tham gia {safe_ws_subject} trên AIDetector ({role}): {action_url}",
+        locale="vi",
+    )
+
+
+def build_workspace_joined_email(
+    *,
+    to_email: str,
+    workspace_name: str,
+    workspace_id: str,
+    role: str,
+    public_origin: str,
+    locale: str | None,
+) -> OutgoingEmail:
+    """Build confirmation email when user joins a workspace."""
+    lang = normalize_locale(locale)
+    action_url = f"{_origin_base(public_origin)}/workspaces/{quote(workspace_id, safe='')}"
+    safe_ws_subject = _strip_crlf(workspace_name)[:80]
+    if lang == "en":
+        return OutgoingEmail(
+            to_email=to_email,
+            subject=f"Joined workspace: {safe_ws_subject}",
+            template_name="notification.html",
+            context={
+                "heading": f"Welcome to {workspace_name}",
+                "body": f"You joined {workspace_name} with the {role} role.",
+                "action_url": action_url,
+                "action_label": "Open workspace",
+                "note": "Workspace permissions follow your assigned role.",
+            },
+            text_fallback=f"You joined {safe_ws_subject} ({role}): {action_url}",
+            locale="en",
+        )
+    return OutgoingEmail(
+        to_email=to_email,
+        subject=f"Đã tham gia không gian làm việc: {safe_ws_subject}",
+        template_name="notification.html",
+        context={
+            "heading": f"Chào mừng tới {workspace_name}",
+            "body": f"Bạn đã tham gia không gian làm việc {workspace_name} với vai trò {role}.",
+            "action_url": action_url,
+            "action_label": "Mở không gian làm việc",
+            "note": "Quyền hạn trong không gian làm việc tuân theo vai trò được cấp.",
+        },
+        text_fallback=f"Bạn đã tham gia {safe_ws_subject} ({role}): {action_url}",
+        locale="vi",
+    )
