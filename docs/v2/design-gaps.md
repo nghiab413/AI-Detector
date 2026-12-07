@@ -1,6 +1,6 @@
 # Design Gaps — Google Stitch vs Backend API (AIDetector v2)
 
-Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DETECTOR`) yêu cầu UI/luồng dữ liệu nhưng backend hiện còn chờ theo lộ trình Phase 5+ trong `AGENTS.md` (không tự bịa API; giao diện hiển thị trạng thái minh bạch). Các hạng mục thuộc **Phase 3 & Phase 4** đã được nối API thật đầy đủ.
+Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DETECTOR`) yêu cầu UI/luồng dữ liệu nhưng backend hiện còn chờ theo lộ trình Phase 6+ trong `AGENTS.md` (không tự bịa API; giao diện hiển thị trạng thái minh bạch). Các hạng mục thuộc **Phase 3, Phase 4 & Phase 5** đã được nối API thật đầy đủ.
 
 ## 1. Nhóm S01 — Authentication
 
@@ -24,3 +24,13 @@ Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DET
 | `S02 - Tài khoản liên kết` (`LinkedAccountsTab`) | Liên kết / hủy liên kết Google & Facebook (chặn hủy phương thức cuối) | **Đã nối API (Phase 4)**: `GET /me/oauth`, `POST /me/oauth/{provider}/link-start`, `DELETE /me/oauth/{provider}` (`409 LAST_AUTH_METHOD`), cùng tạo mật khẩu ban đầu & xóa tài khoản xác nhận email cho user OAuth | Hoàn thành Phase 4. |
 | `S02 - Thông báo` (`NotificationsTab`) | Bật/tắt tùy chọn thông báo email & in-app | Chưa có API `notification_prefs` | **Phase 7**: lưu và áp dụng tùy chọn thông báo khi worker gửi email/SSE. |
 | `Language Switcher` (`LanguageSwitcher`) | Đồng bộ lựa chọn `vi` ↔ `en` lên server khi đã đăng nhập | **Đã nối API (Phase 3)**: gọi `PATCH /me/profile { locale }` khi người dùng đã đăng nhập | Hoàn thành Phase 3. |
+
+## 3. Nhóm S03 — Workspaces, Thành viên & Lời mời (Phase 5)
+
+| Màn hình / Thành phần | Thiết kế Stitch | Trạng thái Backend | Ghi chú / Phase xử lý |
+|---|---|---|---|
+| `S03 - Danh sách Workspace` (`WorkspacesPage`) | Danh sách Workspace, tạo Workspace (chỉ verified email), tham gia bằng mã mời 10 ký tự | **Đã nối API (Phase 5)**: `GET/POST /api/v1/workspaces`, `POST /api/v1/invites/accept` | Hoàn thành Phase 5. |
+| `S03 - Chi tiết Workspace & Ảnh bìa` (`WorkspaceDetailPage`) | Tabs Tổng quan / Thành viên & Lời mời / Cài đặt, đổi ảnh bìa ≤ 2 MB, lưu trữ (archive) Workspace | **Đã nối API (Phase 5)**: `GET/PATCH/DELETE /workspaces/{ws_id}`, `/cover/{init,complete}`, `DELETE /cover` (worker WebP + strip EXIF/GPS) | Hoàn thành Phase 5. |
+| `S03 - Thành viên, Sole-Owner & Chuyển Owner` (`WorkspaceDetailPage`) | Lọc vai trò/email, đổi vai trò, xóa thành viên, chuyển Owner cho Reviewer, tự rời Workspace | **Đã nối API (Phase 5)**: `/members`, `/transfer-ownership`, `POST /leave` (`409 LAST_OWNER_CANNOT_LEAVE`) | Hoàn thành Phase 5. |
+| `S03 - Lời mời Email & Mã dùng chung` (`WorkspaceDetailPage`, `AcceptInvitePage`) | Gửi mời Email (7 ngày, 1 lần), sinh mã dùng chung (1–500 lượt, rotate, revoke), trang `/workspaces/accept-invite` | **Đã nối API (Phase 5)**: `/workspaces/{ws_id}/invites*`, `POST /invites/accept` (atomic SQL claim + rate limit 10/15m) | Hoàn thành Phase 5. |
+| `S03 - Đợt nộp (Campaign) & Lịch nộp` (`WorkspaceDetailPage`) | Tạo/chỉnh sửa Đợt nộp và Calendar quản lý hạn nộp | Chưa có API Campaign / Calendar | **Phase 6**: mở khóa bảng `campaigns`, API đợt nộp & lịch Google Calendar-style. |
