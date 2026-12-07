@@ -16,6 +16,7 @@ import {
   ApiError,
   getWorkspace,
   getWorkspaceCampaign,
+  listWorkspaceDocuments,
   updateWorkspaceCampaign,
 } from "../lib/apiClient";
 import { getCampaignColorClasses } from "../lib/calendarTz";
@@ -341,8 +342,17 @@ export function CampaignDetailPage(): ReactNode {
           )}
         </div>
       ) : (
-        <div className="rounded-md border border-light-outline-variant bg-light-surface p-6 font-body text-body-md text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface-variant">
-          {t("detail.submissionsPhase7", { ns: "campaign" })}
+        <div className="space-y-4 rounded-md border border-light-outline-variant bg-light-surface p-5 dark:border-dark-outline-variant dark:bg-dark-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-title text-title-md">{t("detail.tabs.submissions", { ns: "campaign" })}</h2>
+            <Link
+              to={`/documents?workspace_id=${encodeURIComponent(wsId)}&campaign_id=${encodeURIComponent(cid)}`}
+              className="rounded bg-light-primary px-3.5 py-1.5 font-label text-label-md text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary"
+            >
+              {t("actions.view", { ns: "common" })}
+            </Link>
+          </div>
+          <CampaignSubmissionsPreview workspaceId={wsId} campaignId={cid} enabled={isAuthenticated} />
         </div>
       )}
 
@@ -360,5 +370,56 @@ export function CampaignDetailPage(): ReactNode {
         }}
       />
     </section>
+  );
+}
+
+function CampaignSubmissionsPreview(props: {
+  workspaceId: string;
+  campaignId: string;
+  enabled: boolean;
+}): ReactNode {
+  const { t } = useTranslation(["documents"]);
+  const docsQuery = useQuery({
+    queryKey: ["documents", "campaign-preview", props.workspaceId, props.campaignId],
+    queryFn: () =>
+      listWorkspaceDocuments(props.workspaceId, {
+        campaign_id: props.campaignId,
+        limit: 20,
+      }),
+    enabled: props.enabled && Boolean(props.workspaceId) && Boolean(props.campaignId),
+  });
+
+  if (docsQuery.isLoading) {
+    return (
+      <p className="font-body text-body-sm text-light-on-surface-variant">
+        {t("versions.loading", { ns: "documents" })}
+      </p>
+    );
+  }
+  const rows = docsQuery.data?.items ?? [];
+  if (rows.length === 0) {
+    return (
+      <p className="font-body text-body-sm text-light-on-surface-variant">
+        {t("empty.title", { ns: "documents" })}
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+      {rows.map((doc) => (
+        <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+          <div>
+            <p className="font-body text-body-md font-medium">{doc.title}</p>
+            <p className="font-body text-body-sm text-light-on-surface-variant">
+              {doc.owner_name ?? doc.owner_id} ·{" "}
+              {t("badges.version", { ns: "documents", no: doc.current_version?.version_no ?? 1 })}
+            </p>
+          </div>
+          <span className="rounded-full bg-neutral-container px-2.5 py-0.5 font-label text-label-sm text-on-neutral-container">
+            {t(`status.${doc.submission_status}`, { ns: "documents" })}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

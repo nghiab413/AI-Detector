@@ -433,6 +433,154 @@ export const CampaignStatsSummarySchema = z.object({
   reviewed_count: z.number().int().nonnegative(),
 });
 
+/* --- Phase 7: Folders, Tags, Documents, Versions, Clipboard & Trash --- */
+
+export const MediaKindSchema = z.enum(["image", "document"]);
+export const SubmissionStatusSchema = z.enum([
+  "submitted",
+  "scanning",
+  "pending_review",
+  "flagged",
+  "approved",
+  "rejected",
+  "appealed",
+]);
+export const VersionUploadStatusSchema = z.enum(["pending", "uploaded", "validated", "failed"]);
+export const DocumentSortSchema = z.enum([
+  "created_at_desc",
+  "created_at_asc",
+  "updated_at_desc",
+  "title_asc",
+  "title_desc",
+  "size_desc",
+  "size_asc",
+]);
+export const ClipboardActionSchema = z.enum(["copy", "move"]);
+
+export const FolderOutSchema = z.object({
+  id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  parent_id: z.string().nullable(),
+  name: z.string(),
+  depth: z.number().int().nonnegative(),
+  created_by: z.string().min(1),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const FolderListResponseSchema = z.object({
+  items: z.array(FolderOutSchema),
+});
+
+export const TagOutSchema = z.object({
+  id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  name: z.string(),
+  color: CampaignColorSchema,
+  created_by: z.string().min(1),
+  created_at: z.string(),
+});
+
+export const TagListResponseSchema = z.object({
+  items: z.array(TagOutSchema),
+});
+
+export const DocumentUploadSlotOutSchema = z.object({
+  document_id: z.string().min(1),
+  version_id: z.string().min(1),
+  version_no: z.number().int().positive(),
+  title: z.string(),
+  original_filename: z.string(),
+  upload_url: z.string().min(1),
+  method: z.literal("PUT"),
+  headers: z.record(z.string(), z.string()),
+  expires_at: z.string(),
+});
+
+export const DocumentUploadInitResponseSchema = z.object({
+  items: z.array(DocumentUploadSlotOutSchema),
+});
+
+export const DocumentVersionOutSchema = z.object({
+  id: z.string().min(1),
+  document_id: z.string().min(1),
+  version_no: z.number().int().positive(),
+  original_filename: z.string(),
+  mime_type: z.string(),
+  media_kind: MediaKindSchema,
+  size_bytes: z.number().int().nonnegative(),
+  sha256: z.string().nullable(),
+  word_count: z.number().int().nonnegative().nullable(),
+  image_phash: z.string().nullable(),
+  image_dhash: z.string().nullable(),
+  upload_status: VersionUploadStatusSchema,
+  validation_error: z.string().nullable(),
+  created_by: z.string().min(1),
+  created_at: z.string(),
+});
+
+export const DocumentVersionListResponseSchema = z.object({
+  items: z.array(DocumentVersionOutSchema),
+});
+
+export const DocumentVersionDownloadOutSchema = z.object({
+  download_url: z.string().min(1),
+  expires_at: z.string(),
+});
+
+export const DocumentOutSchema = z.object({
+  id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  campaign_id: z.string().nullable(),
+  folder_id: z.string().nullable(),
+  owner_id: z.string().min(1),
+  owner_name: z.string().nullable(),
+  title: z.string(),
+  current_version_id: z.string().nullable(),
+  current_version: DocumentVersionOutSchema.nullable(),
+  submission_status: SubmissionStatusSchema,
+  is_final: z.boolean(),
+  is_late: z.boolean(),
+  has_cross_author_duplicate: z
+    .boolean()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
+  tags: z.array(TagOutSchema).default([]),
+  deleted_at: z.string().nullable().optional().transform((v) => v ?? null),
+  purge_after: z.string().nullable().optional().transform((v) => v ?? null),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const PaginatedDocumentsSchema = z.object({
+  items: z.array(DocumentOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export const ClipboardItemSnapshotSchema = z.object({
+  document_id: z.string().min(1),
+  previous_folder_id: z.string().nullable(),
+  new_folder_id: z.string().nullable(),
+});
+
+export const ClipboardResultOutSchema = z.object({
+  action: ClipboardActionSchema,
+  affected_count: z.number().int().nonnegative(),
+  items: z.array(DocumentOutSchema),
+  snapshots: z.array(ClipboardItemSnapshotSchema).default([]),
+});
+
+export const TrashListResponseSchema = z.object({
+  items: z.array(DocumentOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+  retention_days: z.number().int().positive(),
+});
+
 export const CalendarEventOutSchema = z.object({
   id: z.string().min(1),
   workspace_id: z.string().min(1),
@@ -513,3 +661,22 @@ export type PaginatedCampaigns = z.infer<typeof PaginatedCampaignsSchema>;
 export type CampaignStatsSummary = z.infer<typeof CampaignStatsSummarySchema>;
 export type CalendarEventOut = z.infer<typeof CalendarEventOutSchema>;
 export type CalendarEventsResponse = z.infer<typeof CalendarEventsResponseSchema>;
+export type MediaKind = z.infer<typeof MediaKindSchema>;
+export type SubmissionStatus = z.infer<typeof SubmissionStatusSchema>;
+export type VersionUploadStatus = z.infer<typeof VersionUploadStatusSchema>;
+export type DocumentSort = z.infer<typeof DocumentSortSchema>;
+export type ClipboardAction = z.infer<typeof ClipboardActionSchema>;
+export type FolderOut = z.infer<typeof FolderOutSchema>;
+export type FolderListResponse = z.infer<typeof FolderListResponseSchema>;
+export type TagOut = z.infer<typeof TagOutSchema>;
+export type TagListResponse = z.infer<typeof TagListResponseSchema>;
+export type DocumentUploadSlotOut = z.infer<typeof DocumentUploadSlotOutSchema>;
+export type DocumentUploadInitResponse = z.infer<typeof DocumentUploadInitResponseSchema>;
+export type DocumentVersionOut = z.infer<typeof DocumentVersionOutSchema>;
+export type DocumentVersionListResponse = z.infer<typeof DocumentVersionListResponseSchema>;
+export type DocumentVersionDownloadOut = z.infer<typeof DocumentVersionDownloadOutSchema>;
+export type DocumentOut = z.infer<typeof DocumentOutSchema>;
+export type PaginatedDocuments = z.infer<typeof PaginatedDocumentsSchema>;
+export type ClipboardItemSnapshot = z.infer<typeof ClipboardItemSnapshotSchema>;
+export type ClipboardResultOut = z.infer<typeof ClipboardResultOutSchema>;
+export type TrashListResponse = z.infer<typeof TrashListResponseSchema>;

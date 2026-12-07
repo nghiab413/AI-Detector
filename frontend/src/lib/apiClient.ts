@@ -29,16 +29,37 @@ import {
   ChatSessionDetailSchema,
   type ChatSessionOut,
   ChatSessionOutSchema,
+  type ClipboardAction,
+  type ClipboardResultOut,
+  ClipboardResultOutSchema,
+  type DocumentOut,
+  DocumentOutSchema,
+  type DocumentSort,
+  type DocumentUploadInitResponse,
+  DocumentUploadInitResponseSchema,
+  type DocumentUploadSlotOut,
+  DocumentUploadSlotOutSchema,
+  type DocumentVersionDownloadOut,
+  DocumentVersionDownloadOutSchema,
+  type DocumentVersionListResponse,
+  DocumentVersionListResponseSchema,
+  type DocumentVersionOut,
+  DocumentVersionOutSchema,
   ErrorResponseSchema,
   type FileDownloadUrlResponse,
   FileDownloadUrlResponseSchema,
   type FileOut,
   FileOutSchema,
+  type FolderListResponse,
+  FolderListResponseSchema,
+  type FolderOut,
+  FolderOutSchema,
   type InviteType,
   type LinkedOAuthAccountsResponse,
   LinkedOAuthAccountsResponseSchema,
   type LoginStatsOut,
   LoginStatsOutSchema,
+  type MediaKind,
   type OAuthLinkStartResponse,
   OAuthLinkStartResponseSchema,
   type OAuthProviderName,
@@ -46,6 +67,8 @@ import {
   PaginatedAnalysesSchema,
   type PaginatedCampaigns,
   PaginatedCampaignsSchema,
+  type PaginatedDocuments,
+  PaginatedDocumentsSchema,
   type PaginatedFiles,
   PaginatedFilesSchema,
   type PaginatedLoginActivity,
@@ -58,6 +81,13 @@ import {
   ProfileOutSchema,
   type RegisterResponse,
   RegisterResponseSchema,
+  type SubmissionStatus,
+  type TagListResponse,
+  TagListResponseSchema,
+  type TagOut,
+  TagOutSchema,
+  type TrashListResponse,
+  TrashListResponseSchema,
   type UserPublic,
   UserPublicSchema,
   type WorkspaceCoverInitResponse,
@@ -991,4 +1021,259 @@ export async function downloadCalendarIcs(params: {
     throw await parseErrorResponse(response);
   }
   return response.blob();
+}
+
+/* --- Phase 7: Folders, Tags, Documents, Versions, Clipboard & Trash --- */
+
+export async function listWorkspaceFolders(wsId: string): Promise<FolderListResponse> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/folders`,
+    { method: "GET" },
+    FolderListResponseSchema,
+  );
+}
+
+export async function createWorkspaceFolder(
+  wsId: string,
+  payload: { name: string; parent_id?: string | null },
+): Promise<FolderOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/folders`,
+    { method: "POST", body: payload },
+    FolderOutSchema,
+  );
+}
+
+export async function updateWorkspaceFolder(
+  wsId: string,
+  folderId: string,
+  payload: { name?: string; parent_id?: string | null },
+): Promise<FolderOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/folders/${encodeURIComponent(folderId)}`,
+    { method: "PATCH", body: payload },
+    FolderOutSchema,
+  );
+}
+
+export async function deleteWorkspaceFolder(wsId: string, folderId: string): Promise<void> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/folders/${encodeURIComponent(folderId)}`,
+    { method: "DELETE" },
+    null,
+  );
+}
+
+export async function listWorkspaceTags(wsId: string): Promise<TagListResponse> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/tags`,
+    { method: "GET" },
+    TagListResponseSchema,
+  );
+}
+
+export async function createWorkspaceTag(
+  wsId: string,
+  payload: { name: string; color?: CampaignColor },
+): Promise<TagOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/tags`,
+    { method: "POST", body: payload },
+    TagOutSchema,
+  );
+}
+
+export async function deleteWorkspaceTag(wsId: string, tagId: string): Promise<void> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/tags/${encodeURIComponent(tagId)}`,
+    { method: "DELETE" },
+    null,
+  );
+}
+
+export interface DocumentUploadFilePayload {
+  title?: string | null;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+}
+
+export async function initDocumentsBatchUpload(
+  wsId: string,
+  payload: {
+    campaign_id?: string | null;
+    folder_id?: string | null;
+    files: DocumentUploadFilePayload[];
+  },
+): Promise<DocumentUploadInitResponse> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/upload-init`,
+    { method: "POST", body: payload },
+    DocumentUploadInitResponseSchema,
+  );
+}
+
+export async function initDocumentNewVersion(
+  wsId: string,
+  docId: string,
+  payload: { filename: string; content_type: string; size_bytes: number },
+): Promise<DocumentUploadSlotOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}/versions`,
+    { method: "POST", body: payload },
+    DocumentUploadSlotOutSchema,
+  );
+}
+
+export async function completeDocumentVersionUpload(
+  wsId: string,
+  docId: string,
+  versionId: string,
+): Promise<DocumentVersionOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}/versions/complete`,
+    { method: "POST", body: { version_id: versionId } },
+    DocumentVersionOutSchema,
+  );
+}
+
+export interface DocumentQueryParams {
+  q?: string;
+  campaign_id?: string;
+  folder_id?: string;
+  tag_ids?: string[];
+  status?: SubmissionStatus;
+  media_kind?: MediaKind;
+  is_late?: boolean;
+  owner_id?: string;
+  has_duplicate?: boolean;
+  date_from?: string;
+  date_to?: string;
+  sort?: DocumentSort;
+  limit?: number;
+  offset?: number;
+}
+
+export async function listWorkspaceDocuments(
+  wsId: string,
+  params?: DocumentQueryParams,
+): Promise<PaginatedDocuments> {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.campaign_id) qs.set("campaign_id", params.campaign_id);
+  if (params?.folder_id) qs.set("folder_id", params.folder_id);
+  if (params?.tag_ids && params.tag_ids.length > 0) {
+    for (const tid of params.tag_ids) {
+      qs.append("tag_ids", tid);
+    }
+  }
+  if (params?.status) qs.set("status", params.status);
+  if (params?.media_kind) qs.set("media_kind", params.media_kind);
+  if (params?.is_late !== undefined) qs.set("is_late", String(params.is_late));
+  if (params?.owner_id) qs.set("owner_id", params.owner_id);
+  if (params?.has_duplicate !== undefined) qs.set("has_duplicate", String(params.has_duplicate));
+  if (params?.date_from) qs.set("date_from", params.date_from);
+  if (params?.date_to) qs.set("date_to", params.date_to);
+  if (params?.sort) qs.set("sort", params.sort);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents${suffix}`,
+    { method: "GET" },
+    PaginatedDocumentsSchema,
+  );
+}
+
+export async function getWorkspaceDocument(wsId: string, docId: string): Promise<DocumentOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}`,
+    { method: "GET" },
+    DocumentOutSchema,
+  );
+}
+
+export async function updateWorkspaceDocument(
+  wsId: string,
+  docId: string,
+  payload: { title?: string; folder_id?: string | null; tag_ids?: string[] },
+): Promise<DocumentOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}`,
+    { method: "PATCH", body: payload },
+    DocumentOutSchema,
+  );
+}
+
+export async function trashWorkspaceDocument(wsId: string, docId: string): Promise<DocumentOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}`,
+    { method: "DELETE" },
+    DocumentOutSchema,
+  );
+}
+
+export async function listDocumentVersions(
+  wsId: string,
+  docId: string,
+): Promise<DocumentVersionListResponse> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}/versions`,
+    { method: "GET" },
+    DocumentVersionListResponseSchema,
+  );
+}
+
+export async function getDocumentVersionDownloadUrl(
+  wsId: string,
+  docId: string,
+  versionId: string,
+): Promise<DocumentVersionDownloadOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(versionId)}/download`,
+    { method: "GET" },
+    DocumentVersionDownloadOutSchema,
+  );
+}
+
+export async function executeDocumentsClipboard(
+  wsId: string,
+  payload: { action: ClipboardAction; document_ids: string[]; target_folder_id: string | null },
+): Promise<ClipboardResultOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/clipboard`,
+    { method: "POST", body: payload },
+    ClipboardResultOutSchema,
+  );
+}
+
+export async function listWorkspaceTrash(
+  wsId: string,
+  params?: { limit?: number; offset?: number },
+): Promise<TrashListResponse> {
+  const qs = new URLSearchParams();
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/trash${suffix}`,
+    { method: "GET" },
+    TrashListResponseSchema,
+  );
+}
+
+export async function restoreWorkspaceDocument(wsId: string, docId: string): Promise<DocumentOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/trash/${encodeURIComponent(docId)}/restore`,
+    { method: "POST" },
+    DocumentOutSchema,
+  );
+}
+
+export async function purgeWorkspaceDocument(wsId: string, docId: string): Promise<void> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/trash/${encodeURIComponent(docId)}/purge`,
+    { method: "DELETE" },
+    null,
+  );
 }

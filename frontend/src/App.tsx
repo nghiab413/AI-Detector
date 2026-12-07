@@ -50,6 +50,9 @@ const CampaignDetailPage = lazy(() =>
 const CalendarPage = lazy(() =>
   import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })),
 );
+const DocumentsPage = lazy(() =>
+  import("./pages/DocumentsPage").then((m) => ({ default: m.DocumentsPage })),
+);
 const UploadPage = lazy(() =>
   import("./pages/UploadPage").then((m) => ({ default: m.UploadPage })),
 );
@@ -188,7 +191,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="document:read" showForbiddenPage>
-                  <PhasePlaceholder titleKey="phases.documents" phaseHint="Phase 7" />
+                  <DocumentsPage />
                 </RoleGate>
               </ProtectedRoute>
             }
