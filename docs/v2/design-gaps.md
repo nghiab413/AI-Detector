@@ -1,6 +1,6 @@
 # Design Gaps — Google Stitch vs Backend API (AIDetector v2)
 
-Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DETECTOR`) yêu cầu UI/luồng dữ liệu nhưng backend hiện còn chờ theo lộ trình Phase 6+ trong `AGENTS.md` (không tự bịa API; giao diện hiển thị trạng thái minh bạch). Các hạng mục thuộc **Phase 3, Phase 4 & Phase 5** đã được nối API thật đầy đủ.
+Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DETECTOR`) yêu cầu UI/luồng dữ liệu nhưng backend hiện còn chờ theo lộ trình Phase 8+ trong `AGENTS.md` (không tự bịa API; giao diện hiển thị trạng thái minh bạch). Các hạng mục thuộc **Phase 3, Phase 4, Phase 5, Phase 6 & Phase 7** đã được nối API thật đầy đủ.
 
 ## 1. Nhóm S01 — Authentication
 
@@ -41,5 +41,14 @@ Tài liệu này ghi nhận các điểm mà thiết kế Google Stitch (`AI DET
 |---|---|---|---|
 | `S04 - Danh sách Đợt thu nhận` (`CampaignsPage`) | Bảng đợt thu nhận lọc theo Workspace/Trạng thái đồng bộ URL (`?workspace=&status=`), ngưỡng AI/Tương đồng, Auto-scan | **Đã nối API (Phase 6)**: `GET/POST /api/v1/workspaces/{ws_id}/campaigns` (lọc hiển thị `draft/archived` theo vai trò RBAC) | Hoàn thành Phase 6. |
 | `S04 - Wizard 4 bước & Chi tiết` (`CampaignWizardModal`, `CampaignDetailPage`) | Stepper 4 bước + Tóm tắt cấu hình trực tiếp + Chuyển trạng thái (`draft`→`open`→`closed`→`archived`) | **Đã nối API (Phase 6)**: `GET/PATCH /workspaces/{ws_id}/campaigns/{cid}` + kiểm tra `max_upload_size_mb` hệ thống | Hoàn thành Phase 6. |
-| `S04 - Thống kê bài nộp theo Đợt` (`CampaignDetailPage`) | Bảng bài nộp (`38/42`, `% gắn cờ`) trên detail đợt thu nhận | Chưa có bảng `documents` | **Phase 7**: mở khóa bảng `documents`/`document_versions` & thống kê thật theo đợt (Phase 6 trả số đếm `0` trung thực, không dùng số giả). |
+| `S04 - Thống kê bài nộp theo Đợt` (`CampaignDetailPage`) | Bảng bài nộp (`38/42`, `% gắn cờ`) trên detail đợt thu nhận | **Đã nối API (Phase 7)**: `GET /calendar/events` & `GET /workspaces/{ws_id}/campaigns/{cid}` thống kê trực tiếp từ `documents`, tab bài nộp xem trước & liên kết `/documents?campaign_id=` (`flagged_count`/`reviewed_count` mở khóa thêm ở Phase 10). | Hoàn thành Phase 7 (cập nhật cột review ở Phase 10). |
 | `S05 - Lịch Google Calendar-style` (`CalendarPage`, `MiniCalendar`, `CalendarGridViews`, `CalendarEventDetailPopover`) | 4 chế độ Tháng/Tuần/Ngày/Lịch trình, kéo thả bar/biên/cờ hạn `@dnd-kit/core`, tạo nhanh từ ô trống, xuất `.ics`, banner xung đột đồng thời + Hoàn tác | **Đã nối API (Phase 6)**: `GET /calendar/events`, `PATCH /campaigns/{cid}/schedule` (`If-Match`/`428`/`409 SCHEDULE_CONFLICT`), `GET /calendar/export.ics` + thông báo `notifications` cho Author | Hoàn thành Phase 6. |
+
+## 5. Nhóm S06 — Quản lý Tài liệu, Phiên bản, Thư mục & Thùng rác (Phase 7)
+
+| Màn hình / Thành phần | Thiết kế Stitch | Trạng thái Backend | Ghi chú / Phase xử lý |
+|---|---|---|---|
+| `S06 - Thư viện Tài liệu Lưới & Danh sách` (`DocumentsPage`, `FolderTreeSidebar`, `DocumentContextMenu`) | Cây thư mục ≤ 5 cấp (kiểm tra vòng lặp CTE), nhãn màu, tìm kiếm `pg_trgm`, lọc đa tiêu chí đồng bộ URL, đa chọn (Ctrl/Shift/Clipboard Copy-Cut-Paste) + `HotkeyManager` | **Đã nối API (Phase 7)**: `/workspaces/{ws_id}/{folders,tags,documents,documents/clipboard}` (che hoàn toàn `has_cross_author_duplicate` với Author/Member) | Hoàn thành Phase 7. |
+| `S06 - Hàng đợi Tải lên nhiều tệp` (`DocumentUploadQueueModal`) | Kéo thả ≤ 50 tệp (gửi lô ≤ 20, tối đa 4 PUT đồng thời lên RustFS, AbortController hủy từng tệp), kiểm tra định dạng/hạn Campaign & SHA-256 cùng tác giả vs khác tác giả | **Đã nối API (Phase 7)**: `POST /documents/upload-init`, `POST /documents/{id}/versions/complete`, worker `validate_document_version_job` (`analysis` queue) | Polling ngắn trạng thái `pending/uploaded`; SSE `/events/stream` mở khóa ở Phase 8. |
+| `S06 - Lịch sử Phiên bản` (`DocumentVersionsDrawer`) | Lịch sử v1..vN, SHA-256 (nút sao chép), pHash/dHash, word_count, tải xuống presigned ≤ 2 phút, nộp phiên bản mới (chặn khi `is_final=true`) | **Đã nối API (Phase 7)**: `GET/POST /documents/{id}/versions`, `GET .../download` (khóa `FOR UPDATE` monotonic `version_no`) | Hoàn thành Phase 7. |
+| `S06 - Thùng rác & Xóa vĩnh viễn` (`TrashPanel`) | Đếm ngược 30 ngày (`purge_after`), Khôi phục (kể cả khi thư mục gốc đã xóa), Xác nhận `alertdialog` xóa vĩnh viễn + Cron dọn rác S3 | **Đã nối API (Phase 7)**: `/workspaces/{ws_id}/trash*` + `run_trash_purge_job` | Hoàn thành Phase 7. |
