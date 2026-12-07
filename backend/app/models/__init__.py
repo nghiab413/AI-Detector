@@ -13,7 +13,7 @@ from app.models.file import FileRecord
 from app.models.oauth_identity import OAuthIdentity
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
-from app.models.workspace import Workspace, WorkspaceMember
+from app.models.workspace import Workspace, WorkspaceInvite, WorkspaceMember
 
 __all__ = [
     "Analysis",
@@ -30,5 +30,6 @@ __all__ = [
     "SystemSetting",
     "User",
     "Workspace",
+    "WorkspaceInvite",
     "WorkspaceMember",
 ]

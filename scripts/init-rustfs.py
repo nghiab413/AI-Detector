@@ -85,6 +85,10 @@ def _app_credentials_work(app_access: str, app_secret: str) -> bool:
     s3 = _make_s3_client(app_access, app_secret)
     try:
         s3.list_objects_v2(Bucket=BUCKET, Prefix="users/", MaxKeys=1)  # type: ignore[attr-defined]
+        s3.list_objects_v2(Bucket=BUCKET, Prefix="workspaces/", MaxKeys=1)  # type: ignore[attr-defined]
+        probe_key = "workspaces/_healthcheck/probe"
+        s3.put_object(Bucket=BUCKET, Key=probe_key, Body=b"ok")  # type: ignore[attr-defined]
+        s3.delete_object(Bucket=BUCKET, Key=probe_key)  # type: ignore[attr-defined]
         return True
     except ClientError:
         return False
@@ -126,17 +130,20 @@ def _ensure_least_privilege_account(
         "Version": "2012-10-17",
         "Statement": [
             {
-                "Sid": "ListOwnUsersPrefixOnly",
+                "Sid": "ListScopedPrefixesOnly",
                 "Effect": "Allow",
                 "Action": ["s3:ListBucket"],
                 "Resource": [f"arn:aws:s3:::{BUCKET}"],
-                "Condition": {"StringLike": {"s3:prefix": ["users/*"]}},
+                "Condition": {"StringLike": {"s3:prefix": ["users/*", "workspaces/*"]}},
             },
             {
-                "Sid": "ObjectRWUploadsUsersPrefixOnly",
+                "Sid": "ObjectRWUploadsScopedPrefixesOnly",
                 "Effect": "Allow",
                 "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-                "Resource": [f"arn:aws:s3:::{BUCKET}/users/*"],
+                "Resource": [
+                    f"arn:aws:s3:::{BUCKET}/users/*",
+                    f"arn:aws:s3:::{BUCKET}/workspaces/*",
+                ],
             },
         ],
     }
@@ -147,26 +154,65 @@ def _ensure_least_privilege_account(
             "accessKey": app_access,
             "secretKey": app_secret,
             "name": "aidetector-backend-app",
-            "description": "Least-privilege uploads/users/* service account",
+            "description": "Least-privilege uploads/users/* & workspaces/* service account",
             "policy": json.dumps(policy_doc),
         }
     ).encode("utf-8")
 
-    for admin_path in (
-        "/rustfs/admin/v3/add-service-account",
-        "/minio/admin/v3/add-service-account",
+    update_payload = json.dumps(
+        {
+            "newSecretKey": app_secret,
+            "newName": "aidetector-backend-app",
+            "newDescription": "Least-privilege uploads/users/* & workspaces/* service account",
+            "newPolicy": json.dumps(policy_doc),
+        }
+    ).encode("utf-8")
+
+    succeeded = False
+    for method, admin_path, req_body in (
+        ("POST", f"/rustfs/admin/v3/update-service-account?accessKey={app_access}", update_payload),
+        ("PUT", "/rustfs/admin/v3/add-service-account", payload),
+        ("PUT", "/minio/admin/v3/add-service-account", payload),
     ):
         resp = _signed_admin_request(
-            method="PUT",
+            method=method,
             path=admin_path,
             root_access=root_access,
             root_secret=root_secret,
-            body=payload,
+            body=req_body,
         )
         if resp.status_code in (200, 201, 204):
-            print(f"[rustfs-init] Created least-privilege service account via {admin_path}.")
+            print(f"[rustfs-init] Applied least-privilege service account via {method} {admin_path}.")
+            succeeded = True
             break
         print(f"[rustfs-init] Attempt {admin_path} returned {resp.status_code}: {resp.text[:200]}")
+
+    if not succeeded or not _app_credentials_work(app_access, app_secret):
+        # Fallback: delete old service account & re-create cleanly with updated policy.
+        for del_path in (
+            f"/rustfs/admin/v3/delete-service-account?accessKey={app_access}",
+            f"/minio/admin/v3/delete-service-account?accessKey={app_access}",
+        ):
+            _signed_admin_request(
+                method="DELETE",
+                path=del_path,
+                root_access=root_access,
+                root_secret=root_secret,
+                body=b"",
+            )
+        for add_path in (
+            "/rustfs/admin/v3/add-service-account",
+            "/minio/admin/v3/add-service-account",
+        ):
+            r_add = _signed_admin_request(
+                method="PUT",
+                path=add_path,
+                root_access=root_access,
+                root_secret=root_secret,
+                body=payload,
+            )
+            if r_add.status_code in (200, 201, 204):
+                break
 
     if not _app_credentials_work(app_access, app_secret):
         raise RuntimeError(

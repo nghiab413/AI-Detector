@@ -93,6 +93,13 @@ class Settings(BaseSettings):
     password_reset_ttl_minutes: int = Field(default=15, ge=5, le=60)
     avatar_max_bytes: int = Field(default=2_097_152, ge=10_240, le=5_242_880)
 
+    # Workspaces & Invites (Phase 5)
+    workspace_invite_email_ttl_days: int = Field(default=7, ge=1, le=30)
+    workspace_invite_code_default_ttl_hours: int = Field(default=168, ge=1, le=720)
+    workspace_invite_accept_limit: int = Field(default=10, ge=1, le=200)
+    workspace_invite_accept_window_seconds: int = Field(default=900, ge=60, le=86400)
+    workspace_cover_max_bytes: int = Field(default=2_097_152, ge=10_240, le=5_242_880)
+
     # OAuth 2.0 PKCE (Google OIDC & Facebook Graph — optional in dev, backend-only secrets)
     oauth_google_client_id: str | None = None
     oauth_google_client_secret: SecretStr | None = None
