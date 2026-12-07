@@ -56,6 +56,13 @@
     "OAUTH_LINK_REQUIRED": "An account with this email already exists. Sign in first and link this provider in Settings.",
     "OAUTH_PROVIDER_DISABLED": "Sign-in with this provider is not enabled.",
     "OAUTH_UPSTREAM_FAILED": "Could not verify identity with the external provider. Please try again.",
+    "EMAIL_VERIFICATION_REQUIRED": "Please verify your email address before creating a workspace.",
+    "WORKSPACE_SLUG_CONFLICT": "This workspace slug is already in use.",
+    "LAST_OWNER_CANNOT_LEAVE": "Cannot remove, leave, or demote the sole remaining workspace owner.",
+    "INVITE_EXHAUSTED_OR_EXPIRED": "Invitation code or link is invalid, expired, revoked, or exhausted.",
+    "INVITE_EMAIL_MISMATCH": "This email invitation was sent to a different email address.",
+    "ALREADY_WORKSPACE_MEMBER": "You are already a member of this workspace.",
+    "INVALID_COVER_FILE": "Cover image is invalid or exceeds the 2 MB limit.",
     "VALIDATION_ERROR": "Submitted input is invalid.",
     "INTERNAL_ERROR": "An internal server error occurred. Please try again."
   }

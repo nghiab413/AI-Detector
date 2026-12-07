@@ -7,6 +7,8 @@ import type { ZodType } from "zod";
 import i18n, { getActiveLocale, syncLocaleFromUser } from "../i18n";
 import { translateErrorCode } from "../i18n/vi";
 import {
+  type AcceptInviteResponse,
+  AcceptInviteResponseSchema,
   type AcceptedMessageResponse,
   AcceptedMessageResponseSchema,
   type ActiveSessionsResponse,
@@ -26,6 +28,7 @@ import {
   FileDownloadUrlResponseSchema,
   type FileOut,
   FileOutSchema,
+  type InviteType,
   type LinkedOAuthAccountsResponse,
   LinkedOAuthAccountsResponseSchema,
   type LoginStatsOut,
@@ -39,6 +42,8 @@ import {
   PaginatedFilesSchema,
   type PaginatedLoginActivity,
   PaginatedLoginActivitySchema,
+  type PaginatedWorkspaceMembers,
+  PaginatedWorkspaceMembersSchema,
   type PresignUploadResponse,
   PresignUploadResponseSchema,
   type ProfileOut,
@@ -47,6 +52,20 @@ import {
   RegisterResponseSchema,
   type UserPublic,
   UserPublicSchema,
+  type WorkspaceCoverInitResponse,
+  WorkspaceCoverInitResponseSchema,
+  type WorkspaceInviteListResponse,
+  WorkspaceInviteListResponseSchema,
+  type WorkspaceInviteOut,
+  WorkspaceInviteOutSchema,
+  type WorkspaceListResponse,
+  WorkspaceListResponseSchema,
+  type WorkspaceMemberOut,
+  WorkspaceMemberOutSchema,
+  type WorkspaceRole,
+  type WorkspaceSummary,
+  WorkspaceSummarySchema,
+  type WorkspaceType,
 } from "../schemas/api";
 import {
   clearAuthSession,
@@ -628,4 +647,186 @@ export async function getChatSession(sessionId: string): Promise<ChatSessionDeta
 
 export async function deleteChatSession(sessionId: string): Promise<void> {
   return apiRequest(`/chat/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }, null);
+}
+
+// --- Workspaces, Members & Invites (Phase 5) ---
+
+export async function listWorkspaces(): Promise<WorkspaceListResponse> {
+  return apiRequest("/workspaces", { method: "GET" }, WorkspaceListResponseSchema);
+}
+
+export async function createWorkspace(params: {
+  name: string;
+  slug?: string;
+  workspace_type?: WorkspaceType;
+  description?: string;
+  timezone?: string;
+}): Promise<WorkspaceSummary> {
+  return apiRequest("/workspaces", { method: "POST", body: params }, WorkspaceSummarySchema);
+}
+
+export async function getWorkspace(wsId: string): Promise<WorkspaceSummary> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}`,
+    { method: "GET" },
+    WorkspaceSummarySchema,
+  );
+}
+
+export async function updateWorkspace(
+  wsId: string,
+  params: {
+    name?: string;
+    workspace_type?: WorkspaceType;
+    description?: string | null;
+    timezone?: string;
+    allow_cross_workspace_matching?: boolean;
+    default_ai_flag_threshold?: number;
+    default_similarity_flag_threshold?: number;
+    retention_days?: number;
+  },
+): Promise<WorkspaceSummary> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}`,
+    { method: "PATCH", body: params },
+    WorkspaceSummarySchema,
+  );
+}
+
+export async function archiveWorkspace(wsId: string): Promise<void> {
+  return apiRequest(`/workspaces/${encodeURIComponent(wsId)}`, { method: "DELETE" }, null);
+}
+
+export async function initWorkspaceCoverUpload(
+  wsId: string,
+  params: { content_type: "image/jpeg" | "image/png" | "image/webp"; size_bytes: number },
+): Promise<WorkspaceCoverInitResponse> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/cover/init`,
+    { method: "POST", body: params },
+    WorkspaceCoverInitResponseSchema,
+  );
+}
+
+export async function completeWorkspaceCoverUpload(
+  wsId: string,
+  object_key: string,
+): Promise<AcceptedMessageResponse> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/cover/complete`,
+    { method: "POST", body: { object_key } },
+    AcceptedMessageResponseSchema,
+  );
+}
+
+export async function deleteWorkspaceCover(wsId: string): Promise<void> {
+  return apiRequest(`/workspaces/${encodeURIComponent(wsId)}/cover`, { method: "DELETE" }, null);
+}
+
+export async function listWorkspaceMembers(
+  wsId: string,
+  params?: { role?: WorkspaceRole; q?: string; limit?: number; offset?: number },
+): Promise<PaginatedWorkspaceMembers> {
+  const qs = new URLSearchParams();
+  if (params?.role) qs.set("role", params.role);
+  if (params?.q) qs.set("q", params.q);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/members${suffix}`,
+    { method: "GET" },
+    PaginatedWorkspaceMembersSchema,
+  );
+}
+
+export async function updateWorkspaceMemberRole(
+  wsId: string,
+  uid: string,
+  role: WorkspaceRole,
+): Promise<WorkspaceMemberOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/members/${encodeURIComponent(uid)}`,
+    { method: "PATCH", body: { role } },
+    WorkspaceMemberOutSchema,
+  );
+}
+
+export async function removeWorkspaceMember(wsId: string, uid: string): Promise<void> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/members/${encodeURIComponent(uid)}`,
+    { method: "DELETE" },
+    null,
+  );
+}
+
+export async function leaveWorkspace(wsId: string): Promise<void> {
+  return apiRequest(`/workspaces/${encodeURIComponent(wsId)}/leave`, { method: "POST" }, null);
+}
+
+export async function transferWorkspaceOwnership(
+  wsId: string,
+  target_user_id: string,
+): Promise<WorkspaceMemberOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/transfer-ownership`,
+    { method: "POST", body: { target_user_id } },
+    WorkspaceMemberOutSchema,
+  );
+}
+
+export async function listWorkspaceInvites(
+  wsId: string,
+  includeInactive = false,
+): Promise<WorkspaceInviteListResponse> {
+  const qs = includeInactive ? "?include_inactive=true" : "";
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/invites${qs}`,
+    { method: "GET" },
+    WorkspaceInviteListResponseSchema,
+  );
+}
+
+export async function createWorkspaceInvite(
+  wsId: string,
+  params: {
+    invite_type: InviteType;
+    target_email?: string;
+    role: WorkspaceRole;
+    max_uses?: number;
+    expires_in_hours?: number;
+    revoke_existing_codes?: boolean;
+  },
+): Promise<WorkspaceInviteOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/invites`,
+    { method: "POST", body: params },
+    WorkspaceInviteOutSchema,
+  );
+}
+
+export async function rotateWorkspaceInviteCode(
+  wsId: string,
+  inviteId: string,
+): Promise<WorkspaceInviteOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/invites/${encodeURIComponent(inviteId)}/rotate`,
+    { method: "POST" },
+    WorkspaceInviteOutSchema,
+  );
+}
+
+export async function revokeWorkspaceInvite(wsId: string, inviteId: string): Promise<void> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/invites/${encodeURIComponent(inviteId)}`,
+    { method: "DELETE" },
+    null,
+  );
+}
+
+export async function acceptWorkspaceInvite(params: {
+  token?: string;
+  code?: string;
+}): Promise<AcceptInviteResponse> {
+  return apiRequest("/invites/accept", { method: "POST", body: params }, AcceptInviteResponseSchema);
 }

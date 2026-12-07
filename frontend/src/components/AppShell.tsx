@@ -40,6 +40,7 @@ interface NavItem {
   to: string;
   labelKey:
     | "nav.dashboard"
+    | "nav.workspaces"
     | "nav.upload"
     | "nav.calendar"
     | "nav.documents"
@@ -60,6 +61,7 @@ interface AdminNavItem {
 
 const PRIMARY_NAV: readonly NavItem[] = [
   { to: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
+  { to: "/workspaces", labelKey: "nav.workspaces", icon: Users, permission: "workspace:list" },
   { to: "/upload", labelKey: "nav.upload", icon: Upload, permission: "document:create" },
   { to: "/calendar", labelKey: "nav.calendar", icon: Calendar, permission: "calendar:read" },
   { to: "/documents", labelKey: "nav.documents", icon: FolderKanban, permission: "document:read" },
@@ -234,6 +236,12 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
                   ))
                 )}
               </select>
+              <Link
+                to={activeWorkspaceId ? `/workspaces/${activeWorkspaceId}` : "/workspaces"}
+                className="mt-1.5 inline-block font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
+              >
+                {t("shell.manageWorkspaces")}
+              </Link>
             </div>
           )}
 

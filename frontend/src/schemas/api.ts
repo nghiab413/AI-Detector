@@ -301,6 +301,83 @@ export const OAuthLinkStartResponseSchema = z.object({
   authorize_url: z.string().url(),
 });
 
+// --- Workspaces, Members & Invites (Phase 5) ---
+
+export const WorkspaceTypeSchema = z.enum(["class", "department", "team"]);
+export const InviteTypeSchema = z.enum(["email", "code"]);
+
+export const WorkspaceSummarySchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  slug: z.string(),
+  workspace_type: WorkspaceTypeSchema,
+  description: z.string().nullable().optional(),
+  timezone: z.string(),
+  cover_url: z.string().nullable().optional(),
+  allow_cross_workspace_matching: z.boolean(),
+  default_ai_flag_threshold: z.number().int(),
+  default_similarity_flag_threshold: z.number().int(),
+  retention_days: z.number().int(),
+  my_role: WorkspaceRoleSchema,
+  my_is_owner: z.boolean(),
+  member_count: z.number().int().nonnegative(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const WorkspaceListResponseSchema = z.object({
+  items: z.array(WorkspaceSummarySchema),
+});
+
+export const WorkspaceCoverInitResponseSchema = z.object({
+  object_key: z.string().min(1),
+  upload_url: z.string().url(),
+  method: z.literal("PUT").default("PUT"),
+  headers: z.record(z.string(), z.string()),
+  expires_at: z.string(),
+});
+
+export const WorkspaceMemberOutSchema = z.object({
+  user_id: z.string().min(1),
+  email: z.string().email(),
+  display_name: z.string().nullable().optional(),
+  avatar_url: z.string().nullable().optional(),
+  role: WorkspaceRoleSchema,
+  is_owner: z.boolean(),
+  joined_at: z.string(),
+});
+
+export const PaginatedWorkspaceMembersSchema = z.object({
+  items: z.array(WorkspaceMemberOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export const WorkspaceInviteOutSchema = z.object({
+  id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  invite_type: InviteTypeSchema,
+  target_email: z.string().nullable().optional(),
+  code_hint: z.string().nullable().optional(),
+  role: WorkspaceRoleSchema,
+  max_uses: z.number().int().positive(),
+  use_count: z.number().int().nonnegative(),
+  expires_at: z.string(),
+  revoked_at: z.string().nullable().optional(),
+  created_at: z.string(),
+  invite_code: z.string().nullable().optional(),
+});
+
+export const WorkspaceInviteListResponseSchema = z.object({
+  items: z.array(WorkspaceInviteOutSchema),
+});
+
+export const AcceptInviteResponseSchema = z.object({
+  workspace: WorkspaceSummarySchema,
+  joined_role: WorkspaceRoleSchema,
+});
+
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 export type UserPublic = z.infer<typeof UserPublicSchema>;
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
@@ -339,3 +416,13 @@ export type OAuthProviderName = z.infer<typeof OAuthProviderSchema>;
 export type OAuthIdentityOut = z.infer<typeof OAuthIdentityOutSchema>;
 export type LinkedOAuthAccountsResponse = z.infer<typeof LinkedOAuthAccountsResponseSchema>;
 export type OAuthLinkStartResponse = z.infer<typeof OAuthLinkStartResponseSchema>;
+export type WorkspaceType = z.infer<typeof WorkspaceTypeSchema>;
+export type InviteType = z.infer<typeof InviteTypeSchema>;
+export type WorkspaceSummary = z.infer<typeof WorkspaceSummarySchema>;
+export type WorkspaceListResponse = z.infer<typeof WorkspaceListResponseSchema>;
+export type WorkspaceCoverInitResponse = z.infer<typeof WorkspaceCoverInitResponseSchema>;
+export type WorkspaceMemberOut = z.infer<typeof WorkspaceMemberOutSchema>;
+export type PaginatedWorkspaceMembers = z.infer<typeof PaginatedWorkspaceMembersSchema>;
+export type WorkspaceInviteOut = z.infer<typeof WorkspaceInviteOutSchema>;
+export type WorkspaceInviteListResponse = z.infer<typeof WorkspaceInviteListResponseSchema>;
+export type AcceptInviteResponse = z.infer<typeof AcceptInviteResponseSchema>;

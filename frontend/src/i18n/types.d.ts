@@ -5,6 +5,7 @@ import type viDashboard from "./locales/vi/dashboard.json";
 import type viErrors from "./locales/vi/errors.json";
 import type viProfile from "./locales/vi/profile.json";
 import type viUpload from "./locales/vi/upload.json";
+import type viWorkspace from "./locales/vi/workspace.json";
 
 declare module "i18next" {
   interface CustomTypeOptions {
@@ -17,6 +18,7 @@ declare module "i18next" {
       dashboard: typeof viDashboard;
       upload: typeof viUpload;
       errors: typeof viErrors;
+      workspace: typeof viWorkspace;
     };
   }
 }

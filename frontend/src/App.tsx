@@ -32,6 +32,15 @@ const OAuthCallbackPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
+const WorkspacesPage = lazy(() =>
+  import("./pages/WorkspacesPage").then((m) => ({ default: m.WorkspacesPage })),
+);
+const WorkspaceDetailPage = lazy(() =>
+  import("./pages/WorkspaceDetailPage").then((m) => ({ default: m.WorkspaceDetailPage })),
+);
+const AcceptInvitePage = lazy(() =>
+  import("./pages/AcceptInvitePage").then((m) => ({ default: m.AcceptInvitePage })),
+);
 const UploadPage = lazy(() =>
   import("./pages/UploadPage").then((m) => ({ default: m.UploadPage })),
 );
@@ -99,6 +108,23 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/workspaces"
+            element={
+              <ProtectedRoute>
+                <WorkspacesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/workspaces/accept-invite" element={<AcceptInvitePage />} />
+          <Route
+            path="/workspaces/:wsId"
+            element={
+              <ProtectedRoute>
+                <WorkspaceDetailPage />
               </ProtectedRoute>
             }
           />

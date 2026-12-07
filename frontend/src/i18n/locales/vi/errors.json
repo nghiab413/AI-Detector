@@ -56,6 +56,13 @@
     "OAUTH_LINK_REQUIRED": "Email này đã có tài khoản từ trước. Vui lòng đăng nhập bằng phương thức cũ và liên kết trong Cài đặt.",
     "OAUTH_PROVIDER_DISABLED": "Đăng nhập qua nhà cung cấp này hiện chưa được cấu hình.",
     "OAUTH_UPSTREAM_FAILED": "Không thể xác thực với nhà cung cấp đăng nhập. Vui lòng thử lại.",
+    "EMAIL_VERIFICATION_REQUIRED": "Vui lòng xác minh địa chỉ email trước khi tạo Workspace.",
+    "WORKSPACE_SLUG_CONFLICT": "Slug định danh của Workspace đã được sử dụng.",
+    "LAST_OWNER_CANNOT_LEAVE": "Không thể xóa, tự rời hoặc hạ quyền chủ sở hữu cuối cùng của Workspace.",
+    "INVITE_EXHAUSTED_OR_EXPIRED": "Mã mời hoặc liên kết mời không hợp lệ, đã hết hạn hoặc hết lượt.",
+    "INVITE_EMAIL_MISMATCH": "Lời mời email này chỉ áp dụng cho địa chỉ email được mời.",
+    "ALREADY_WORKSPACE_MEMBER": "Bạn đã là thành viên của Workspace này.",
+    "INVALID_COVER_FILE": "Ảnh bìa không hợp lệ hoặc vượt quá giới hạn 2 MB.",
     "VALIDATION_ERROR": "Dữ liệu đầu vào không hợp lệ.",
     "INTERNAL_ERROR": "Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại."
   }

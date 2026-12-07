@@ -16,6 +16,7 @@ export type Permission =
   | "workspace:read"
   | "workspace:update"
   | "workspace:delete"
+  | "workspace:owner_transfer"
   | "member:read"
   | "member:invite"
   | "member:manage"
@@ -127,7 +128,11 @@ const REVIEWER_PERMS = new Set<Permission>([
   "analytics:workspace:read",
 ]);
 
-const OWNER_PERMS = new Set<Permission>([...REVIEWER_PERMS, "workspace:delete"]);
+const OWNER_PERMS = new Set<Permission>([
+  ...REVIEWER_PERMS,
+  "workspace:delete",
+  "workspace:owner_transfer",
+]);
 
 const AUTHOR_PERMS = new Set<Permission>([
   "workspace:read",

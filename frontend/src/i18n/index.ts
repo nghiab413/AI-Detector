@@ -15,6 +15,7 @@ import enDashboard from "./locales/en/dashboard.json";
 import enErrors from "./locales/en/errors.json";
 import enProfile from "./locales/en/profile.json";
 import enUpload from "./locales/en/upload.json";
+import enWorkspace from "./locales/en/workspace.json";
 import viAnalysis from "./locales/vi/analysis.json";
 import viAuth from "./locales/vi/auth.json";
 import viCommon from "./locales/vi/common.json";
@@ -22,6 +23,7 @@ import viDashboard from "./locales/vi/dashboard.json";
 import viErrors from "./locales/vi/errors.json";
 import viProfile from "./locales/vi/profile.json";
 import viUpload from "./locales/vi/upload.json";
+import viWorkspace from "./locales/vi/workspace.json";
 
 export const SUPPORTED_LOCALES = ["vi", "en"] as const;
 const LOCALE_STORAGE_KEY = "aidetector_locale";
@@ -75,6 +77,7 @@ const resources = {
     dashboard: viDashboard,
     upload: viUpload,
     errors: viErrors,
+    workspace: viWorkspace,
   },
   en: {
     common: enCommon,
@@ -84,6 +87,7 @@ const resources = {
     dashboard: enDashboard,
     upload: enUpload,
     errors: enErrors,
+    workspace: enWorkspace,
   },
 } as const;
 
@@ -92,7 +96,7 @@ void i18n.use(initReactI18next).init({
   lng: initialLocale,
   fallbackLng: "vi",
   defaultNS: "common",
-  ns: ["common", "auth", "profile", "analysis", "dashboard", "upload", "errors"],
+  ns: ["common", "auth", "profile", "analysis", "dashboard", "upload", "errors", "workspace"],
   interpolation: {
     escapeValue: true,
   },

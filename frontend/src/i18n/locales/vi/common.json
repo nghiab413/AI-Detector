@@ -9,6 +9,7 @@
   "nav": {
     "primaryLabel": "Điều hướng chính",
     "dashboard": "Tổng quan",
+    "workspaces": "Workspace",
     "upload": "Tải lên",
     "calendar": "Lịch",
     "documents": "Tài liệu",
@@ -34,6 +35,7 @@
     "expandSidebar": "Mở rộng thanh bên",
     "collapseSidebar": "Thu gọn thanh bên",
     "workspaceLabel": "Workspace",
+    "manageWorkspaces": "Quản lý Workspace",
     "selectWorkspace": "Chọn workspace",
     "personalWorkspace": "Không gian cá nhân",
     "searchAria": "Tìm kiếm nhanh",

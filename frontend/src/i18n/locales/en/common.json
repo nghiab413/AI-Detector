@@ -9,6 +9,7 @@
   "nav": {
     "primaryLabel": "Primary navigation",
     "dashboard": "Overview",
+    "workspaces": "Workspaces",
     "upload": "Upload",
     "calendar": "Calendar",
     "documents": "Documents",
@@ -34,6 +35,7 @@
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
     "workspaceLabel": "Workspace",
+    "manageWorkspaces": "Manage workspaces",
     "selectWorkspace": "Select workspace",
     "personalWorkspace": "Personal workspace",
     "searchAria": "Quick search",
