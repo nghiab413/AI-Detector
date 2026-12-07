@@ -9,6 +9,7 @@ import {
   Edit3,
   FolderInput,
   History,
+  ScanSearch,
   Scissors,
   Tag,
   Trash2,
@@ -21,9 +22,11 @@ interface DocumentContextMenuProps {
   document: DocumentOut;
   canUpdate: boolean;
   canDelete: boolean;
+  canScan?: boolean;
   onClose: () => void;
   onOpenVersions: (doc: DocumentOut) => void;
   onDownloadCurrent: (doc: DocumentOut) => void;
+  onScanNow?: (doc: DocumentOut) => void;
   onCopy: (doc: DocumentOut) => void;
   onCut: (doc: DocumentOut) => void;
   onRename: (doc: DocumentOut) => void;
@@ -36,9 +39,11 @@ export function DocumentContextMenu({
   document,
   canUpdate,
   canDelete,
+  canScan = false,
   onClose,
   onOpenVersions,
   onDownloadCurrent,
+  onScanNow,
   onCopy,
   onCut,
   onRename,
@@ -46,7 +51,7 @@ export function DocumentContextMenu({
   onManageTags,
   onTrash,
 }: DocumentContextMenuProps): ReactNode {
-  const { t } = useTranslation(["documents"]);
+  const { t } = useTranslation(["documents", "notifications"]);
 
   const runAndClose = (fn: () => void): void => {
     onClose();
@@ -80,6 +85,22 @@ export function DocumentContextMenu({
           <span>{t("actions.download", { ns: "documents" })}</span>
         </button>
       )}
+
+      {canScan &&
+        onScanNow &&
+        !document.is_final &&
+        document.current_version?.upload_status === "validated" &&
+        document.submission_status === "pending_review" && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => runAndClose(() => onScanNow(document))}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-body text-body-sm text-light-primary hover:bg-light-surface-container-low dark:text-dark-primary dark:hover:bg-dark-surface-container-low"
+          >
+            <ScanSearch className="h-4 w-4" aria-hidden="true" />
+            <span>{t("jobs.actions.scanNow", { ns: "notifications" })}</span>
+          </button>
+        )}
 
       {canUpdate && (
         <>

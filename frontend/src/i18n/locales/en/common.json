@@ -42,7 +42,7 @@
     "searchAria": "Quick search",
     "searchPlaceholder": "Search submissions, students, campaigns…",
     "jobsIndicator": "Background jobs status",
-    "jobsTitle": "Background jobs queue (SSE in Phase 8)",
+    "jobsTitle": "Background processing queue",
     "jobsIdle": "No active jobs",
     "notificationsAria": "Notifications",
     "notificationsTitle": "Notification center",

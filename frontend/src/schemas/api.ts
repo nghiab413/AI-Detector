@@ -581,6 +581,98 @@ export const TrashListResponseSchema = z.object({
   retention_days: z.number().int().positive(),
 });
 
+/* --- Phase 8: Jobs, Realtime SSE & Notifications --- */
+
+export const JobQueueSchema = z.enum(["analysis", "default"]);
+export const JobStatusSchema = z.enum(["queued", "running", "completed", "failed", "cancelled"]);
+
+export const JobOutSchema = z.object({
+  id: z.string().min(1),
+  queue_name: JobQueueSchema,
+  job_type: z.string(),
+  workspace_id: z.string().nullable(),
+  created_by: z.string().min(1),
+  resource_type: z.string(),
+  resource_id: z.string().nullable(),
+  status: JobStatusSchema,
+  progress: z.number().int().min(0).max(100),
+  attempts: z.number().int().nonnegative(),
+  max_attempts: z.number().int().positive(),
+  dead_lettered: z.boolean(),
+  cancel_requested: z.boolean(),
+  error_code: z.string().nullable().optional().transform((v) => v ?? null),
+  error_message: z.string().nullable().optional().transform((v) => v ?? null),
+  payload_json: z.record(z.string(), z.unknown()).default({}),
+  result_json: z.record(z.string(), z.unknown()).nullable().optional().transform((v) => v ?? null),
+  next_retry_at: z.string().nullable().optional().transform((v) => v ?? null),
+  started_at: z.string().nullable().optional().transform((v) => v ?? null),
+  finished_at: z.string().nullable().optional().transform((v) => v ?? null),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const PaginatedJobsSchema = z.object({
+  items: z.array(JobOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export const JobActionResponseSchema = z.object({
+  job: JobOutSchema,
+  message: z.string(),
+});
+
+export const ManualScanTriggerOutSchema = z.object({
+  job: JobOutSchema,
+  document_id: z.string().min(1),
+  version_id: z.string().min(1),
+});
+
+export const EmailModeSchema = z.enum(["immediate", "daily_digest", "off"]);
+
+export const NotificationOutSchema = z.object({
+  id: z.string().min(1),
+  user_id: z.string().min(1),
+  workspace_id: z.string().nullable(),
+  event_type: z.string(),
+  title: z.string(),
+  body: z.string(),
+  link_path: z.string().nullable(),
+  metadata_json: z.record(z.string(), z.unknown()).default({}),
+  read_at: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export const PaginatedNotificationsSchema = z.object({
+  items: z.array(NotificationOutSchema),
+  total: z.number().int().nonnegative(),
+  unread_count: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export const MarkNotificationReadOutSchema = z.object({
+  notification: NotificationOutSchema,
+  unread_count: z.number().int().nonnegative(),
+});
+
+export const ReadAllNotificationsOutSchema = z.object({
+  updated_count: z.number().int().nonnegative(),
+  unread_count: z.number().int().nonnegative(),
+});
+
+export const NotificationPrefsOutSchema = z.object({
+  email_mode: EmailModeSchema,
+  analysis_completed: z.boolean(),
+  review_decided: z.boolean(),
+  submission_flagged: z.boolean(),
+  campaign_schedule: z.boolean(),
+  invites: z.boolean(),
+  large_document: z.boolean(),
+  security_alerts: z.literal(true),
+});
+
 export const CalendarEventOutSchema = z.object({
   id: z.string().min(1),
   workspace_id: z.string().min(1),
@@ -680,3 +772,15 @@ export type PaginatedDocuments = z.infer<typeof PaginatedDocumentsSchema>;
 export type ClipboardItemSnapshot = z.infer<typeof ClipboardItemSnapshotSchema>;
 export type ClipboardResultOut = z.infer<typeof ClipboardResultOutSchema>;
 export type TrashListResponse = z.infer<typeof TrashListResponseSchema>;
+export type JobQueue = z.infer<typeof JobQueueSchema>;
+export type JobStatus = z.infer<typeof JobStatusSchema>;
+export type JobOut = z.infer<typeof JobOutSchema>;
+export type PaginatedJobs = z.infer<typeof PaginatedJobsSchema>;
+export type JobActionResponse = z.infer<typeof JobActionResponseSchema>;
+export type ManualScanTriggerOut = z.infer<typeof ManualScanTriggerOutSchema>;
+export type EmailMode = z.infer<typeof EmailModeSchema>;
+export type NotificationOut = z.infer<typeof NotificationOutSchema>;
+export type PaginatedNotifications = z.infer<typeof PaginatedNotificationsSchema>;
+export type MarkNotificationReadOut = z.infer<typeof MarkNotificationReadOutSchema>;
+export type ReadAllNotificationsOut = z.infer<typeof ReadAllNotificationsOutSchema>;
+export type NotificationPrefsOut = z.infer<typeof NotificationPrefsOutSchema>;

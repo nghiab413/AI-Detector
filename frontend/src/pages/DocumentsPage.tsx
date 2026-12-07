@@ -40,6 +40,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useToast } from "../components/ToastProvider";
+import { useRealtime } from "../components/realtime/RealtimeContext";
 import { DocumentContextMenu } from "../components/documents/DocumentContextMenu";
 import { DocumentUploadQueueModal } from "../components/documents/DocumentUploadQueueModal";
 import { DocumentVersionsDrawer } from "../components/documents/DocumentVersionsDrawer";
@@ -63,6 +64,7 @@ import {
   purgeWorkspaceDocument,
   restoreWorkspaceDocument,
   trashWorkspaceDocument,
+  triggerDocumentManualScan,
   updateWorkspaceDocument,
   updateWorkspaceFolder,
 } from "../lib/apiClient";
@@ -114,10 +116,11 @@ function statusBadgeClass(status: SubmissionStatus): string {
 }
 
 export function DocumentsPage(): ReactNode {
-  const { t } = useTranslation(["documents", "common", "errors"]);
+  const { t } = useTranslation(["documents", "common", "errors", "notifications"]);
   const { isAuthenticated, user } = useAuth();
   const { can, memberships, activeWorkspaceId, setActiveWorkspaceId } = useCan();
   const { pushToast } = useToast();
+  const { isRealtimeLive } = useRealtime();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -265,11 +268,13 @@ export function DocumentsPage(): ReactNode {
       }),
     enabled: isAuthenticated && Boolean(wsId) && activeView !== "trash",
     refetchInterval: (q) => {
+      if (isRealtimeLive) return false;
       const list = q.state.data?.items ?? [];
       const inFlight = list.some(
         (d) =>
           d.current_version?.upload_status === "pending" ||
-          d.current_version?.upload_status === "uploaded",
+          d.current_version?.upload_status === "uploaded" ||
+          d.submission_status === "scanning",
       );
       return inFlight ? 2500 : false;
     },
@@ -473,6 +478,21 @@ export function DocumentsPage(): ReactNode {
       setRenameTarget(null);
       await invalidateDocsAndFolders();
       pushToast({ variant: "success", title: t("toasts.renamed", { ns: "documents" }) });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const canManualScan = Boolean(wsId && can("analysis:create", wsId));
+
+  const handleManualScan = async (doc: DocumentOut): Promise<void> => {
+    try {
+      await triggerDocumentManualScan(wsId, doc.id);
+      await Promise.all([
+        invalidateDocsAndFolders(),
+        queryClient.invalidateQueries({ queryKey: ["jobs"] }),
+      ]);
+      pushToast({ variant: "info", title: t("jobs.toasts.scanQueued", { ns: "notifications" }) });
     } catch (err) {
       showError(err);
     }
@@ -1202,9 +1222,11 @@ export function DocumentsPage(): ReactNode {
                             document={doc}
                             canUpdate={canModifyDoc(doc)}
                             canDelete={canTrashDoc(doc)}
+                            canScan={canManualScan}
                             onClose={() => setOpenMenuDocId(null)}
                             onOpenVersions={(d) => setVersionsDoc(d)}
                             onDownloadCurrent={(d) => void handleDownloadCurrent(d)}
+                            onScanNow={(d) => void handleManualScan(d)}
                             onCopy={(d) => handleCopy([d.id])}
                             onCut={(d) => handleCut([d.id])}
                             onRename={(d) => {
@@ -1329,9 +1351,11 @@ export function DocumentsPage(): ReactNode {
                                   document={doc}
                                   canUpdate={canModifyDoc(doc)}
                                   canDelete={canTrashDoc(doc)}
+                                  canScan={canManualScan}
                                   onClose={() => setOpenMenuDocId(null)}
                                   onOpenVersions={(d) => setVersionsDoc(d)}
                                   onDownloadCurrent={(d) => void handleDownloadCurrent(d)}
+                                  onScanNow={(d) => void handleManualScan(d)}
                                   onCopy={(d) => handleCopy([d.id])}
                                   onCut={(d) => handleCut([d.id])}
                                   onRename={(d) => {

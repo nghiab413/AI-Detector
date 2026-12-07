@@ -45,6 +45,7 @@ import {
   DocumentVersionListResponseSchema,
   type DocumentVersionOut,
   DocumentVersionOutSchema,
+  type EmailMode,
   ErrorResponseSchema,
   type FileDownloadUrlResponse,
   FileDownloadUrlResponseSchema,
@@ -55,11 +56,22 @@ import {
   type FolderOut,
   FolderOutSchema,
   type InviteType,
+  type JobActionResponse,
+  JobActionResponseSchema,
+  type JobOut,
+  JobOutSchema,
+  type JobStatus,
   type LinkedOAuthAccountsResponse,
   LinkedOAuthAccountsResponseSchema,
   type LoginStatsOut,
   LoginStatsOutSchema,
+  type ManualScanTriggerOut,
+  ManualScanTriggerOutSchema,
+  type MarkNotificationReadOut,
+  MarkNotificationReadOutSchema,
   type MediaKind,
+  type NotificationPrefsOut,
+  NotificationPrefsOutSchema,
   type OAuthLinkStartResponse,
   OAuthLinkStartResponseSchema,
   type OAuthProviderName,
@@ -71,14 +83,20 @@ import {
   PaginatedDocumentsSchema,
   type PaginatedFiles,
   PaginatedFilesSchema,
+  type PaginatedJobs,
+  PaginatedJobsSchema,
   type PaginatedLoginActivity,
   PaginatedLoginActivitySchema,
+  type PaginatedNotifications,
+  PaginatedNotificationsSchema,
   type PaginatedWorkspaceMembers,
   PaginatedWorkspaceMembersSchema,
   type PresignUploadResponse,
   PresignUploadResponseSchema,
   type ProfileOut,
   ProfileOutSchema,
+  type ReadAllNotificationsOut,
+  ReadAllNotificationsOutSchema,
   type RegisterResponse,
   RegisterResponseSchema,
   type SubmissionStatus,
@@ -1275,5 +1293,108 @@ export async function purgeWorkspaceDocument(wsId: string, docId: string): Promi
     `/workspaces/${encodeURIComponent(wsId)}/trash/${encodeURIComponent(docId)}/purge`,
     { method: "DELETE" },
     null,
+  );
+}
+
+/* --- Phase 8: Background Jobs, Manual Scan & Notifications --- */
+
+export async function listJobs(params?: {
+  ids?: string[];
+  status?: JobStatus;
+  workspace_id?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PaginatedJobs> {
+  const qs = new URLSearchParams();
+  if (params?.ids && params.ids.length > 0) {
+    for (const id of params.ids) qs.append("ids", id);
+  }
+  if (params?.status) qs.set("status", params.status);
+  if (params?.workspace_id) qs.set("workspace_id", params.workspace_id);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(`/jobs${suffix}`, { method: "GET" }, PaginatedJobsSchema);
+}
+
+export async function getJob(jobId: string): Promise<JobOut> {
+  return apiRequest(`/jobs/${encodeURIComponent(jobId)}`, { method: "GET" }, JobOutSchema);
+}
+
+export async function cancelJob(jobId: string): Promise<JobActionResponse> {
+  return apiRequest(
+    `/jobs/${encodeURIComponent(jobId)}/cancel`,
+    { method: "POST" },
+    JobActionResponseSchema,
+  );
+}
+
+export async function retryJob(jobId: string): Promise<JobActionResponse> {
+  return apiRequest(
+    `/jobs/${encodeURIComponent(jobId)}/retry`,
+    { method: "POST" },
+    JobActionResponseSchema,
+  );
+}
+
+export async function triggerDocumentManualScan(
+  wsId: string,
+  docId: string,
+): Promise<ManualScanTriggerOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}/scan`,
+    { method: "POST" },
+    ManualScanTriggerOutSchema,
+  );
+}
+
+export async function listNotifications(params?: {
+  unread_only?: boolean;
+  workspace_id?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PaginatedNotifications> {
+  const qs = new URLSearchParams();
+  if (params?.unread_only) qs.set("unread_only", "true");
+  if (params?.workspace_id) qs.set("workspace_id", params.workspace_id);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(`/notifications${suffix}`, { method: "GET" }, PaginatedNotificationsSchema);
+}
+
+export async function markNotificationRead(notifId: string): Promise<MarkNotificationReadOut> {
+  return apiRequest(
+    `/notifications/${encodeURIComponent(notifId)}/read`,
+    { method: "PATCH" },
+    MarkNotificationReadOutSchema,
+  );
+}
+
+export async function markAllNotificationsRead(workspaceId?: string): Promise<ReadAllNotificationsOut> {
+  return apiRequest(
+    "/notifications/read-all",
+    { method: "POST", body: workspaceId ? { workspace_id: workspaceId } : {} },
+    ReadAllNotificationsOutSchema,
+  );
+}
+
+export async function getNotificationPrefs(): Promise<NotificationPrefsOut> {
+  return apiRequest("/me/notifications/prefs", { method: "GET" }, NotificationPrefsOutSchema);
+}
+
+export async function updateNotificationPrefs(payload: {
+  email_mode?: EmailMode;
+  analysis_completed?: boolean;
+  review_decided?: boolean;
+  submission_flagged?: boolean;
+  campaign_schedule?: boolean;
+  invites?: boolean;
+  large_document?: boolean;
+}): Promise<NotificationPrefsOut> {
+  return apiRequest(
+    "/me/notifications/prefs",
+    { method: "PATCH", body: payload },
+    NotificationPrefsOutSchema,
   );
 }

@@ -7,7 +7,6 @@
 import {
   Activity,
   BarChart3,
-  Bell,
   Calendar,
   CheckSquare,
   ChevronLeft,
@@ -35,6 +34,9 @@ import { type Permission, useCan } from "../lib/permissions";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/useAuth";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { JobsDrawer } from "./realtime/JobsDrawer";
+import { NotificationBellPopover } from "./realtime/NotificationBellPopover";
+import { useRealtime } from "./realtime/RealtimeContext";
 import { RoleGate } from "./RoleGate";
 
 interface NavItem {
@@ -99,6 +101,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const { isAuthenticated, user } = useAuth();
   const { can, memberships, activeWorkspaceId, setActiveWorkspaceId } = useCan();
   const { theme, toggleTheme } = useTheme();
+  const { activeJobsCount, jobsDrawerOpen, setJobsDrawerOpen } = useRealtime();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -351,22 +354,23 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setJobsDrawerOpen(!jobsDrawerOpen)}
+              aria-expanded={jobsDrawerOpen}
               aria-label={t("shell.jobsIndicator")}
               title={t("shell.jobsTitle")}
-              className="inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-variant text-light-on-surface-variant transition hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
-            >
-              <Activity className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              aria-label={t("shell.notificationsAria")}
-              title={t("shell.notificationsTitle")}
               className="relative inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-variant text-light-on-surface-variant transition hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
             >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">{t("shell.noNewNotifications")}</span>
+              <Activity className="h-4 w-4" aria-hidden="true" />
+              {activeJobsCount > 0 ? (
+                <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-light-primary px-1 font-label text-label-sm leading-4 text-light-on-primary tabular-nums dark:bg-dark-primary dark:text-dark-on-primary">
+                  {activeJobsCount > 99 ? "99+" : activeJobsCount}
+                </span>
+              ) : (
+                <span className="sr-only">{t("shell.jobsIdle")}</span>
+              )}
             </button>
+
+            <NotificationBellPopover />
 
             <LanguageSwitcher />
 
@@ -410,6 +414,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
           {children}
         </main>
       </div>
+      <JobsDrawer />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import enCommon from "./locales/en/common.json";
 import enDashboard from "./locales/en/dashboard.json";
 import enDocuments from "./locales/en/documents.json";
 import enErrors from "./locales/en/errors.json";
+import enNotifications from "./locales/en/notifications.json";
 import enProfile from "./locales/en/profile.json";
 import enUpload from "./locales/en/upload.json";
 import enWorkspace from "./locales/en/workspace.json";
@@ -27,6 +28,7 @@ import viCommon from "./locales/vi/common.json";
 import viDashboard from "./locales/vi/dashboard.json";
 import viDocuments from "./locales/vi/documents.json";
 import viErrors from "./locales/vi/errors.json";
+import viNotifications from "./locales/vi/notifications.json";
 import viProfile from "./locales/vi/profile.json";
 import viUpload from "./locales/vi/upload.json";
 import viWorkspace from "./locales/vi/workspace.json";
@@ -87,6 +89,7 @@ const resources = {
     campaign: viCampaign,
     calendar: viCalendar,
     documents: viDocuments,
+    notifications: viNotifications,
   },
   en: {
     common: enCommon,
@@ -100,6 +103,7 @@ const resources = {
     campaign: enCampaign,
     calendar: enCalendar,
     documents: enDocuments,
+    notifications: enNotifications,
   },
 } as const;
 
@@ -120,6 +124,7 @@ void i18n.use(initReactI18next).init({
     "campaign",
     "calendar",
     "documents",
+    "notifications",
   ],
   interpolation: {
     escapeValue: true,

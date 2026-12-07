@@ -9,6 +9,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { RoleGate } from "./components/RoleGate";
 import { ToastProvider } from "./components/ToastProvider";
+import { RealtimeProvider } from "./components/realtime/RealtimeContext";
 import { bootstrapAuthSession } from "./lib/apiClient";
 import { ThemeProvider } from "./lib/theme";
 import { useAuth } from "./lib/useAuth";
@@ -61,6 +62,9 @@ const AnalysisDetailPage = lazy(() =>
 );
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+const NotificationsPage = lazy(() =>
+  import("./pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })),
 );
 
 function RouteSkeleton(): ReactNode {
@@ -244,6 +248,16 @@ export function AppRoutes(): ReactNode {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <RoleGate permission="notification:read" showForbiddenPage>
+                  <NotificationsPage />
+                </RoleGate>
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
@@ -270,7 +284,9 @@ export default function App(): ReactNode {
         <ThemeProvider>
           <ToastProvider>
             <BrowserRouter>
-              <AppRoutes />
+              <RealtimeProvider>
+                <AppRoutes />
+              </RealtimeProvider>
             </BrowserRouter>
           </ToastProvider>
         </ThemeProvider>

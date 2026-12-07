@@ -10,7 +10,7 @@
     "language": "Language & Region",
     "notifications": "Notifications"
   },
-  "phaseHintBanner": "Profile editing, avatar upload, password change, login analytics, and active sessions are connected to live APIs. Google/Facebook OAuth belongs to Phase 4; notification preferences to Phase 7 (see docs/v2/design-gaps.md).",
+  "phaseHintBanner": "Profile editing, avatar upload, password change, login analytics, active sessions, Google/Facebook OAuth, and notification/digest preferences are connected to live APIs.",
   "profile": {
     "avatarTitle": "Profile photo",
     "avatarHint": "JPG, PNG, or WebP ≤ 2MB · EXIF metadata is stripped automatically on upload.",
