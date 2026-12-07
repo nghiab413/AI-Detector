@@ -1,0 +1,120 @@
+{
+  "title": "Campaigns",
+  "subtitle": "Manage submission windows, file upload policies, and automatic scan thresholds.",
+  "workspaceSelector": "Select Workspace",
+  "noWorkspaces": "You are not a member of any workspace yet.",
+  "createButton": "Create campaign",
+  "searchPlaceholder": "Search campaigns...",
+  "emptyTitle": "No campaigns found",
+  "emptyHint": "Reviewers or workspace owners can create the first submission campaign.",
+  "status": {
+    "all": "All",
+    "draft": "Draft",
+    "open": "Open",
+    "closed": "Closed",
+    "archived": "Archived"
+  },
+  "table": {
+    "name": "Campaign",
+    "window": "Window & Deadline",
+    "policy": "Files & Thresholds",
+    "autoScan": "Auto-scan",
+    "status": "Status",
+    "actions": "Actions",
+    "autoScanOn": "On",
+    "autoScanOff": "Off",
+    "maxMb": "Max {{mb}} MB",
+    "maxFiles": "{{count}} files/submit",
+    "thresholds": "AI {{ai}}% · Similarity {{sim}}%",
+    "openDetail": "View detail",
+    "edit": "Edit"
+  },
+  "wizard": {
+    "createTitle": "Create new campaign",
+    "editTitle": "Edit campaign",
+    "stepProgress": "Step {{step}} of 4",
+    "steps": {
+      "info": "1. Basic Info",
+      "timing": "2. Schedule",
+      "files": "3. Files & Limits",
+      "thresholds": "4. AI & Thresholds"
+    },
+    "fields": {
+      "title": "Campaign title",
+      "titlePlaceholder": "e.g., Applied Machine Learning Midterm Essay",
+      "description": "Description & submission instructions",
+      "descriptionPlaceholder": "Formatting expectations, citation rules...",
+      "color": "Calendar accent color",
+      "startAt": "Opens at (start)",
+      "deadline": "Deadline",
+      "endAt": "Closes at (hard close)",
+      "allowLate": "Allow late submissions between deadline and hard close",
+      "timezoneNote": "Input interpreted in {{tz}}.",
+      "orderValid": "Valid: Start ≤ Deadline ≤ End",
+      "orderInvalid": "Dates must satisfy Start ≤ Deadline ≤ End",
+      "maxFileSizeMb": "Max file size (MB)",
+      "maxFiles": "Max files per submission",
+      "allowedMimes": "Allowed file formats",
+      "allowResubmission": "Allow authors to resubmit new versions",
+      "maxResubmissions": "Max resubmissions",
+      "autoScan": "Automatically enqueue AI & similarity scans on upload",
+      "aiThreshold": "AI flag threshold (%)",
+      "similarityThreshold": "Similarity flag threshold (%)",
+      "appealWindow": "Appeal window after review publication",
+      "appealDays0": "Disabled",
+      "appealDays7": "7 days",
+      "appealDays14": "14 days"
+    },
+    "mimes": {
+      "pdf": "PDF (.pdf)",
+      "docx": "Word (.docx)",
+      "jpg": "JPEG Image (.jpg)",
+      "png": "PNG Image (.png)",
+      "webp": "WebP Image (.webp)"
+    },
+    "summaryTitle": "Configuration summary",
+    "saveDraft": "Save as draft",
+    "publishOpen": "Publish (Open)",
+    "saveUpdate": "Save changes",
+    "nextStep": "Next step",
+    "prevStep": "Back",
+    "createdToast": "Campaign created.",
+    "updatedToast": "Campaign updated.",
+    "validation": {
+      "titleMin": "Title must contain at least 2 characters.",
+      "mimeRequired": "Select at least one allowed file type.",
+      "dateOrder": "Dates must satisfy Start ≤ Deadline ≤ End."
+    }
+  },
+  "detail": {
+    "backToList": "Back to Campaigns",
+    "openInCalendar": "Open in Calendar",
+    "deadlineCountdown": "Deadline: {{date}}",
+    "lateAllowed": "Late submissions accepted until {{date}}",
+    "lateDisallowed": "Strict cutoff at deadline",
+    "tabs": {
+      "policy": "Settings & Policy",
+      "submissions": "Submissions & Stats"
+    },
+    "submissionsPhase7": "Per-campaign document submissions and distribution charts will go live in Phase 7.",
+    "lifecycle": {
+      "title": "Campaign lifecycle actions",
+      "publish": "Open campaign",
+      "close": "Close campaign",
+      "reopen": "Re-open campaign",
+      "archive": "Archive permanently",
+      "archiveConfirm": "Archiving locks all policy and schedule edits permanently. Continue?",
+      "archivedNotice": "This campaign is archived and strictly read-only."
+    }
+  },
+  "colors": {
+    "indigo": "Indigo",
+    "teal": "Teal",
+    "amber": "Amber",
+    "rose": "Rose",
+    "emerald": "Emerald",
+    "sky": "Sky",
+    "violet": "Violet",
+    "slate": "Slate"
+  }
+}

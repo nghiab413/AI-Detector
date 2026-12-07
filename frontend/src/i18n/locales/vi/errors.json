@@ -63,6 +63,14 @@
     "INVITE_EMAIL_MISMATCH": "Lời mời email này chỉ áp dụng cho địa chỉ email được mời.",
     "ALREADY_WORKSPACE_MEMBER": "Bạn đã là thành viên của Workspace này.",
     "INVALID_COVER_FILE": "Ảnh bìa không hợp lệ hoặc vượt quá giới hạn 2 MB.",
+    "CALENDAR_RANGE_TOO_WIDE": "Phạm vi truy vấn lịch không được vượt quá 93 ngày.",
+    "CAMPAIGN_ARCHIVED": "Đợt thu nhận đã lưu trữ không thể chỉnh sửa.",
+    "CAMPAIGN_INVALID_TRANSITION": "Chuyển đổi trạng thái đợt thu nhận không hợp lệ.",
+    "CAMPAIGN_SCHEDULE_INVALID": "Thời gian phải thỏa mãn Bắt đầu ≤ Hạn chót ≤ Kết thúc.",
+    "CAMPAIGN_UPLOAD_LIMIT_EXCEEDED": "Dung lượng tệp tối đa vượt quá giới hạn hệ thống.",
+    "INVALID_TIMEZONE": "Múi giờ không hợp lệ.",
+    "PRECONDITION_REQUIRED": "Thiếu header If-Match (ETag) khi cập nhật lịch đồng thời.",
+    "SCHEDULE_CONFLICT": "Lịch đợt thu nhận vừa được người khác cập nhật. Dữ liệu đã đồng bộ bản mới nhất.",
     "VALIDATION_ERROR": "Dữ liệu đầu vào không hợp lệ.",
     "INTERNAL_ERROR": "Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại."
   }

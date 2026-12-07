@@ -41,6 +41,15 @@ const WorkspaceDetailPage = lazy(() =>
 const AcceptInvitePage = lazy(() =>
   import("./pages/AcceptInvitePage").then((m) => ({ default: m.AcceptInvitePage })),
 );
+const CampaignsPage = lazy(() =>
+  import("./pages/CampaignsPage").then((m) => ({ default: m.CampaignsPage })),
+);
+const CampaignDetailPage = lazy(() =>
+  import("./pages/CampaignDetailPage").then((m) => ({ default: m.CampaignDetailPage })),
+);
+const CalendarPage = lazy(() =>
+  import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })),
+);
 const UploadPage = lazy(() =>
   import("./pages/UploadPage").then((m) => ({ default: m.UploadPage })),
 );
@@ -129,6 +138,22 @@ export function AppRoutes(): ReactNode {
             }
           />
           <Route
+            path="/workspaces/:wsId/campaigns/:cid"
+            element={
+              <ProtectedRoute>
+                <CampaignDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/campaigns"
+            element={
+              <ProtectedRoute>
+                <CampaignsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/upload"
             element={
               <ProtectedRoute>
@@ -153,7 +178,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="calendar:read" showForbiddenPage>
-                  <PhasePlaceholder titleKey="phases.calendar" phaseHint="Phase 6" />
+                  <CalendarPage />
                 </RoleGate>
               </ProtectedRoute>
             }

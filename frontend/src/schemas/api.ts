@@ -378,6 +378,86 @@ export const AcceptInviteResponseSchema = z.object({
   joined_role: WorkspaceRoleSchema,
 });
 
+// --- Phase 6: Campaigns & Calendar ---
+
+export const CampaignStatusSchema = z.enum(["draft", "open", "closed", "archived"]);
+export const CampaignColorSchema = z.enum([
+  "indigo",
+  "teal",
+  "amber",
+  "rose",
+  "emerald",
+  "sky",
+  "violet",
+  "slate",
+]);
+
+export const CampaignOutSchema = z.object({
+  id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  title: z.string(),
+  description: z.string().nullable().optional(),
+  status: CampaignStatusSchema,
+  start_at: z.string(),
+  deadline: z.string(),
+  end_at: z.string(),
+  allow_late_submission: z.boolean(),
+  allowed_mime_types: z.array(z.string()),
+  max_file_size_mb: z.number().int(),
+  max_files_per_submission: z.number().int(),
+  allow_resubmission: z.boolean(),
+  max_resubmissions: z.number().int(),
+  auto_scan: z.boolean(),
+  ai_flag_threshold: z.number().int(),
+  similarity_flag_threshold: z.number().int(),
+  appeal_window_days: z.number().int(),
+  color: CampaignColorSchema,
+  version: z.number().int().positive(),
+  etag: z.string(),
+  created_by: z.string().min(1),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const PaginatedCampaignsSchema = z.object({
+  items: z.array(CampaignOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export const CampaignStatsSummarySchema = z.object({
+  total_documents: z.number().int().nonnegative(),
+  submitted_count: z.number().int().nonnegative(),
+  flagged_count: z.number().int().nonnegative(),
+  reviewed_count: z.number().int().nonnegative(),
+});
+
+export const CalendarEventOutSchema = z.object({
+  id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  workspace_name: z.string(),
+  title: z.string(),
+  status: CampaignStatusSchema,
+  color: CampaignColorSchema,
+  start_at: z.string(),
+  deadline: z.string(),
+  end_at: z.string(),
+  allow_late_submission: z.boolean(),
+  version: z.number().int().positive(),
+  etag: z.string(),
+  can_edit_schedule: z.boolean(),
+  stats: CampaignStatsSummarySchema,
+});
+
+export const CalendarEventsResponseSchema = z.object({
+  items: z.array(CalendarEventOutSchema),
+  start: z.string(),
+  end: z.string(),
+  timezone: z.string(),
+  total: z.number().int().nonnegative(),
+});
+
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 export type UserPublic = z.infer<typeof UserPublicSchema>;
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
@@ -426,3 +506,10 @@ export type PaginatedWorkspaceMembers = z.infer<typeof PaginatedWorkspaceMembers
 export type WorkspaceInviteOut = z.infer<typeof WorkspaceInviteOutSchema>;
 export type WorkspaceInviteListResponse = z.infer<typeof WorkspaceInviteListResponseSchema>;
 export type AcceptInviteResponse = z.infer<typeof AcceptInviteResponseSchema>;
+export type CampaignStatus = z.infer<typeof CampaignStatusSchema>;
+export type CampaignColor = z.infer<typeof CampaignColorSchema>;
+export type CampaignOut = z.infer<typeof CampaignOutSchema>;
+export type PaginatedCampaigns = z.infer<typeof PaginatedCampaignsSchema>;
+export type CampaignStatsSummary = z.infer<typeof CampaignStatsSummarySchema>;
+export type CalendarEventOut = z.infer<typeof CalendarEventOutSchema>;
+export type CalendarEventsResponse = z.infer<typeof CalendarEventsResponseSchema>;

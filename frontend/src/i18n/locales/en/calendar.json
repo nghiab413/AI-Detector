@@ -1,0 +1,74 @@
+{
+  "title": "Submission Calendar",
+  "today": "Today",
+  "prevPeriod": "Previous period",
+  "nextPeriod": "Next period",
+  "createButton": "Create campaign",
+  "exportIcs": "Export .ics",
+  "exportSuccess": "Downloaded calendar .ics file.",
+  "allWorkspaces": "All workspaces",
+  "allStatuses": "All statuses",
+  "timezoneLabel": "Timezone",
+  "views": {
+    "month": "Month",
+    "week": "Week",
+    "day": "Day",
+    "agenda": "Agenda"
+  },
+  "weekdaysShort": {
+    "mon": "Mon",
+    "tue": "Tue",
+    "wed": "Wed",
+    "thu": "Thu",
+    "fri": "Fri",
+    "sat": "Sat",
+    "sun": "Sun"
+  },
+  "sidebar": {
+    "visibleCampaigns": "Visible campaigns",
+    "legendTitle": "Legend",
+    "legendSpan": "Color bar = Open - close window",
+    "legendPin": "Flag pin = Submission deadline",
+    "noEvents": "No campaigns scheduled in this range."
+  },
+  "grid": {
+    "allDay": "All day",
+    "moreCount": "+{{count}} more",
+    "deadlinePrefix": "Due:",
+    "startPrefix": "Open:",
+    "endPrefix": "Close:",
+    "quickCreateSlot": "Quick create on {{date}}",
+    "readOnlyHint": "Read-only mode (your role cannot edit schedules).",
+    "dragDeadlineHint": "Drag deadline flag for {{title}}"
+  },
+  "popover": {
+    "workspace": "Workspace",
+    "window": "Submission window",
+    "deadline": "Deadline",
+    "version": "ETag version",
+    "openDetail": "Open campaign detail",
+    "editDates": "Edit schedule dates",
+    "shiftMinusDay": "-1 day",
+    "shiftPlusDay": "+1 day",
+    "applyDates": "Save schedule",
+    "startAt": "Start at",
+    "deadlineAt": "Deadline at",
+    "endAt": "End at"
+  },
+  "feedback": {
+    "scheduleSaved": "Updated schedule for \"{{title}}\".",
+    "undo": "Undo",
+    "undone": "Schedule change reverted.",
+    "conflictBanner": "Schedule for \"{{title}}\" was modified concurrently. View synced to latest server version.",
+    "reloadButton": "Reload calendar",
+    "invalidScheduleOrder": "Cannot apply move: Start ≤ Deadline ≤ End must hold.",
+    "archivedReadOnly": "Archived campaigns cannot have their schedule modified."
+  },
+  "agenda": {
+    "eventStart": "Opens",
+    "eventDeadline": "Submission deadline",
+    "eventEnd": "Hard close",
+    "empty": "No campaign events scheduled in this range."
+  },
+  "shortcutsHint": "Shortcuts: ← / → navigate · T today · M/W/D/A switch view"
+}

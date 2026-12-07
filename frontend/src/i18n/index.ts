@@ -10,6 +10,8 @@ import type { SupportedLocale } from "./formatters";
 export type { SupportedLocale };
 import enAnalysis from "./locales/en/analysis.json";
 import enAuth from "./locales/en/auth.json";
+import enCalendar from "./locales/en/calendar.json";
+import enCampaign from "./locales/en/campaign.json";
 import enCommon from "./locales/en/common.json";
 import enDashboard from "./locales/en/dashboard.json";
 import enErrors from "./locales/en/errors.json";
@@ -18,6 +20,8 @@ import enUpload from "./locales/en/upload.json";
 import enWorkspace from "./locales/en/workspace.json";
 import viAnalysis from "./locales/vi/analysis.json";
 import viAuth from "./locales/vi/auth.json";
+import viCalendar from "./locales/vi/calendar.json";
+import viCampaign from "./locales/vi/campaign.json";
 import viCommon from "./locales/vi/common.json";
 import viDashboard from "./locales/vi/dashboard.json";
 import viErrors from "./locales/vi/errors.json";
@@ -78,6 +82,8 @@ const resources = {
     upload: viUpload,
     errors: viErrors,
     workspace: viWorkspace,
+    campaign: viCampaign,
+    calendar: viCalendar,
   },
   en: {
     common: enCommon,
@@ -88,6 +94,8 @@ const resources = {
     upload: enUpload,
     errors: enErrors,
     workspace: enWorkspace,
+    campaign: enCampaign,
+    calendar: enCalendar,
   },
 } as const;
 
@@ -96,7 +104,18 @@ void i18n.use(initReactI18next).init({
   lng: initialLocale,
   fallbackLng: "vi",
   defaultNS: "common",
-  ns: ["common", "auth", "profile", "analysis", "dashboard", "upload", "errors", "workspace"],
+  ns: [
+    "common",
+    "auth",
+    "profile",
+    "analysis",
+    "dashboard",
+    "upload",
+    "errors",
+    "workspace",
+    "campaign",
+    "calendar",
+  ],
   interpolation: {
     escapeValue: true,
   },

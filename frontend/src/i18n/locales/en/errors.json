@@ -63,6 +63,14 @@
     "INVITE_EMAIL_MISMATCH": "This email invitation was sent to a different email address.",
     "ALREADY_WORKSPACE_MEMBER": "You are already a member of this workspace.",
     "INVALID_COVER_FILE": "Cover image is invalid or exceeds the 2 MB limit.",
+    "CALENDAR_RANGE_TOO_WIDE": "Calendar query range cannot exceed 93 days.",
+    "CAMPAIGN_ARCHIVED": "Archived campaigns cannot be modified.",
+    "CAMPAIGN_INVALID_TRANSITION": "Invalid campaign status transition.",
+    "CAMPAIGN_SCHEDULE_INVALID": "Campaign dates must satisfy Start ≤ Deadline ≤ End.",
+    "CAMPAIGN_UPLOAD_LIMIT_EXCEEDED": "Campaign maximum file size exceeds the system upload limit.",
+    "INVALID_TIMEZONE": "Invalid IANA timezone.",
+    "PRECONDITION_REQUIRED": "Missing If-Match (ETag) header for concurrent schedule update.",
+    "SCHEDULE_CONFLICT": "Campaign schedule was modified concurrently. View synced to latest version.",
     "VALIDATION_ERROR": "Submitted input is invalid.",
     "INTERNAL_ERROR": "An internal server error occurred. Please try again."
   }

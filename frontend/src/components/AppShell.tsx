@@ -12,6 +12,7 @@ import {
   CheckSquare,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Code2,
   FolderKanban,
   LayoutDashboard,
@@ -41,6 +42,7 @@ interface NavItem {
   labelKey:
     | "nav.dashboard"
     | "nav.workspaces"
+    | "nav.campaigns"
     | "nav.upload"
     | "nav.calendar"
     | "nav.documents"
@@ -62,6 +64,7 @@ interface AdminNavItem {
 const PRIMARY_NAV: readonly NavItem[] = [
   { to: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
   { to: "/workspaces", labelKey: "nav.workspaces", icon: Users, permission: "workspace:list" },
+  { to: "/campaigns", labelKey: "nav.campaigns", icon: ClipboardList, permission: "campaign:read" },
   { to: "/upload", labelKey: "nav.upload", icon: Upload, permission: "document:create" },
   { to: "/calendar", labelKey: "nav.calendar", icon: Calendar, permission: "calendar:read" },
   { to: "/documents", labelKey: "nav.documents", icon: FolderKanban, permission: "document:read" },

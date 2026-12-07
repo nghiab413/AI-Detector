@@ -1,0 +1,74 @@
+{
+  "title": "Lịch đợt thu nhận",
+  "today": "Hôm nay",
+  "prevPeriod": "Kỳ trước",
+  "nextPeriod": "Kỳ sau",
+  "createButton": "Tạo campaign",
+  "exportIcs": "Xuất .ics",
+  "exportSuccess": "Đã tải xuống tệp lịch .ics.",
+  "allWorkspaces": "Tất cả workspace",
+  "allStatuses": "Mọi trạng thái",
+  "timezoneLabel": "Múi giờ",
+  "views": {
+    "month": "Tháng",
+    "week": "Tuần",
+    "day": "Ngày",
+    "agenda": "Lịch trình"
+  },
+  "weekdaysShort": {
+    "mon": "T2",
+    "tue": "T3",
+    "wed": "T4",
+    "thu": "T5",
+    "fri": "T6",
+    "sat": "T7",
+    "sun": "CN"
+  },
+  "sidebar": {
+    "visibleCampaigns": "Đợt thu nhận hiển thị",
+    "legendTitle": "Chú giải",
+    "legendSpan": "Khối màu = Thời gian mở - đóng",
+    "legendPin": "Cờ = Hạn chót (Deadline)",
+    "noEvents": "Không có đợt thu nhận trong khoảng thời gian này."
+  },
+  "grid": {
+    "allDay": "Cả ngày",
+    "moreCount": "+{{count}} nữa",
+    "deadlinePrefix": "Hạn:",
+    "startPrefix": "Mở:",
+    "endPrefix": "Đóng:",
+    "quickCreateSlot": "Tạo nhanh vào ngày {{date}}",
+    "readOnlyHint": "Chế độ chỉ xem (vai trò của bạn không có quyền chỉnh lịch).",
+    "dragDeadlineHint": "Kéo cờ hạn chót {{title}}"
+  },
+  "popover": {
+    "workspace": "Workspace",
+    "window": "Khung thời gian",
+    "deadline": "Hạn chót",
+    "version": "Phiên bản ETag",
+    "openDetail": "Mở trang đợt thu nhận",
+    "editDates": "Chỉnh sửa mốc thời gian",
+    "shiftMinusDay": "-1 ngày",
+    "shiftPlusDay": "+1 ngày",
+    "applyDates": "Cập nhật lịch",
+    "startAt": "Bắt đầu",
+    "deadlineAt": "Hạn chót",
+    "endAt": "Đóng hẳn"
+  },
+  "feedback": {
+    "scheduleSaved": "Đã cập nhật lịch đợt thu nhận \"{{title}}\".",
+    "undo": "Hoàn tác",
+    "undone": "Đã hoàn tác thay đổi lịch.",
+    "conflictBanner": "Lịch của \"{{title}}\" vừa được người khác cập nhật. Dữ liệu đã được đồng bộ phiên bản mới nhất.",
+    "reloadButton": "Tải lại lịch",
+    "invalidScheduleOrder": "Không thể cập nhật: Bắt đầu ≤ Hạn chót ≤ Đóng hẳn.",
+    "archivedReadOnly": "Đợt thu nhận đã lưu trữ không thể kéo thả đổi lịch."
+  },
+  "agenda": {
+    "eventStart": "Mở nhận bài",
+    "eventDeadline": "Hạn chót nộp bài",
+    "eventEnd": "Đóng đợt thu nhận",
+    "empty": "Chưa có sự kiện nào trong khoảng thời gian này."
+  },
+  "shortcutsHint": "Phím tắt: ← / → chuyển kỳ · T hôm nay · M/W/D/A đổi chế độ xem"
+}

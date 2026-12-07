@@ -19,6 +19,12 @@ import {
   AuthTokenResponseSchema,
   type AvatarInitResponse,
   AvatarInitResponseSchema,
+  type CalendarEventsResponse,
+  CalendarEventsResponseSchema,
+  type CampaignColor,
+  type CampaignOut,
+  CampaignOutSchema,
+  type CampaignStatus,
   type ChatSessionDetail,
   ChatSessionDetailSchema,
   type ChatSessionOut,
@@ -38,6 +44,8 @@ import {
   type OAuthProviderName,
   type PaginatedAnalyses,
   PaginatedAnalysesSchema,
+  type PaginatedCampaigns,
+  PaginatedCampaignsSchema,
   type PaginatedFiles,
   PaginatedFilesSchema,
   type PaginatedLoginActivity,
@@ -89,6 +97,7 @@ export class ApiError extends Error {
   readonly code: string;
   readonly details: FieldError[];
   readonly retryAfter: number | null;
+  readonly etag: string | null;
 
   constructor(params: {
     status: number;
@@ -96,6 +105,7 @@ export class ApiError extends Error {
     message: string;
     details?: FieldError[];
     retryAfter?: number | null;
+    etag?: string | null;
   }) {
     super(params.message);
     this.name = "ApiError";
@@ -103,6 +113,7 @@ export class ApiError extends Error {
     this.code = params.code;
     this.details = params.details ?? [];
     this.retryAfter = params.retryAfter ?? null;
+    this.etag = params.etag ?? null;
   }
 }
 
@@ -112,6 +123,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   const retryRaw = response.headers.get("retry-after");
   const retryAfter = retryRaw ? Number.parseInt(retryRaw, 10) : null;
   const safeRetry = retryAfter !== null && Number.isFinite(retryAfter) ? retryAfter : null;
+  const etag = response.headers.get("etag");
 
   try {
     const raw: unknown = await response.json();
@@ -124,6 +136,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
         message: message || translateErrorCode(code),
         details: (details ?? []).map((d) => ({ field: d.field ?? null, message: d.message })),
         retryAfter: safeRetry,
+        etag,
       });
     }
   } catch {
@@ -135,15 +148,18 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
       ? "AUTH_TOKEN_INVALID"
       : response.status === 404
         ? "RESOURCE_NOT_FOUND"
-        : response.status === 429
-          ? "RATE_LIMITED"
-          : "INTERNAL_ERROR";
+        : response.status === 428
+          ? "PRECONDITION_REQUIRED"
+          : response.status === 429
+            ? "RATE_LIMITED"
+            : "INTERNAL_ERROR";
 
   return new ApiError({
     status: response.status,
     code: fallbackCode,
     message: translateErrorCode(fallbackCode),
     retryAfter: safeRetry,
+    etag,
   });
 }
 
@@ -212,6 +228,7 @@ export async function bootstrapAuthSession(): Promise<boolean> {
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  headers?: Record<string, string>;
   auth?: boolean;
   csrf?: boolean;
   allowRefreshRetry?: boolean;
@@ -221,6 +238,7 @@ interface RequestOptions {
 async function rawApiFetch(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {
     "Accept-Language": getActiveLocale(),
+    ...(options.headers ?? {}),
   };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -829,4 +847,148 @@ export async function acceptWorkspaceInvite(params: {
   code?: string;
 }): Promise<AcceptInviteResponse> {
   return apiRequest("/invites/accept", { method: "POST", body: params }, AcceptInviteResponseSchema);
+}
+
+// --- Phase 6: Campaigns & Calendar ---
+
+export interface CampaignCreatePayload {
+  title: string;
+  description?: string | null;
+  status: "draft" | "open";
+  start_at: string;
+  deadline: string;
+  end_at?: string | null;
+  allow_late_submission: boolean;
+  allowed_mime_types: string[];
+  max_file_size_mb: number;
+  max_files_per_submission: number;
+  allow_resubmission: boolean;
+  max_resubmissions: number;
+  auto_scan: boolean;
+  ai_flag_threshold: number;
+  similarity_flag_threshold: number;
+  appeal_window_days: 0 | 7 | 14;
+  color: CampaignColor;
+}
+
+export interface CampaignUpdatePayload {
+  title?: string;
+  description?: string | null;
+  status?: CampaignStatus;
+  start_at?: string;
+  deadline?: string;
+  end_at?: string;
+  allow_late_submission?: boolean;
+  allowed_mime_types?: string[];
+  max_file_size_mb?: number;
+  max_files_per_submission?: number;
+  allow_resubmission?: boolean;
+  max_resubmissions?: number;
+  auto_scan?: boolean;
+  ai_flag_threshold?: number;
+  similarity_flag_threshold?: number;
+  appeal_window_days?: 0 | 7 | 14;
+  color?: CampaignColor;
+}
+
+export async function listWorkspaceCampaigns(
+  wsId: string,
+  params?: { status?: CampaignStatus; limit?: number; offset?: number },
+): Promise<PaginatedCampaigns> {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set("status", params.status);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/campaigns${suffix}`,
+    { method: "GET" },
+    PaginatedCampaignsSchema,
+  );
+}
+
+export async function createWorkspaceCampaign(
+  wsId: string,
+  payload: CampaignCreatePayload,
+): Promise<CampaignOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/campaigns`,
+    { method: "POST", body: payload },
+    CampaignOutSchema,
+  );
+}
+
+export async function getWorkspaceCampaign(wsId: string, cid: string): Promise<CampaignOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/campaigns/${encodeURIComponent(cid)}`,
+    { method: "GET" },
+    CampaignOutSchema,
+  );
+}
+
+export async function updateWorkspaceCampaign(
+  wsId: string,
+  cid: string,
+  payload: CampaignUpdatePayload,
+): Promise<CampaignOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/campaigns/${encodeURIComponent(cid)}`,
+    { method: "PATCH", body: payload },
+    CampaignOutSchema,
+  );
+}
+
+export async function patchCampaignSchedule(
+  cid: string,
+  ifMatch: string,
+  payload: { start_at: string; deadline: string; end_at: string },
+): Promise<CampaignOut> {
+  return apiRequest(
+    `/campaigns/${encodeURIComponent(cid)}/schedule`,
+    { method: "PATCH", body: payload, headers: { "If-Match": ifMatch } },
+    CampaignOutSchema,
+  );
+}
+
+export async function listCalendarEvents(params: {
+  start?: string;
+  end?: string;
+  workspace_id?: string;
+  timezone?: string;
+}): Promise<CalendarEventsResponse> {
+  const qs = new URLSearchParams();
+  if (params.start) qs.set("start", params.start);
+  if (params.end) qs.set("end", params.end);
+  if (params.workspace_id) qs.set("workspace_id", params.workspace_id);
+  if (params.timezone) qs.set("timezone", params.timezone);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(`/calendar/events${suffix}`, { method: "GET" }, CalendarEventsResponseSchema);
+}
+
+export async function downloadCalendarIcs(params: {
+  start?: string;
+  end?: string;
+  workspace_id?: string;
+  timezone?: string;
+}): Promise<Blob> {
+  const qs = new URLSearchParams();
+  if (params.start) qs.set("start", params.start);
+  if (params.end) qs.set("end", params.end);
+  if (params.workspace_id) qs.set("workspace_id", params.workspace_id);
+  if (params.timezone) qs.set("timezone", params.timezone);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  let response = await rawApiFetch(`/calendar/export.ics${suffix}`, { method: "GET" });
+  if (response.status === 401) {
+    const refreshed = await silentRefresh();
+    if (refreshed) {
+      response = await rawApiFetch(`/calendar/export.ics${suffix}`, {
+        method: "GET",
+        allowRefreshRetry: false,
+      });
+    }
+  }
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  return response.blob();
 }

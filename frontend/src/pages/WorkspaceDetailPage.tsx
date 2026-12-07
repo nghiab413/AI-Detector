@@ -24,6 +24,7 @@ import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useState }
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useToast } from "../components/ToastProvider";
+import { CampaignWizardModal } from "../components/campaigns/CampaignWizardModal";
 import { formatDateTime } from "../i18n/vi";
 import {
   ApiError,
@@ -35,6 +36,7 @@ import {
   getWorkspace,
   initWorkspaceCoverUpload,
   leaveWorkspace,
+  listWorkspaceCampaigns,
   listWorkspaceInvites,
   listWorkspaceMembers,
   removeWorkspaceMember,
@@ -49,7 +51,7 @@ import { putFileWithProgress } from "../lib/uploadClient";
 import { useAuth } from "../lib/useAuth";
 import type { WorkspaceRole, WorkspaceType } from "../schemas/api";
 
-type WorkspaceTab = "overview" | "members" | "settings";
+type WorkspaceTab = "overview" | "campaigns" | "members" | "settings";
 
 export function WorkspaceDetailPage(): ReactNode {
   const { wsId = "" } = useParams<{ wsId: string }>();
@@ -61,6 +63,7 @@ export function WorkspaceDetailPage(): ReactNode {
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<WorkspaceTab>("overview");
+  const [campaignWizardOpen, setCampaignWizardOpen] = useState(false);
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -109,11 +112,19 @@ export function WorkspaceDetailPage(): ReactNode {
   }, [detailQuery.data]);
 
   const canReadMembers = can("member:read", wsId);
+  const canReadCampaigns = can("campaign:read", wsId);
+  const canManageCampaigns = can("campaign:manage", wsId);
   const canManageMembers = can("member:manage", wsId);
   const canInviteMembers = can("member:invite", wsId);
   const canUpdateWorkspace = can("workspace:update", wsId);
   const canDeleteWorkspace = can("workspace:delete", wsId);
   const canTransferOwner = can("workspace:owner_transfer", wsId);
+
+  const campaignsQuery = useQuery({
+    queryKey: ["campaigns", "workspaceTab", wsId],
+    queryFn: () => listWorkspaceCampaigns(wsId, { limit: 50, offset: 0 }),
+    enabled: isAuthenticated && Boolean(wsId) && tab === "campaigns" && canReadCampaigns,
+  });
 
   const membersQuery = useQuery({
     queryKey: ["workspaces", "members", wsId, roleFilter, searchQuery],
@@ -466,6 +477,19 @@ export function WorkspaceDetailPage(): ReactNode {
         >
           {t("detail.tabs.overview", { ns: "workspace" })}
         </button>
+        {canReadCampaigns && (
+          <button
+            type="button"
+            onClick={() => setTab("campaigns")}
+            className={`rounded px-3.5 py-2 font-label text-label-lg ${
+              tab === "campaigns"
+                ? "bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary"
+                : "text-light-on-surface-variant hover:bg-light-surface-container-low"
+            }`}
+          >
+            {t("detail.tabs.campaigns", { ns: "workspace" })}
+          </button>
+        )}
         {canReadMembers && (
           <button
             type="button"
@@ -537,6 +561,74 @@ export function WorkspaceDetailPage(): ReactNode {
           <p className="rounded border border-info/20 bg-info-container px-4 py-3 font-body text-body-sm text-on-info-container">
             {t("detail.overview.phase6Hint", { ns: "workspace" })}
           </p>
+        </div>
+      )}
+
+      {/* CAMPAIGNS TAB */}
+      {tab === "campaigns" && canReadCampaigns && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              to={`/campaigns?workspace=${encodeURIComponent(wsId)}`}
+              className="font-label text-label-md text-light-primary hover:underline dark:text-dark-primary"
+            >
+              {t("title", { ns: "campaign" })} →
+            </Link>
+            {canManageCampaigns && (
+              <button
+                type="button"
+                onClick={() => setCampaignWizardOpen(true)}
+                className="rounded bg-light-primary px-4 py-2 font-label text-label-md text-light-on-primary hover:opacity-90 dark:bg-dark-primary dark:text-dark-on-primary"
+              >
+                {t("createButton", { ns: "campaign" })}
+              </button>
+            )}
+          </div>
+
+          {campaignsQuery.isLoading ? (
+            <div role="status" className="h-32 animate-pulse rounded-md bg-light-surface-container-low" />
+          ) : (campaignsQuery.data?.items ?? []).length === 0 ? (
+            <div className="rounded-md border border-dashed border-light-outline-variant p-8 text-center dark:border-dark-outline-variant">
+              <p className="font-label text-label-lg">{t("emptyTitle", { ns: "campaign" })}</p>
+              <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {t("emptyHint", { ns: "campaign" })}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {(campaignsQuery.data?.items ?? []).map((item) => (
+                <Link
+                  key={item.id}
+                  to={`/workspaces/${item.workspace_id}/campaigns/${item.id}`}
+                  className="rounded-md border border-light-outline-variant bg-light-surface p-4 hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface dark:hover:bg-dark-surface-container-low"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label text-label-lg">{item.title}</span>
+                    <span className="rounded-full border border-light-outline-variant px-2 py-0.5 text-xs">
+                      {t(`status.${item.status}`, { ns: "campaign" })}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {formatDateTime(item.start_at, ws.timezone)} →{" "}
+                    {formatDateTime(item.deadline, ws.timezone)}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          <CampaignWizardModal
+            open={campaignWizardOpen}
+            workspaceId={wsId}
+            workspaceTimezone={ws.timezone}
+            defaultAiThreshold={ws.default_ai_flag_threshold}
+            defaultSimilarityThreshold={ws.default_similarity_flag_threshold}
+            onClose={() => setCampaignWizardOpen(false)}
+            onSaved={async () => {
+              await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+              await queryClient.invalidateQueries({ queryKey: ["calendar"] });
+            }}
+          />
         </div>
       )}
 

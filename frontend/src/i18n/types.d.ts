@@ -1,5 +1,7 @@
 import type viAnalysis from "./locales/vi/analysis.json";
 import type viAuth from "./locales/vi/auth.json";
+import type viCalendar from "./locales/vi/calendar.json";
+import type viCampaign from "./locales/vi/campaign.json";
 import type viCommon from "./locales/vi/common.json";
 import type viDashboard from "./locales/vi/dashboard.json";
 import type viErrors from "./locales/vi/errors.json";
@@ -19,6 +21,8 @@ declare module "i18next" {
       upload: typeof viUpload;
       errors: typeof viErrors;
       workspace: typeof viWorkspace;
+      campaign: typeof viCampaign;
+      calendar: typeof viCalendar;
     };
   }
 }

@@ -1,0 +1,120 @@
+{
+  "title": "Đợt thu nhận",
+  "subtitle": "Quản lý thời gian mở - đóng nộp bài, chính sách tệp và ngưỡng quét tự động.",
+  "workspaceSelector": "Chọn Workspace",
+  "noWorkspaces": "Bạn chưa tham gia Workspace nào.",
+  "createButton": "Tạo đợt thu nhận",
+  "searchPlaceholder": "Tìm kiếm đợt thu nhận...",
+  "emptyTitle": "Chưa có đợt thu nhận nào",
+  "emptyHint": "Reviewer hoặc chủ workspace có thể tạo đợt thu nhận đầu tiên.",
+  "status": {
+    "all": "Tất cả",
+    "draft": "Nháp",
+    "open": "Đang mở",
+    "closed": "Đã đóng",
+    "archived": "Lưu trữ"
+  },
+  "table": {
+    "name": "Đợt thu nhận",
+    "window": "Thời gian & Hạn nộp",
+    "policy": "Tệp & Ngưỡng",
+    "autoScan": "Tự động quét",
+    "status": "Trạng thái",
+    "actions": "Thao tác",
+    "autoScanOn": "Bật",
+    "autoScanOff": "Tắt",
+    "maxMb": "Tối đa {{mb}} MB",
+    "maxFiles": "{{count}} tệp/lần",
+    "thresholds": "AI {{ai}}% · Tương đồng {{sim}}%",
+    "openDetail": "Chi tiết",
+    "edit": "Chỉnh sửa"
+  },
+  "wizard": {
+    "createTitle": "Tạo đợt thu nhận mới",
+    "editTitle": "Chỉnh sửa đợt thu nhận",
+    "stepProgress": "Bước {{step}} / 4",
+    "steps": {
+      "info": "1. Thông tin",
+      "timing": "2. Thời gian",
+      "files": "3. Tệp & Giới hạn",
+      "thresholds": "4. Quét AI & Ngưỡng"
+    },
+    "fields": {
+      "title": "Tiêu đề đợt thu nhận",
+      "titlePlaceholder": "Ví dụ: Tiểu luận Học máy ứng dụng - Giữa kỳ",
+      "description": "Mô tả & Hướng dẫn nộp bài",
+      "descriptionPlaceholder": "Hướng dẫn định dạng, yêu cầu trích dẫn...",
+      "color": "Màu hiển thị trên Lịch",
+      "startAt": "Thời điểm mở (bắt đầu)",
+      "deadline": "Hạn chót (Deadline)",
+      "endAt": "Thời điểm đóng hẳn",
+      "allowLate": "Cho phép nộp muộn sau hạn chót tới lúc đóng hẳn",
+      "timezoneNote": "Nhập theo múi giờ {{tz}}.",
+      "orderValid": "Hợp lệ: Bắt đầu ≤ Hạn chót ≤ Đóng hẳn",
+      "orderInvalid": "Thời gian phải thỏa mãn Bắt đầu ≤ Hạn chót ≤ Đóng hẳn",
+      "maxFileSizeMb": "Dung lượng tối đa mỗi tệp (MB)",
+      "maxFiles": "Số tệp tối đa mỗi lần nộp",
+      "allowedMimes": "Định dạng tệp cho phép",
+      "allowResubmission": "Cho phép tác giả nộp lại phiên bản mới",
+      "maxResubmissions": "Số lần nộp lại tối đa",
+      "autoScan": "Tự động quét AI & tương đồng ngay khi tải lên",
+      "aiThreshold": "Ngưỡng gắn cờ AI (%)",
+      "similarityThreshold": "Ngưỡng gắn cờ tương đồng (%)",
+      "appealWindow": "Thời hạn khiếu nại sau khi có kết quả",
+      "appealDays0": "Không cho phép",
+      "appealDays7": "7 ngày",
+      "appealDays14": "14 ngày"
+    },
+    "mimes": {
+      "pdf": "PDF (.pdf)",
+      "docx": "Word (.docx)",
+      "jpg": "Ảnh JPEG (.jpg)",
+      "png": "Ảnh PNG (.png)",
+      "webp": "Ảnh WebP (.webp)"
+    },
+    "summaryTitle": "Tóm tắt cấu hình",
+    "saveDraft": "Lưu nháp",
+    "publishOpen": "Xuất bản (Đang mở)",
+    "saveUpdate": "Lưu thay đổi",
+    "nextStep": "Tiếp theo",
+    "prevStep": "Quay lại",
+    "createdToast": "Đã tạo đợt thu nhận mới.",
+    "updatedToast": "Đã cập nhật đợt thu nhận.",
+    "validation": {
+      "titleMin": "Tiêu đề phải có ít nhất 2 ký tự.",
+      "mimeRequired": "Vui lòng chọn ít nhất một định dạng tệp.",
+      "dateOrder": "Thời điểm phải thỏa mãn Bắt đầu ≤ Hạn chót ≤ Đóng hẳn."
+    }
+  },
+  "detail": {
+    "backToList": "Quay lại Danh sách",
+    "openInCalendar": "Xem trên Lịch",
+    "deadlineCountdown": "Hạn chót: {{date}}",
+    "lateAllowed": "Cho phép nộp muộn đến {{date}}",
+    "lateDisallowed": "Đóng nhận bài đúng hạn chót",
+    "tabs": {
+      "policy": "Cài đặt & Chính sách",
+      "submissions": "Bài nộp & Thống kê"
+    },
+    "submissionsPhase7": "Danh sách bài nộp chi tiết và biểu đồ phân bố theo đợt sẽ kích hoạt ở Phase 7.",
+    "lifecycle": {
+      "title": "Quản lý trạng thái đợt thu nhận",
+      "publish": "Mở đợt thu nhận",
+      "close": "Đóng đợt thu nhận",
+      "reopen": "Mở lại đợt thu nhận",
+      "archive": "Lưu trữ (khóa vĩnh viễn)",
+      "archiveConfirm": "Lưu trữ sẽ khóa mọi chỉnh sửa cấu hình và lịch của đợt thu nhận này. Tiếp tục?",
+      "archivedNotice": "Đợt thu nhận đã ở trạng thái lưu trữ và chỉ cho phép xem."
+    }
+  },
+  "colors": {
+    "indigo": "Chàm",
+    "teal": "Xanh ngọc",
+    "amber": "Vàng hổ phách",
+    "rose": "Hồng đậm",
+    "emerald": "Xanh lục",
+    "sky": "Xanh trời",
+    "violet": "Tím",
+    "slate": "Xám đá"
+  }
+}

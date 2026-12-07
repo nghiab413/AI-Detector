@@ -58,6 +58,7 @@
     "backToList": "All workspaces",
     "tabs": {
       "overview": "Overview",
+      "campaigns": "Campaigns",
       "members": "Members & Invites",
       "settings": "Settings"
     },
@@ -71,7 +72,7 @@
       "crossDisabled": "Disabled (internal only)",
       "timezone": "Timezone",
       "slug": "Slug",
-      "phase6Hint": "Campaign and Calendar management will unlock in Phase 6."
+      "phase6Hint": "Campaign and Calendar management are now live in the Campaigns tab and Calendar view."
     },
     "members": {
       "title": "Workspace members",

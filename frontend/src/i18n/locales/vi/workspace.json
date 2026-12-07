@@ -58,6 +58,7 @@
     "backToList": "Tất cả Workspace",
     "tabs": {
       "overview": "Tổng quan",
+      "campaigns": "Đợt thu nhận",
       "members": "Thành viên & Lời mời",
       "settings": "Cài đặt"
     },
@@ -71,7 +72,7 @@
       "crossDisabled": "Đang tắt (chỉ nội bộ)",
       "timezone": "Múi giờ",
       "slug": "Slug định danh",
-      "phase6Hint": "Quản lý Đợt nộp (Campaign) và Lịch nộp bài sẽ mở khóa ở Phase 6."
+      "phase6Hint": "Quản lý Đợt nộp (Campaign) và Lịch nộp bài đã sẵn sàng trong tab Đợt thu nhận và màn hình Lịch."
     },
     "members": {
       "title": "Danh sách thành viên",
