@@ -1,11 +1,13 @@
 """WorkspaceAccessRepository — loads workspace membership for Policy Engine & `/auth/me`."""
 
+import uuid
 from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.policy import AccessScope, WorkspaceRole
+from app.models.campaign import Campaign
 from app.models.workspace import Workspace, WorkspaceMember
 from app.repositories.base import ScopedRepository
 from app.schemas.user import WorkspaceMembershipSummary
@@ -67,3 +69,17 @@ class WorkspaceAccessRepository(ScopedRepository):
             )
             for row in rows
         ]
+
+    async def resolve_campaign_workspace_id(
+        self,
+        session: AsyncSession,
+        *,
+        campaign_id: uuid.UUID,
+    ) -> uuid.UUID | None:
+        """Resolve non-archived workspace ID owning `campaign_id` for fail-closed RBAC."""
+        stmt = (
+            select(Campaign.workspace_id)
+            .join(Workspace, Workspace.id == Campaign.workspace_id)
+            .where(Campaign.id == campaign_id, Workspace.archived_at.is_(None))
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()

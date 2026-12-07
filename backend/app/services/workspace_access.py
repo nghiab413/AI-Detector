@@ -60,3 +60,9 @@ class WorkspaceAccessService:
             system_role=cast(SystemRole, user.system_role),
         )
         return await self._access.list_user_memberships(session, scope=scope)
+
+    async def resolve_campaign_workspace_id(
+        self, session: AsyncSession, *, campaign_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for a campaign ID prior to RBAC checks."""
+        return await self._access.resolve_campaign_workspace_id(session, campaign_id=campaign_id)

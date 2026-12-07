@@ -8,6 +8,7 @@ from app.models.auth_v2 import (
     PasswordResetToken,
     SystemSetting,
 )
+from app.models.campaign import Campaign, Notification
 from app.models.chat import ChatMessage, ChatSession
 from app.models.file import FileRecord
 from app.models.oauth_identity import OAuthIdentity
@@ -19,11 +20,13 @@ __all__ = [
     "Analysis",
     "AnalysisSignal",
     "AuditLog",
+    "Campaign",
     "ChatMessage",
     "ChatSession",
     "EmailVerificationToken",
     "FileRecord",
     "LoginEvent",
+    "Notification",
     "OAuthIdentity",
     "PasswordResetToken",
     "RefreshToken",

@@ -357,3 +357,65 @@ def build_workspace_joined_email(
         text_fallback=f"Bạn đã tham gia {safe_ws_subject} ({role}): {action_url}",
         locale="vi",
     )
+
+
+def build_campaign_schedule_email(
+    *,
+    to_email: str,
+    workspace_name: str,
+    campaign_title: str,
+    workspace_id: str,
+    campaign_id: str,
+    deadline_display: str,
+    public_origin: str,
+    locale: str | None,
+) -> OutgoingEmail:
+    """Build bilingual notification email when an open/closed campaign schedule changes."""
+    lang = normalize_locale(locale)
+    action_url = (
+        f"{_origin_base(public_origin)}/workspaces/"
+        f"{quote(workspace_id, safe='')}/campaigns/{quote(campaign_id, safe='')}"
+    )
+    safe_title = _strip_crlf(campaign_title)[:80]
+    safe_ws = _strip_crlf(workspace_name)[:60]
+    if lang == "en":
+        return OutgoingEmail(
+            to_email=to_email,
+            subject=f"Campaign deadline updated: {safe_title}",
+            template_name="notification.html",
+            context={
+                "heading": f"Schedule updated for {campaign_title}",
+                "body": (
+                    f"In workspace {safe_ws}, the submission deadline for "
+                    f"{campaign_title} has been updated to {deadline_display}."
+                ),
+                "action_url": action_url,
+                "action_label": "View campaign",
+                "note": "Check the Calendar view for full submission window timing.",
+            },
+            text_fallback=(
+                f"Campaign {safe_title} ({safe_ws}) deadline updated to "
+                f"{deadline_display}: {action_url}"
+            ),
+            locale="en",
+        )
+    return OutgoingEmail(
+        to_email=to_email,
+        subject=f"Cập nhật hạn nộp đợt thu nhận: {safe_title}",
+        template_name="notification.html",
+        context={
+            "heading": f"Lịch đợt thu nhận đã thay đổi: {campaign_title}",
+            "body": (
+                f"Trong không gian {safe_ws}, hạn nộp của đợt {campaign_title} "
+                f"đã được cập nhật thành {deadline_display}."
+            ),
+            "action_url": action_url,
+            "action_label": "Xem chi tiết đợt thu nhận",
+            "note": "Vui lòng kiểm tra màn hình Lịch để nắm đầy đủ khung thời gian mở - đóng.",
+        },
+        text_fallback=(
+            f"Đợt thu nhận {safe_title} ({safe_ws}) đổi hạn nộp thành "
+            f"{deadline_display}: {action_url}"
+        ),
+        locale="vi",
+    )

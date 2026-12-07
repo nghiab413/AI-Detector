@@ -16,6 +16,11 @@ from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
 from app.routes.analyses import analyses_router
 from app.routes.auth import account_router, auth_router
+from app.routes.campaigns import (
+    calendar_router,
+    campaign_schedule_router,
+    workspace_campaigns_router,
+)
 from app.routes.chat import chat_router
 from app.routes.files import files_router
 from app.routes.health import router as health_router
@@ -112,6 +117,9 @@ def create_app(
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
     application.include_router(invites_router, prefix="/api/v1")
+    application.include_router(workspace_campaigns_router, prefix="/api/v1")
+    application.include_router(campaign_schedule_router, prefix="/api/v1")
+    application.include_router(calendar_router, prefix="/api/v1")
     return application
 
 

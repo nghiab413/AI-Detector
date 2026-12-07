@@ -20,3 +20,13 @@ class SystemSettingsRepository:
             return True
         enabled = val.get("enabled")
         return bool(enabled) if isinstance(enabled, bool) else True
+
+    async def get_max_upload_size_mb(self, session: AsyncSession, *, default: int = 20) -> int:
+        """Read global max upload limit (MB) from system_settings safely."""
+        val = await self.get_value(session, "max_upload_size_mb")
+        if val is None:
+            return default
+        raw = val.get("value")
+        if isinstance(raw, bool) or not isinstance(raw, int):
+            return default
+        return raw if 1 <= raw <= 100 else default

@@ -2,6 +2,7 @@
 
 from app.controllers.analysis_controller import AnalysisController
 from app.controllers.auth_controller import AuthController
+from app.controllers.campaign_controller import CampaignController
 from app.controllers.chat_controller import ChatController
 from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
@@ -12,6 +13,7 @@ from app.controllers.workspace_controller import WorkspaceController
 __all__ = [
     "AnalysisController",
     "AuthController",
+    "CampaignController",
     "ChatController",
     "FileController",
     "HealthController",

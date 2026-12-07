@@ -16,6 +16,7 @@ from app.controllers.auth_controller import (
     REFRESH_COOKIE_NAME,
     AuthController,
 )
+from app.controllers.campaign_controller import CampaignController
 from app.controllers.chat_controller import ChatController
 from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
@@ -43,6 +44,7 @@ from app.models.user import User
 from app.services.analyses import AnalysisService
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
+from app.services.campaigns import CampaignService
 from app.services.chat import ChatService, ConcurrentStreamLimiter
 from app.services.deepseek import DeepSeekClient, TokenBudgetTracker
 from app.services.files import FileService
@@ -63,6 +65,7 @@ __all__ = [
     "RequestContext",
     "get_analysis_controller",
     "get_auth_controller",
+    "get_campaign_controller",
     "get_chat_controller",
     "get_current_user",
     "get_file_controller",
@@ -267,6 +270,22 @@ def get_workspace_controller(
     return WorkspaceController(session=session, service=service)
 
 
+def get_campaign_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> CampaignController:
+    """Assemble CampaignController with active DB session, audit logger, and queue."""
+    settings: Settings = request.app.state.settings
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    service = CampaignService(
+        settings=settings,
+        audit=audit,
+        queue=queue,
+    )
+    return CampaignController(session=session, service=service)
+
+
 def get_health_controller(request: Request) -> HealthController:
     """Assemble HealthController from app state."""
     settings: Settings | None = getattr(request.app.state, "settings", None)
@@ -348,6 +367,7 @@ def require(
     permission: Permission,
     *,
     workspace_id_param: str | None = None,
+    campaign_id_param: str | None = None,
 ) -> Callable[..., Awaitable[AccessScope]]:
     """Build a FastAPI RBAC dependency enforcing `permission` (deny-by-default)."""
 
@@ -372,6 +392,24 @@ def require(
                     ) from exc
 
         access_svc = WorkspaceAccessService()
+        if ws_id is None and campaign_id_param is not None:
+            raw_cid = request.path_params.get(campaign_id_param)
+            try:
+                cid = uuid.UUID(str(raw_cid))
+            except (TypeError, ValueError) as exc:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                ) from exc
+            ws_id = await access_svc.resolve_campaign_workspace_id(session, campaign_id=cid)
+            if ws_id is None:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                )
+
         actor = await access_svc.resolve_actor_context(
             session, user=current_user, workspace_id=ws_id
         )

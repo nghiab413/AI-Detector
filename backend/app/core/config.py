@@ -100,6 +100,11 @@ class Settings(BaseSettings):
     workspace_invite_accept_window_seconds: int = Field(default=900, ge=60, le=86400)
     workspace_cover_max_bytes: int = Field(default=2_097_152, ge=10_240, le=5_242_880)
 
+    # Campaigns & Calendar (Phase 6)
+    nginx_max_body_mb: int = Field(default=50, ge=1, le=200)
+    default_max_upload_size_mb: int = Field(default=20, ge=1, le=100)
+    calendar_max_range_days: int = Field(default=93, ge=7, le=366)
+
     # OAuth 2.0 PKCE (Google OIDC & Facebook Graph — optional in dev, backend-only secrets)
     oauth_google_client_id: str | None = None
     oauth_google_client_secret: SecretStr | None = None

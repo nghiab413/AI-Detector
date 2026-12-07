@@ -4,6 +4,7 @@ from app.repositories.analysis_repository import AnalysisRepository
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.auth_token_repository import AuthTokenRepository
 from app.repositories.base import ScopedRepository, ScopeViolationError
+from app.repositories.campaign_repository import CampaignRepository
 from app.repositories.chat_repository import ChatRepository
 from app.repositories.file_repository import FileRepository
 from app.repositories.login_event_repository import LoginEventRepository
@@ -18,6 +19,7 @@ __all__ = [
     "AnalysisRepository",
     "AuditRepository",
     "AuthTokenRepository",
+    "CampaignRepository",
     "ChatRepository",
     "FileRepository",
     "LoginEventRepository",
