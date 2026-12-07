@@ -16,13 +16,18 @@ from app.services.analysis_cache import RedisAnalysisCache
 from app.services.deepseek import HttpDeepSeekClient, RedisTokenBudgetTracker
 from app.services.document_scoring import DocumentScoringReport
 from app.services.mailer import MailerService
-from app.services.queue import build_arq_redis_settings
+from app.services.queue import JobQueueService, build_arq_redis_settings
 from app.services.storage import StorageService
 from app.workers.analysis_task import process_analysis_job
 from app.workers.avatar_task import process_avatar_image, process_workspace_cover_image
 from app.workers.document_task import (
     process_document_version_validation,
     run_scheduled_trash_purge,
+)
+from app.workers.scan_task import (
+    process_document_scan,
+    run_daily_notification_digest,
+    run_stale_job_recovery,
 )
 from app.workers.tasks import process_file_validation, run_scheduled_cleanup
 
@@ -83,13 +88,59 @@ async def validate_document_version_job(
     # arq context dict holds heterogeneous runtime dependencies
     ctx: dict[str, Any],
     version_id: str,
+    job_id: str | None = None,
 ) -> str:
-    """arq task validating Phase 7 DocumentVersion, SHA-256 dedupe, and extraction."""
+    """arq task validating Phase 7 DocumentVersion, SHA-256 dedupe, and auto-scan."""
     return await process_document_version_validation(
         version_id=uuid.UUID(version_id),
         session_factory=ctx["session_factory"],
         storage=ctx["storage"],
         settings=ctx["settings"],
+        redis=ctx.get("redis"),
+        queue=ctx.get("queue"),
+        job_id=uuid.UUID(job_id) if job_id else None,
+    )
+
+
+async def scan_document_version_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    version_id: str,
+    job_id: str | None = None,
+) -> str:
+    """arq task running Phase 8 document scan job with realtime progress & notifications."""
+    return await process_document_scan(
+        version_id=uuid.UUID(version_id),
+        session_factory=ctx["session_factory"],
+        settings=ctx["settings"],
+        redis=ctx.get("redis"),
+        queue=ctx.get("queue"),
+        job_id=uuid.UUID(job_id) if job_id else None,
+    )
+
+
+async def recover_stale_jobs_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+) -> dict[str, int]:
+    """arq cron recovering stuck running jobs past stale timeout cleanly."""
+    return await run_stale_job_recovery(
+        session_factory=ctx["session_factory"],
+        settings=ctx["settings"],
+        redis=ctx.get("redis"),
+        queue=ctx.get("queue"),
+    )
+
+
+async def run_notification_digest_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+) -> dict[str, int]:
+    """arq cron aggregating unread notifications into daily email digests."""
+    return await run_daily_notification_digest(
+        session_factory=ctx["session_factory"],
+        settings=ctx["settings"],
+        mailer=ctx["mailer"],
     )
 
 
@@ -176,6 +227,7 @@ async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
     )
     ctx["storage"] = StorageService(settings)
     ctx["mailer"] = MailerService(settings)
+    ctx["queue"] = JobQueueService(settings, db=0)
     ctx["deepseek"] = HttpDeepSeekClient.from_settings(settings, budget_tracker=budget)
     ctx["analysis_cache"] = RedisAnalysisCache[DocumentScoringReport](redis_client)
     logger.info("worker_started", role=settings.app_role)
@@ -183,6 +235,9 @@ async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
 
 async def shutdown(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
     """Dispose worker DB engine and Redis client cleanly."""
+    queue_svc: JobQueueService | None = ctx.get("queue")
+    if queue_svc is not None:
+        await queue_svc.close()
     redis_client: Redis | None = ctx.get("redis")
     if redis_client is not None:
         await redis_client.aclose()
@@ -208,6 +263,7 @@ class AnalysisWorkerSettings:
     functions: ClassVar[list[Any]] = [
         validate_and_extract_file,
         validate_document_version_job,
+        scan_document_version_job,
         run_analysis_job,
         process_avatar_job,
         process_workspace_cover_job,
@@ -228,11 +284,15 @@ class DefaultWorkerSettings:
     functions: ClassVar[list[Any]] = [
         run_storage_cleanup,
         run_trash_purge_job,
+        recover_stale_jobs_job,
+        run_notification_digest_job,
         send_email_job,
     ]  # arq expects heterogeneous fns
     cron_jobs: ClassVar[list[Any]] = [
         cron(run_storage_cleanup, minute=15),
         cron(run_trash_purge_job, hour=2, minute=30),
+        cron(recover_stale_jobs_job, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
+        cron(run_notification_digest_job, hour=7, minute=0),
     ]  # arq CronJob list
     on_startup = startup
     on_shutdown = shutdown

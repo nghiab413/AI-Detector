@@ -19,8 +19,11 @@ from app.controllers.auth_controller import (
 from app.controllers.campaign_controller import CampaignController
 from app.controllers.chat_controller import ChatController
 from app.controllers.document_controller import DocumentController
+from app.controllers.events_controller import EventsController
 from app.controllers.file_controller import FileController
 from app.controllers.health_controller import HealthController
+from app.controllers.job_controller import JobController
+from app.controllers.notification_controller import NotificationController
 from app.controllers.oauth_controller import OAuthController
 from app.controllers.profile_controller import ProfileController
 from app.controllers.workspace_controller import WorkspaceController
@@ -50,10 +53,13 @@ from app.services.chat import ChatService, ConcurrentStreamLimiter
 from app.services.deepseek import DeepSeekClient, TokenBudgetTracker
 from app.services.documents import DocumentService
 from app.services.files import FileService
+from app.services.jobs import JobService
+from app.services.notifications import NotificationService
 from app.services.oauth import OAuthService
 from app.services.oauth_client import OAuthProviderClient
 from app.services.profile import ProfileService
 from app.services.queue import JobQueueService
+from app.services.realtime import RealtimePublisher, SseConnectionLimiter
 from app.services.storage import StorageService
 from app.services.workspace_access import WorkspaceAccessService
 from app.services.workspaces import WorkspaceService
@@ -71,8 +77,11 @@ __all__ = [
     "get_chat_controller",
     "get_current_user",
     "get_document_controller",
+    "get_events_controller",
     "get_file_controller",
     "get_health_controller",
+    "get_job_controller",
+    "get_notification_controller",
     "get_oauth_controller",
     "get_profile_controller",
     "get_request_context",
@@ -293,9 +302,10 @@ def get_document_controller(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> DocumentController:
-    """Assemble DocumentController with active DB session, RustFS storage, & queue."""
+    """Assemble DocumentController with active DB session, RustFS storage, Redis & queue."""
     settings: Settings = request.app.state.settings
     storage: StorageService = request.app.state.storage_service
+    redis: Redis | None = getattr(request.app.state, "redis", None)
     queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
     audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
     service = DocumentService(
@@ -303,8 +313,55 @@ def get_document_controller(
         storage=storage,
         audit=audit,
         queue=queue,
+        redis=redis,
     )
     return DocumentController(session=session, service=service)
+
+
+def get_job_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> JobController:
+    """Assemble JobController for /jobs and manual document scans."""
+    settings: Settings = request.app.state.settings
+    redis: Redis | None = getattr(request.app.state, "redis", None)
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    realtime: RealtimePublisher | None = getattr(request.app.state, "realtime_publisher", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    service = JobService(
+        settings=settings,
+        queue=queue,
+        redis=redis,
+        audit=audit,
+        realtime=realtime,
+    )
+    return JobController(session=session, service=service)
+
+
+def get_notification_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> NotificationController:
+    """Assemble NotificationController for inbox, read/read-all & prefs."""
+    settings: Settings = request.app.state.settings
+    redis: Redis | None = getattr(request.app.state, "redis", None)
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    realtime: RealtimePublisher | None = getattr(request.app.state, "realtime_publisher", None)
+    service = NotificationService(
+        settings=settings,
+        queue=queue,
+        redis=redis,
+        realtime=realtime,
+    )
+    return NotificationController(session=session, service=service)
+
+
+def get_events_controller(request: Request) -> EventsController:
+    """Assemble EventsController cleanly without holding a DB session during SSE."""
+    settings: Settings = request.app.state.settings
+    publisher: RealtimePublisher = request.app.state.realtime_publisher
+    limiter: SseConnectionLimiter = request.app.state.sse_connection_limiter
+    return EventsController(settings=settings, publisher=publisher, limiter=limiter)
 
 
 def get_health_controller(request: Request) -> HealthController:
@@ -370,6 +427,7 @@ async def get_current_user(
 
     auth_service = _build_auth_service(request)
     user = await auth_service.get_active_user(session, user_id=claims.user_id)
+    request.state.token_expires_at = claims.expires_at
     if not request.headers.get("Accept-Language"):
         resolved = normalize_locale(user.locale)
         request.state.locale = resolved

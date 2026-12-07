@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -53,6 +54,7 @@ from app.schemas.document import (
 from app.schemas.file import category_for_mime
 from app.services.audit import AuditService
 from app.services.auth import RequestContext
+from app.services.jobs import JobService, StagedDispatch
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
@@ -158,6 +160,7 @@ class DocumentService:
         storage: StorageService,
         audit: AuditService,
         queue: JobQueueService | None = None,
+        redis: Redis | None = None,
         doc_repo: DocumentRepository | None = None,
         folder_repo: FolderRepository | None = None,
         tag_repo: TagRepository | None = None,
@@ -168,6 +171,8 @@ class DocumentService:
         self._storage = storage
         self._audit = audit
         self._queue = queue
+        self._jobs = JobService(settings=settings, queue=queue, redis=redis, audit=audit)
+        self._pending_tickets: dict[str, StagedDispatch] = {}
         self._docs = doc_repo or DocumentRepository()
         self._folders = folder_repo or FolderRepository()
         self._tags = tag_repo or TagRepository()
@@ -175,9 +180,14 @@ class DocumentService:
         self._access = access_repo or WorkspaceAccessRepository()
 
     async def enqueue_version_validation(self, version_id: str) -> None:
-        """Enqueue document version validation onto `analysis` worker queue post-commit."""
+        """Enqueue document version validation & publish initial `job.updated` SSE post-commit."""
         if self._queue is not None:
             await self._queue.enqueue_document_validation(version_id)
+        ticket = self._pending_tickets.pop(version_id, None)
+        if ticket is not None:
+            await self._jobs.publish_job_snapshot(
+                ticket.job, recipient_ids=ticket.notify_user_ids or (ticket.job.created_by,)
+            )
 
     async def _require_workspace(self, session: AsyncSession, scope: AccessScope) -> Workspace:
         ws = await self._docs.get_workspace_active(session, scope=scope)
@@ -927,6 +937,26 @@ class DocumentService:
         ver.size_bytes = head.size
         ver.upload_status = "uploaded"
         await self._docs.refresh_version(session, ver)
+        _, ticket = await self._jobs.stage_job(
+            session,
+            queue_name="analysis",
+            job_type="validate",
+            workspace_id=doc.workspace_id,
+            created_by=actor.id,
+            resource_type="document_version",
+            resource_id=ver.id,
+            arq_func="validate_document_version_job",
+            args=(str(ver.id),),
+            idempotency_key=f"docval:{ver.id}",
+            payload_json={
+                "document_id": str(doc.id),
+                "version_no": ver.version_no,
+                "filename": ver.original_filename,
+                "size_bytes": ver.size_bytes,
+            },
+        )
+        if ticket is not None:
+            self._pending_tickets[str(ver.id)] = ticket
         await self._audit.record(
             session,
             AuditEventCreate(

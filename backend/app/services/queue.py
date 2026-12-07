@@ -1,5 +1,6 @@
 """Async Redis/arq job queue producer supporting separate `analysis` and `default` queues."""
 
+from datetime import timedelta
 from typing import Literal
 
 from arq.connections import ArqRedis, RedisSettings, create_pool
@@ -109,6 +110,37 @@ class JobQueueService:
             actor_user_id,
             raw_object_key,
             queue="analysis",
+        )
+
+    async def enqueue_delayed(
+        self,
+        job_type: str,
+        *args: object,
+        defer_by_seconds: int = 0,
+        queue: QueueName = "default",
+        job_id: str | None = None,
+    ) -> str | None:
+        """Enqueue a task with optional exponential backoff delay (`defer_by`)."""
+        pool = await self._get_pool()
+        job = await pool.enqueue_job(
+            job_type,
+            *args,
+            _job_id=job_id,
+            _queue_name=_QUEUE_MAP[queue],
+            _defer_by=timedelta(seconds=max(0, defer_by_seconds)) if defer_by_seconds > 0 else None,
+        )
+        return str(job.job_id) if job is not None else None
+
+    async def enqueue_document_scan(
+        self, version_id: str, *, job_id: str | None = None
+    ) -> str | None:
+        """Enqueue a Phase 8 document version scan job onto the `analysis` queue."""
+        return await self.enqueue(
+            "scan_document_version_job",
+            version_id,
+            job_id,
+            queue="analysis",
+            job_id=job_id or f"scan:{version_id}",
         )
 
     async def enqueue_email(

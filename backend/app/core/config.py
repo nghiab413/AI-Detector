@@ -188,6 +188,17 @@ class Settings(BaseSettings):
     forensics_total_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)
     forensics_max_working_dim: int = Field(default=2048, ge=256, le=4096)
 
+    # Realtime SSE, Jobs & Notification Digest limits (Phase 8)
+    sse_max_concurrent_connections_per_user: int = Field(default=3, ge=1, le=20)
+    sse_heartbeat_interval_seconds: float = Field(default=15.0, gt=0.05, le=60.0)
+    sse_stream_buffer_ttl_seconds: int = Field(default=300, ge=30, le=3600)
+    sse_stream_max_events: int = Field(default=500, ge=50, le=5000)
+    sse_max_duration_seconds: float = Field(default=3600.0, gt=0.2, le=86400.0)
+    job_stale_timeout_seconds: int = Field(default=300, ge=10, le=7200)
+    job_retry_base_seconds: int = Field(default=30, ge=1, le=3600)
+    large_file_bytes_threshold: int = Field(default=5_242_880, ge=1024, le=104_857_600)
+    large_doc_word_threshold: int = Field(default=5000, ge=50, le=500_000)
+
     @field_validator("jwt_secret", "jwt_secret_prev")
     @classmethod
     def validate_jwt_secret(cls, value: SecretStr | None) -> SecretStr | None:

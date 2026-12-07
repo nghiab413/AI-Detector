@@ -12,7 +12,9 @@ from app.repositories.document_repository import (
     TagRepository,
 )
 from app.repositories.file_repository import FileRepository
+from app.repositories.job_repository import JobRepository
 from app.repositories.login_event_repository import LoginEventRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.oauth_identity_repository import OAuthIdentityRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.system_settings_repository import SystemSettingsRepository
@@ -29,7 +31,9 @@ __all__ = [
     "DocumentRepository",
     "FileRepository",
     "FolderRepository",
+    "JobRepository",
     "LoginEventRepository",
+    "NotificationRepository",
     "OAuthIdentityRepository",
     "RefreshTokenRepository",
     "ScopeViolationError",

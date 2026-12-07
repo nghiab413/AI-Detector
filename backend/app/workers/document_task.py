@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import structlog
 from PIL import Image
+from redis.asyncio import Redis
 from scipy.fft import dct
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -16,13 +17,25 @@ from app.core.config import Settings
 from app.models.campaign import Campaign
 from app.models.document import Document, DocumentVersion
 from app.repositories.document_repository import DocumentRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.schemas.audit import AuditEventCreate
 from app.schemas.extraction import ValidationResult
 from app.schemas.file import MAX_DOC_BYTES, FileCategory
 from app.services.audit import AuditService
+from app.services.jobs import JobService, StagedDispatch
+from app.services.notifications import NotificationDispatchPlan, NotificationService
+from app.services.queue import JobQueueService
+from app.services.realtime import RealtimePublisher
 from app.services.storage import StorageService
 from app.workers.extractors import extract_docx, extract_image, extract_pdf
+from app.workers.job_runner import (
+    JobCancelledError,
+    advance_job_progress,
+    fail_or_retry_worker_job,
+    finish_worker_job,
+    start_worker_job,
+)
 from app.workers.validator import validate_file_path
 
 logger = structlog.get_logger(__name__)
@@ -155,18 +168,51 @@ async def process_document_version_validation(
     session_factory: async_sessionmaker[AsyncSession],
     storage: StorageService,
     settings: Settings,
+    redis: Redis | None = None,
+    queue: JobQueueService | None = None,
+    job_id: uuid.UUID | None = None,
 ) -> str:
-    """Validate uploaded DocumentVersion bytes, enforce SHA-256 dedupe, and extract text/hashes."""
+    """Validate uploaded DocumentVersion bytes, enforce SHA-256 dedupe, and stage auto-scan."""
     audit = AuditService(ip_hash_salt=settings.db_password.get_secret_value())
     repo = DocumentRepository()
     settings_repo = SystemSettingsRepository()
+    notif_repo = NotificationRepository()
+    job_svc = JobService(settings=settings, queue=queue, redis=redis, audit=audit)
+    notif_svc = NotificationService(settings=settings, queue=queue, redis=redis)
+    publisher = RealtimePublisher(redis, settings) if redis is not None else None
+
+    resolved_job_id, skipped = await start_worker_job(
+        session_factory=session_factory,
+        settings=settings,
+        redis=redis,
+        job_id=job_id,
+        resource_type="document_version",
+        resource_id=version_id,
+        job_type="validate",
+    )
+    if skipped:
+        return "cancelled"
 
     async with session_factory() as session:
         ver = await session.get(DocumentVersion, version_id)
         if ver is None or ver.upload_status not in ("pending", "uploaded"):
+            await finish_worker_job(
+                session_factory=session_factory,
+                settings=settings,
+                redis=redis,
+                job_id=resolved_job_id,
+                result_json={"skipped": True},
+            )
             return "skipped"
         doc = await session.get(Document, ver.document_id)
         if doc is None or doc.deleted_at is not None:
+            await finish_worker_job(
+                session_factory=session_factory,
+                settings=settings,
+                redis=redis,
+                job_id=resolved_job_id,
+                result_json={"skipped": True},
+            )
             return "skipped"
         campaign = await session.get(Campaign, doc.campaign_id) if doc.campaign_id else None
         global_cap_mb = await settings_repo.get_max_upload_size_mb(
@@ -197,9 +243,23 @@ async def process_document_version_validation(
     local_file = job_dir / "input.bin"
 
     try:
+        await advance_job_progress(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            job_id=resolved_job_id,
+            progress=25,
+        )
         await asyncio.wait_for(
             _download_to_temp(storage, object_key=object_key, dest_path=local_file),
             timeout=settings.worker_validate_timeout_seconds,
+        )
+        await advance_job_progress(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            job_id=resolved_job_id,
+            progress=55,
         )
         validation, extracted_text, word_count, phash, dhash = await asyncio.wait_for(
             asyncio.to_thread(
@@ -212,6 +272,8 @@ async def process_document_version_validation(
             ),
             timeout=settings.worker_validate_timeout_seconds,
         )
+    except JobCancelledError:
+        return "cancelled"
     except TimeoutError:
         await _mark_version_failed(
             session_factory,
@@ -219,6 +281,16 @@ async def process_document_version_validation(
             audit,
             version_id=version_id,
             reason_code_or_msg=_TIMEOUT_REJECT_REASON,
+        )
+        await fail_or_retry_worker_job(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            queue=queue,
+            job_id=resolved_job_id,
+            error_code="WORKER_TIMEOUT",
+            error_message=_TIMEOUT_REJECT_REASON,
+            retryable=False,
         )
         return "failed"
     except Exception:
@@ -230,17 +302,38 @@ async def process_document_version_validation(
             version_id=version_id,
             reason_code_or_msg=_INTERNAL_REJECT_REASON,
         )
+        await fail_or_retry_worker_job(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            queue=queue,
+            job_id=resolved_job_id,
+            error_code="VALIDATION_FAILED",
+            error_message=_INTERNAL_REJECT_REASON,
+            retryable=False,
+        )
         return "failed"
     finally:
         shutil.rmtree(job_dir, ignore_errors=True)
 
     if not validation.valid or validation.detected_mime is None:
+        reason = validation.reject_reason or _INTERNAL_REJECT_REASON
         await _mark_version_failed(
             session_factory,
             storage,
             audit,
             version_id=version_id,
-            reason_code_or_msg=validation.reject_reason or _INTERNAL_REJECT_REASON,
+            reason_code_or_msg=reason,
+        )
+        await fail_or_retry_worker_job(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            queue=queue,
+            job_id=resolved_job_id,
+            error_code="VALIDATION_REJECTED",
+            error_message=reason,
+            retryable=False,
         )
         return "failed"
 
@@ -252,6 +345,16 @@ async def process_document_version_validation(
             version_id=version_id,
             reason_code_or_msg="DOCUMENT_MIME_NOT_ALLOWED",
         )
+        await fail_or_retry_worker_job(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            queue=queue,
+            job_id=resolved_job_id,
+            error_code="DOCUMENT_MIME_NOT_ALLOWED",
+            error_message="DOCUMENT_MIME_NOT_ALLOWED",
+            retryable=False,
+        )
         return "failed"
 
     if validation.size_bytes > max_bytes:
@@ -261,6 +364,16 @@ async def process_document_version_validation(
             audit,
             version_id=version_id,
             reason_code_or_msg="DOCUMENT_SIZE_EXCEEDED",
+        )
+        await fail_or_retry_worker_job(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            queue=queue,
+            job_id=resolved_job_id,
+            error_code="DOCUMENT_SIZE_EXCEEDED",
+            error_message="DOCUMENT_SIZE_EXCEEDED",
+            retryable=False,
         )
         return "failed"
 
@@ -284,8 +397,29 @@ async def process_document_version_validation(
                 reason_code_or_msg="DUPLICATE_SUBMISSION_BY_SAME_AUTHOR",
                 delete_s3_object=True,
             )
+            await fail_or_retry_worker_job(
+                session_factory=session_factory,
+                settings=settings,
+                redis=redis,
+                queue=queue,
+                job_id=resolved_job_id,
+                error_code="DUPLICATE_SUBMISSION_BY_SAME_AUTHOR",
+                error_message="DUPLICATE_SUBMISSION_BY_SAME_AUTHOR",
+                retryable=False,
+            )
             return "failed"
         cross_author_dup = any(match_owner != owner_id for _doc_id, match_owner in matches)
+
+    try:
+        await advance_job_progress(
+            session_factory=session_factory,
+            settings=settings,
+            redis=redis,
+            job_id=resolved_job_id,
+            progress=85,
+        )
+    except JobCancelledError:
+        return "cancelled"
 
     extracted_key: str | None = None
     if extracted_text:
@@ -296,11 +430,21 @@ async def process_document_version_validation(
             content_type="text/plain; charset=utf-8",
         )
 
+    is_large = validation.size_bytes >= settings.large_file_bytes_threshold or (
+        word_count is not None and word_count >= settings.large_doc_word_threshold
+    )
+    scan_ticket: StagedDispatch | None = None
+    large_plan: NotificationDispatchPlan | None = None
+    review_plan: NotificationDispatchPlan | None = None
+    sse_doc_payload: dict[str, object] | None = None
+    sse_recipients: list[uuid.UUID] = []
+
     async with session_factory() as session:
         ver = await session.get(DocumentVersion, version_id)
         doc = await session.get(Document, ver.document_id) if ver is not None else None
         if ver is None or doc is None:
             return "skipped"
+        campaign = await session.get(Campaign, doc.campaign_id) if doc.campaign_id else None
         ver.mime_type = validation.detected_mime
         ver.media_kind = "image" if validation.file_category == "image" else "document"
         ver.size_bytes = validation.size_bytes
@@ -313,10 +457,68 @@ async def process_document_version_validation(
         ver.validation_error = None
 
         doc.current_version_id = ver.id
-        if doc.submission_status == "submitted":
+        should_auto_scan = campaign is None or bool(campaign.auto_scan)
+        if should_auto_scan:
+            doc.submission_status = "scanning"
+            _, scan_ticket = await job_svc.stage_job(
+                session,
+                queue_name="analysis",
+                job_type="scan",
+                workspace_id=doc.workspace_id,
+                created_by=doc.owner_id,
+                resource_type="document_version",
+                resource_id=ver.id,
+                arq_func="scan_document_version_job",
+                args=(str(ver.id),),
+                idempotency_key=f"scan:{ver.id}",
+                payload_json={
+                    "document_id": str(doc.id),
+                    "version_id": str(ver.id),
+                    "title": doc.title,
+                    "auto_scan": True,
+                },
+            )
+        elif doc.submission_status in ("submitted", "scanning"):
             doc.submission_status = "pending_review"
+
         if cross_author_dup:
             doc.has_cross_author_duplicate = True
+
+        reviewer_ids = await notif_repo.list_workspace_reviewer_ids_system(
+            session, workspace_id=doc.workspace_id
+        )
+        sse_recipients = list(dict.fromkeys([doc.owner_id, *reviewer_ids]))
+        if reviewer_ids:
+            review_plan = await notif_svc.create_and_stage_notifications(
+                session,
+                recipient_ids=reviewer_ids,
+                workspace_id=doc.workspace_id,
+                event_type="document.submitted",
+                title=f"Bài nộp mới: {doc.title}",
+                body=f"Tài liệu {doc.title} (v{ver.version_no}) đã sẵn sàng trong workspace.",
+                link_path=f"/documents?workspace_id={doc.workspace_id}",
+                metadata_json={"document_id": str(doc.id), "version_id": str(ver.id)},
+                dedupe_prefix=f"doc_submitted:{ver.id}",
+            )
+        if is_large:
+            large_plan = await notif_svc.create_and_stage_notifications(
+                session,
+                recipient_ids=[doc.owner_id],
+                workspace_id=doc.workspace_id,
+                event_type="document.validated_large",
+                title=f"Hoàn tất đọc tệp lớn: {doc.title}",
+                body=(
+                    f"Hệ thống đã hoàn tất trích xuất dữ liệu cho tệp lớn {doc.title}"
+                    f" ({validation.size_bytes // 1024} KB)."
+                ),
+                link_path=f"/documents?workspace_id={doc.workspace_id}",
+                metadata_json={
+                    "document_id": str(doc.id),
+                    "version_id": str(ver.id),
+                    "is_large_document": True,
+                },
+                dedupe_prefix=f"doc_large:{ver.id}",
+            )
 
         await audit.record(
             session,
@@ -330,10 +532,41 @@ async def process_document_version_validation(
                     "version_id": str(ver.id),
                     "version_no": ver.version_no,
                     "cross_author_dup": cross_author_dup,
+                    "auto_scan": should_auto_scan,
+                    "is_large": is_large,
                 },
             ),
         )
+        sse_doc_payload = {
+            "document_id": str(doc.id),
+            "workspace_id": str(doc.workspace_id),
+            "version_id": str(ver.id),
+            "submission_status": doc.submission_status,
+            "upload_status": ver.upload_status,
+        }
         await session.commit()
+
+    await finish_worker_job(
+        session_factory=session_factory,
+        settings=settings,
+        redis=redis,
+        job_id=resolved_job_id,
+        result_json={
+            "document_id": sse_doc_payload["document_id"],
+            "version_id": str(version_id),
+            "is_large_document": is_large,
+            "auto_scan_triggered": scan_ticket is not None,
+        },
+    )
+    await job_svc.dispatch_ticket(scan_ticket)
+    if review_plan is not None:
+        await notif_svc.emit_post_commit(review_plan)
+    if large_plan is not None:
+        await notif_svc.emit_post_commit(large_plan)
+    if publisher is not None and sse_doc_payload is not None:
+        await publisher.publish_to_users(
+            sse_recipients, event_type="document.updated", data=sse_doc_payload
+        )
 
     return "validated"
 
