@@ -429,5 +429,5 @@ class DocumentController:
         except Exception:
             await self._session.rollback()
             raise
-        await self._service.delete_storage_keys(s3_keys)
+        await self._service.delete_storage_keys(s3_keys, workspace_id=scope.workspace_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)

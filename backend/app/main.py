@@ -30,6 +30,7 @@ from app.routes.jobs import jobs_router, ws_scan_router
 from app.routes.notifications import me_notifications_router, notifications_router
 from app.routes.oauth import oauth_auth_router, oauth_me_router
 from app.routes.profile import me_router
+from app.routes.similarity import references_router, similarity_router
 from app.routes.workspaces import invites_router, workspaces_router
 from app.services.chat import ConcurrentStreamLimiter
 from app.services.deepseek import (
@@ -138,6 +139,8 @@ def create_app(
     application.include_router(ws_scan_router, prefix="/api/v1")
     application.include_router(notifications_router, prefix="/api/v1")
     application.include_router(me_notifications_router, prefix="/api/v1")
+    application.include_router(similarity_router, prefix="/api/v1")
+    application.include_router(references_router, prefix="/api/v1")
     return application
 
 

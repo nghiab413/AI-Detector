@@ -295,6 +295,15 @@ class StorageService:
                     break
                 yield bytes(chunk)
 
+    async def get_bytes(self, object_key: str, *, max_bytes: int = 20_000_000) -> bytes:
+        """Read an internal bucket object cleanly up to `max_bytes`."""
+        buf = bytearray()
+        async for chunk in self.get_object_stream(object_key):
+            if len(buf) + len(chunk) > max_bytes:
+                raise ValueError("Object exceeds configured in-memory read limit.")
+            buf.extend(chunk)
+        return bytes(buf)
+
     async def put_bytes(
         self,
         *,

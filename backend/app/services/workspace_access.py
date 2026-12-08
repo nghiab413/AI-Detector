@@ -66,3 +66,9 @@ class WorkspaceAccessService:
     ) -> uuid.UUID | None:
         """Resolve active owning workspace ID for a campaign ID prior to RBAC checks."""
         return await self._access.resolve_campaign_workspace_id(session, campaign_id=campaign_id)
+
+    async def resolve_document_workspace_id(
+        self, session: AsyncSession, *, document_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for a document ID prior to RBAC checks."""
+        return await self._access.resolve_document_workspace_id(session, document_id=document_id)

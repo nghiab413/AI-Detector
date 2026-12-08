@@ -8,8 +8,10 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.policy import AccessScope
+from app.models.analysis import Analysis
 from app.models.campaign import Campaign
 from app.models.document import Document, DocumentTag, DocumentVersion, Folder, Tag
+from app.models.similarity import DocumentFingerprint
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.repositories.base import ScopedRepository
@@ -654,7 +656,13 @@ class DocumentRepository(ScopedRepository):
         return list((await session.execute(stmt)).scalars().all())
 
     async def delete_document_row(self, session: AsyncSession, doc: Document) -> None:
-        """Permanently delete Document (cascades DocumentVersion & DocumentTag)."""
+        """Permanently delete Document plus submission fingerprints & cascaded version rows."""
+        await session.execute(
+            delete(DocumentFingerprint).where(
+                DocumentFingerprint.source_type == "submission",
+                DocumentFingerprint.document_id == doc.id,
+            )
+        )
         await session.delete(doc)
         await session.flush()
 
@@ -701,16 +709,27 @@ class DocumentRepository(ScopedRepository):
     ) -> list[str]:
         """Worker/system lookup collecting every S3 object key owned by `document_id`."""
         stmt = select(
+            DocumentVersion.id,
             DocumentVersion.object_key,
             DocumentVersion.extracted_text_key,
         ).where(DocumentVersion.document_id == document_id)
         keys: list[str] = []
-        for obj_key, text_key in (await session.execute(stmt)).all():
+        version_ids: list[uuid.UUID] = []
+        for ver_id, obj_key, text_key in (await session.execute(stmt)).all():
+            version_ids.append(ver_id)
             if obj_key:
                 keys.append(str(obj_key))
             if text_key:
                 keys.append(str(text_key))
-        return keys
+        if version_ids:
+            ela_stmt = select(Analysis.ela_artifact_key).where(
+                Analysis.document_version_id.in_(version_ids),
+                Analysis.ela_artifact_key.is_not(None),
+            )
+            for (ela_key,) in (await session.execute(ela_stmt)).all():
+                if ela_key:
+                    keys.append(str(ela_key))
+        return list(dict.fromkeys(keys))
 
     async def get_stats_by_campaign_ids(
         self,

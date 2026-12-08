@@ -56,6 +56,7 @@ from app.services.audit import AuditService
 from app.services.auth import RequestContext
 from app.services.jobs import JobService, StagedDispatch
 from app.services.queue import JobQueueService
+from app.services.similarity_cache import bump_workspace_corpus_version
 from app.services.storage import StorageService
 
 _MAX_FOLDER_DEPTH = 5
@@ -171,6 +172,7 @@ class DocumentService:
         self._storage = storage
         self._audit = audit
         self._queue = queue
+        self._redis = redis
         self._jobs = JobService(settings=settings, queue=queue, redis=redis, audit=audit)
         self._pending_tickets: dict[str, StagedDispatch] = {}
         self._docs = doc_repo or DocumentRepository()
@@ -1657,6 +1659,12 @@ class DocumentService:
         await self._docs.delete_document_row(session, doc)
         return s3_keys
 
-    async def delete_storage_keys(self, keys: list[str]) -> None:
-        """Delete RustFS keys cleanly after transaction commit."""
+    async def delete_storage_keys(
+        self, keys: list[str], *, workspace_id: uuid.UUID | None = None
+    ) -> None:
+        """Delete RustFS keys cleanly after transaction commit and invalidate similarity cache."""
         await self._storage.delete_objects(keys)
+        if workspace_id is not None:
+            await bump_workspace_corpus_version(
+                self._redis, workspace_id=workspace_id, include_cross_global=True
+            )

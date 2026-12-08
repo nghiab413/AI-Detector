@@ -27,6 +27,7 @@ from app.models.chat import ChatSession
 from app.models.user import User
 from app.repositories.analysis_repository import AnalysisRepository
 from app.repositories.chat_repository import ChatRepository
+from app.repositories.similarity_repository import SimilarityRepository
 from app.schemas.chat import (
     ChatMessageOut,
     ChatSessionDetail,
@@ -456,6 +457,15 @@ class ChatService:
 
         lang = normalize_locale(get_current_locale())
         summary = build_analysis_context_summary(analysis, signals)
+        if analysis.document_version_id is not None:
+            sim_res = await SimilarityRepository().get_latest_completed_for_version_system(
+                session, version_id=analysis.document_version_id
+            )
+            if sim_res is not None and sim_res.similarity_score is not None:
+                summary["similarity_score"] = round(float(sim_res.similarity_score), 2)
+                summary["similarity_axis_note"] = (
+                    "Separate text/image matching metric; never blend with AI score."
+                )
         prompt_messages, nonce = build_chat_prompt_messages(
             analysis_summary=summary,
             history=history_pairs,

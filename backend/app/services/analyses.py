@@ -32,6 +32,7 @@ from app.models.user import User
 from app.repositories.analysis_repository import AnalysisRepository
 from app.repositories.file_repository import FileRepository
 from app.repositories.job_repository import JobRepository
+from app.repositories.similarity_repository import SimilarityRepository
 from app.schemas.analysis import (
     AnalysisListItem,
     AnalysisResult,
@@ -1039,7 +1040,7 @@ class AnalysisService:
         ctx: RequestContext | None = None,
     ) -> DocumentCompareOut:
         """Compare two analyzed versions of the same document (`delta_ai`, signals, text diff)."""
-        doc, _campaign, _actor, _scope, _inc = await self._authorize_document_access(
+        doc, _campaign, _actor, scope, _inc = await self._authorize_document_access(
             session,
             user=user,
             document_id=document_id,
@@ -1117,6 +1118,14 @@ class AnalysisService:
 
         text1 = await self._read_extracted_text(ver1)
         text2 = await self._read_extracted_text(ver2)
+        sim_scores = await SimilarityRepository().get_latest_scores_for_versions_scoped(
+            session, scope=scope, version_ids=[ver1.id, ver2.id]
+        )
+        sim_v1 = sim_scores.get(ver1.id)
+        sim_v2 = sim_scores.get(ver2.id)
+        delta_sim = (
+            round(sim_v2 - sim_v1, 2) if (sim_v1 is not None and sim_v2 is not None) else None
+        )
 
         return DocumentCompareOut(
             document_id=doc.id,
@@ -1144,9 +1153,9 @@ class AnalysisService:
                 completed_at=a2.completed_at,
             ),
             delta_ai=round(ai2 - ai1, 2),
-            similarity_v1=None,
-            similarity_v2=None,
-            delta_similarity=None,
+            similarity_v1=sim_v1,
+            similarity_v2=sim_v2,
+            delta_similarity=delta_sim,
             suspicious_spans_v1=spans_v1_cnt,
             suspicious_spans_v2=spans_v2_cnt,
             delta_spans=spans_v2_cnt - spans_v1_cnt,

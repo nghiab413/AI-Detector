@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import cast
 
+from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,6 +51,7 @@ from app.services.auth_emails import (
     dispatch_outgoing_emails,
 )
 from app.services.queue import JobQueueService
+from app.services.similarity_cache import bump_workspace_corpus_version
 from app.services.storage import StorageService, validate_object_key
 
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -103,6 +105,7 @@ class WorkspaceService:
         audit: AuditService,
         storage: StorageService | None = None,
         queue: JobQueueService | None = None,
+        redis: Redis | None = None,
         workspaces: WorkspaceRepository | None = None,
     ) -> None:
         self._settings = settings
@@ -110,6 +113,7 @@ class WorkspaceService:
         self._audit = audit
         self._storage = storage
         self._queue = queue
+        self._redis = redis
         self._workspaces = workspaces or WorkspaceRepository()
 
     def _sign_cover_url(self, object_key: str | None) -> str | None:
@@ -344,6 +348,10 @@ class WorkspaceService:
                 after=after,
             )
             await self._workspaces.refresh_workspace(session, ws)
+            if "allow_cross_workspace_matching" in after:
+                await bump_workspace_corpus_version(
+                    self._redis, workspace_id=ws.id, include_cross_global=True
+                )
         return self._to_workspace_out(ws, member, cnt)
 
     async def archive_workspace(

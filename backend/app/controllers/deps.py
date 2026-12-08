@@ -26,6 +26,7 @@ from app.controllers.job_controller import JobController
 from app.controllers.notification_controller import NotificationController
 from app.controllers.oauth_controller import OAuthController
 from app.controllers.profile_controller import ProfileController
+from app.controllers.similarity_controller import ReferenceController, SimilarityController
 from app.controllers.workspace_controller import WorkspaceController
 from app.core.config import Settings
 from app.core.exceptions import AppError
@@ -60,6 +61,8 @@ from app.services.oauth_client import OAuthProviderClient
 from app.services.profile import ProfileService
 from app.services.queue import JobQueueService
 from app.services.realtime import RealtimePublisher, SseConnectionLimiter
+from app.services.references import ReferenceService
+from app.services.similarity import SimilarityService
 from app.services.storage import StorageService
 from app.services.workspace_access import WorkspaceAccessService
 from app.services.workspaces import WorkspaceService
@@ -84,7 +87,9 @@ __all__ = [
     "get_notification_controller",
     "get_oauth_controller",
     "get_profile_controller",
+    "get_reference_controller",
     "get_request_context",
+    "get_similarity_controller",
     "get_workspace_controller",
     "require",
     "verify_csrf",
@@ -227,6 +232,48 @@ def get_analysis_controller(
     return AnalysisController(session=session, service=service)
 
 
+def get_similarity_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> SimilarityController:
+    """Assemble SimilarityController with active DB session, RustFS, rate-limit, Redis & queue."""
+    settings: Settings = request.app.state.settings
+    storage: StorageService = request.app.state.storage_service
+    rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    redis_client = getattr(request.app.state, "redis", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    service = SimilarityService(
+        settings=settings,
+        storage=storage,
+        audit=audit,
+        rate_limiter=rate_limiter,
+        queue=queue,
+        redis=redis_client,
+    )
+    return SimilarityController(session=session, service=service)
+
+
+def get_reference_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ReferenceController:
+    """Assemble ReferenceController with active DB session, RustFS, Redis & queue."""
+    settings: Settings = request.app.state.settings
+    storage: StorageService = request.app.state.storage_service
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    redis_client = getattr(request.app.state, "redis", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    service = ReferenceService(
+        settings=settings,
+        storage=storage,
+        audit=audit,
+        queue=queue,
+        redis=redis_client,
+    )
+    return ReferenceController(session=session, service=service)
+
+
 def _get_db_session_factory(
     request: Request,
 ) -> Callable[[], AbstractAsyncContextManager[AsyncSession]]:
@@ -273,6 +320,7 @@ def get_workspace_controller(
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
     storage: StorageService = request.app.state.storage_service
     queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    redis_client: Redis | None = getattr(request.app.state, "redis", None)
     audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
     service = WorkspaceService(
         settings=settings,
@@ -280,6 +328,7 @@ def get_workspace_controller(
         audit=audit,
         storage=storage,
         queue=queue,
+        redis=redis_client,
     )
     return WorkspaceController(session=session, service=service)
 
@@ -449,6 +498,7 @@ def require(
     *,
     workspace_id_param: str | None = None,
     campaign_id_param: str | None = None,
+    document_id_param: str | None = None,
 ) -> Callable[..., Awaitable[AccessScope]]:
     """Build a FastAPI RBAC dependency enforcing `permission` (deny-by-default)."""
 
@@ -484,6 +534,24 @@ def require(
                     message="Không tìm thấy tài nguyên.",
                 ) from exc
             ws_id = await access_svc.resolve_campaign_workspace_id(session, campaign_id=cid)
+            if ws_id is None:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                )
+
+        if ws_id is None and document_id_param is not None:
+            raw_did = request.path_params.get(document_id_param)
+            try:
+                did = uuid.UUID(str(raw_did))
+            except (TypeError, ValueError) as exc:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                ) from exc
+            ws_id = await access_svc.resolve_document_workspace_id(session, document_id=did)
             if ws_id is None:
                 raise AppError(
                     status_code=status.HTTP_404_NOT_FOUND,
