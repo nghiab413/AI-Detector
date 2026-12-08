@@ -149,6 +149,13 @@ class Settings(BaseSettings):
     similarity_max_meta_candidates: int = Field(default=10, ge=1, le=50)
     reference_max_per_workspace: int = Field(default=500, ge=1, le=10000)
 
+    # Review Queue, Annotations & Appeals (Phase 11)
+    review_lock_ttl_minutes: int = Field(default=15, ge=1, le=120)
+    max_appeals_per_review: int = Field(default=1, ge=1, le=5)
+    appeal_max_attachments: int = Field(default=5, ge=1, le=10)
+    appeal_attachment_max_bytes: int = Field(default=20_971_520, ge=1024, le=52_428_800)
+    review_bulk_max_items: int = Field(default=50, ge=1, le=200)
+
     # Chatbot SSE limits (04-api-spec & 06-security-spec)
     chat_session_rate_limit: int = Field(default=20, ge=1, le=1000)
     chat_session_window_seconds: int = Field(default=600, ge=1, le=86400)

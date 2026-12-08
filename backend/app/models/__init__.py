@@ -15,6 +15,14 @@ from app.models.file import FileRecord
 from app.models.job import Job
 from app.models.oauth_identity import OAuthIdentity
 from app.models.refresh_token import RefreshToken
+from app.models.review import (
+    Appeal,
+    AppealAttachment,
+    Review,
+    ReviewNote,
+    ReviewNoteRevision,
+    ReviewNoteTemplate,
+)
 from app.models.similarity import (
     DocumentFingerprint,
     ReferenceDocument,
@@ -27,6 +35,8 @@ from app.models.workspace import Workspace, WorkspaceInvite, WorkspaceMember
 __all__ = [
     "Analysis",
     "AnalysisSignal",
+    "Appeal",
+    "AppealAttachment",
     "AuditLog",
     "Campaign",
     "ChatMessage",
@@ -45,6 +55,10 @@ __all__ = [
     "PasswordResetToken",
     "ReferenceDocument",
     "RefreshToken",
+    "Review",
+    "ReviewNote",
+    "ReviewNoteRevision",
+    "ReviewNoteTemplate",
     "RevisionSuggestion",
     "SimilarityMatch",
     "SimilarityResult",

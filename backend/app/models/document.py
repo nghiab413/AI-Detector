@@ -127,6 +127,19 @@ class Document(Base):
         Index("idx_documents_ws_owner", "workspace_id", "owner_id"),
         Index("idx_documents_ws_folder", "workspace_id", "folder_id"),
         Index("idx_documents_trash_purge", "deleted_at", "purge_after"),
+        Index(
+            "idx_documents_ws_review_queue",
+            "workspace_id",
+            "submission_status",
+            "created_at",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "idx_documents_assigned_reviewer",
+            "workspace_id",
+            "assigned_reviewer_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -160,6 +173,15 @@ class Document(Base):
     is_late: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     has_cross_author_duplicate: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
+    )
+    assigned_reviewer_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    review_locked_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    review_locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_by: Mapped[uuid.UUID | None] = mapped_column(
