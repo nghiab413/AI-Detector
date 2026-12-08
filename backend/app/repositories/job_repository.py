@@ -141,3 +141,20 @@ class JobRepository(ScopedRepository):
             .with_for_update(skip_locked=True)
         )
         return list((await session.execute(stmt)).scalars().all())
+
+    async def find_active_scan_job_for_version_system(
+        self, session: AsyncSession, *, version_id: uuid.UUID
+    ) -> Job | None:
+        """Return latest active `scan` or `rescan` job for a DocumentVersion."""
+        stmt = (
+            select(Job)
+            .where(
+                Job.resource_type == "document_version",
+                Job.resource_id == version_id,
+                Job.job_type.in_(("scan", "rescan")),
+                Job.status.in_(("queued", "running")),
+            )
+            .order_by(Job.created_at.desc())
+            .limit(1)
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()

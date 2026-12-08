@@ -14,7 +14,7 @@ from app.core.middleware import register_middlewares
 from app.core.rate_limit import AuthRateLimiter, create_redis_client
 from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
-from app.routes.analyses import analyses_router
+from app.routes.analyses import analyses_router, v2_analyses_router
 from app.routes.auth import account_router, auth_router
 from app.routes.campaigns import (
     calendar_router,
@@ -125,6 +125,7 @@ def create_app(
     application.include_router(oauth_me_router, prefix="/api/v1")
     application.include_router(files_router, prefix="/api/v1")
     application.include_router(analyses_router, prefix="/api/v1")
+    application.include_router(v2_analyses_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
     application.include_router(invites_router, prefix="/api/v1")

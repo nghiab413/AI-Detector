@@ -1,12 +1,13 @@
-"""Analysis & report HTTP routes (each endpoint invokes one AnalysisController method)."""
+"""Analysis, Revision Advisor, Re-run & Version Compare HTTP routes (Layer 1)."""
 
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Body, Depends, Query, Response, status
 
 from app.controllers.analysis_controller import AnalysisController
 from app.controllers.deps import (
+    AccessScope,
     Permission,
     RequestContext,
     get_analysis_controller,
@@ -19,13 +20,20 @@ from app.schemas.analysis import (
     AnalysisResult,
     AnalysisSortBy,
     AnalysisStatus,
+    CampaignBatchRerunOut,
     CreateAnalysisRequest,
+    DocumentCompareOut,
     PaginatedAnalyses,
+    RerunAnalysisOut,
+    RerunAnalysisRequest,
+    RevisionSuggestionListOut,
     SortOrder,
+    VersionAnalysisHistoryOut,
 )
 from app.schemas.file import FileCategory
 
 analyses_router = APIRouter(prefix="/analyses", tags=["analyses"])
+v2_analyses_router = APIRouter(tags=["analyses"])
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
 AnalysisControllerDep = Annotated[AnalysisController, Depends(get_analysis_controller)]
@@ -84,9 +92,46 @@ async def get_analysis(
     analysis_id: uuid.UUID,
     current_user: CurrentUserDep,
     controller: AnalysisControllerDep,
+    ctx: RequestCtxDep,
 ) -> AnalysisResult:
-    """Return full analysis result and fresh short-lived presigned overlay URLs (404 on IDOR)."""
-    return await controller.get_analysis(user=current_user, analysis_id=analysis_id)
+    """Return full analysis result with role-filtered EXIF tree & short-lived ELA URLs."""
+    return await controller.get_analysis(user=current_user, analysis_id=analysis_id, ctx=ctx)
+
+
+@analyses_router.post(
+    "/{analysis_id}/rerun",
+    response_model=RerunAnalysisOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require(Permission.ANALYSIS_RERUN))],
+)
+async def rerun_by_analysis_id(
+    analysis_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    controller: AnalysisControllerDep,
+    ctx: RequestCtxDep,
+    payload: Annotated[RerunAnalysisRequest | None, Body()] = None,
+) -> RerunAnalysisOut:
+    """Trigger a non-overwriting `run_no + 1` AI scan from an existing analysis ID."""
+    return await controller.rerun_by_analysis_id(
+        user=current_user, analysis_id=analysis_id, payload=payload, ctx=ctx
+    )
+
+
+@analyses_router.get(
+    "/{analysis_id}/revision-suggestions",
+    response_model=RevisionSuggestionListOut,
+    dependencies=[Depends(require(Permission.ANALYSIS_READ))],
+)
+async def list_revision_suggestions(
+    analysis_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    controller: AnalysisControllerDep,
+    ctx: RequestCtxDep,
+) -> RevisionSuggestionListOut:
+    """Return ethical originality & transparency advisories for an accessible analysis."""
+    return await controller.list_revision_suggestions(
+        user=current_user, analysis_id=analysis_id, ctx=ctx
+    )
 
 
 @analyses_router.delete(
@@ -100,5 +145,84 @@ async def delete_analysis(
     controller: AnalysisControllerDep,
     ctx: RequestCtxDep,
 ) -> Response:
-    """Delete an owned analysis, its signals, and derived overlays from RustFS."""
+    """Delete an owned analysis and its derived storage artifacts (audit logged)."""
     return await controller.delete_analysis(user=current_user, analysis_id=analysis_id, ctx=ctx)
+
+
+@v2_analyses_router.get(
+    "/documents/{doc_id}/versions/{vid}/analyses",
+    response_model=VersionAnalysisHistoryOut,
+    dependencies=[Depends(require(Permission.ANALYSIS_READ))],
+)
+async def list_version_analyses(
+    doc_id: uuid.UUID,
+    vid: uuid.UUID,
+    current_user: CurrentUserDep,
+    controller: AnalysisControllerDep,
+    ctx: RequestCtxDep,
+) -> VersionAnalysisHistoryOut:
+    """Return ordered AI analysis runs (`run_no` desc) for a DocumentVersion."""
+    return await controller.list_version_analyses(
+        user=current_user, document_id=doc_id, version_id=vid, ctx=ctx
+    )
+
+
+@v2_analyses_router.post(
+    "/documents/{doc_id}/versions/{vid}/analyses/rerun",
+    response_model=RerunAnalysisOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require(Permission.ANALYSIS_RERUN))],
+)
+async def rerun_version_analysis(
+    doc_id: uuid.UUID,
+    vid: uuid.UUID,
+    current_user: CurrentUserDep,
+    controller: AnalysisControllerDep,
+    ctx: RequestCtxDep,
+    payload: Annotated[RerunAnalysisRequest | None, Body()] = None,
+) -> RerunAnalysisOut:
+    """Create new `run_no + 1` AI analysis & enqueue onto `analysis` worker queue."""
+    return await controller.rerun_version_analysis(
+        user=current_user, document_id=doc_id, version_id=vid, payload=payload, ctx=ctx
+    )
+
+
+@v2_analyses_router.get(
+    "/documents/{doc_id}/compare",
+    response_model=DocumentCompareOut,
+    dependencies=[Depends(require(Permission.ANALYSIS_READ))],
+)
+async def compare_document_versions(
+    doc_id: uuid.UUID,
+    v1: Annotated[uuid.UUID, Query()],
+    v2: Annotated[uuid.UUID, Query()],
+    current_user: CurrentUserDep,
+    controller: AnalysisControllerDep,
+    ctx: RequestCtxDep,
+) -> DocumentCompareOut:
+    """Compare AI probabilities, signals & line diffs across two versions of a document."""
+    return await controller.compare_document_versions(
+        user=current_user, document_id=doc_id, v1_id=v1, v2_id=v2, ctx=ctx
+    )
+
+
+@v2_analyses_router.post(
+    "/workspaces/{ws_id}/campaigns/{cid}/analyses/rerun",
+    response_model=CampaignBatchRerunOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def rerun_campaign_analyses(
+    cid: uuid.UUID,
+    current_user: CurrentUserDep,
+    controller: AnalysisControllerDep,
+    ctx: RequestCtxDep,
+    scope: Annotated[
+        AccessScope,
+        Depends(require(Permission.CAMPAIGN_MANAGE, workspace_id_param="ws_id")),
+    ],
+    payload: Annotated[RerunAnalysisRequest | None, Body()] = None,
+) -> CampaignBatchRerunOut:
+    """Batch re-run validated non-final submissions in a campaign (reviewer-only, throttled)."""
+    return await controller.rerun_campaign_analyses(
+        scope=scope, user=current_user, campaign_id=cid, payload=payload, ctx=ctx
+    )

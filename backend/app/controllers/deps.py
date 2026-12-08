@@ -214,6 +214,7 @@ def get_analysis_controller(
     storage: StorageService = request.app.state.storage_service
     rate_limiter: AuthRateLimiter = request.app.state.auth_rate_limiter
     queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    redis_client = getattr(request.app.state, "redis", None)
     audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
     service = AnalysisService(
         settings=settings,
@@ -221,6 +222,7 @@ def get_analysis_controller(
         rate_limiter=rate_limiter,
         audit=audit,
         queue=queue,
+        redis=redis_client,
     )
     return AnalysisController(session=session, service=service)
 
