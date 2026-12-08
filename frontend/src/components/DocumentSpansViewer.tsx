@@ -70,9 +70,11 @@ export function DocumentSpansViewer({ spans, documentText }: DocumentSpansViewer
               const Icon = meta.Icon;
               const isSelected = idx === selectedIndex;
               const excerpt =
-                documentText && span.end > span.start
-                  ? documentText.slice(span.start, Math.min(span.end, span.start + 180))
-                  : null;
+                span.quote && span.quote.trim().length > 0
+                  ? span.quote
+                  : documentText && span.end > span.start
+                    ? documentText.slice(span.start, Math.min(span.end, span.start + 180))
+                    : null;
 
               return (
                 <button

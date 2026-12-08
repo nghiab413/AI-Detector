@@ -50,7 +50,23 @@
     "remediationTitle": "Recommended Verification & Remediation",
     "remediationHint": "Check off each step after performing independent verification.",
     "limitationsAria": "Analysis limitations",
-    "limitationsTitle": "Important Limitations"
+    "limitationsTitle": "Important Limitations",
+    "campaignThresholdBadge": "Campaign flag threshold: {{threshold}}%",
+    "runBadge": "Run #{{runNo}}",
+    "runSwitcherAria": "Select analysis run",
+    "rerunButton": "Re-run AI Scan",
+    "rerunning": "Queuing…",
+    "rerunSuccess": "Queued new analysis run #{{runNo}}.",
+    "rerunError": "Unable to trigger AI analysis re-run.",
+    "modelUsed": "Auxiliary model: {{model}}",
+    "tabsAria": "AI analysis report sections",
+    "tabs": {
+      "overview": "Overview & Signals",
+      "exif": "EXIF & XMP",
+      "spans": "Flagged Spans",
+      "advisor": "Revision Advisor",
+      "compare": "Compare Versions"
+    }
   },
   "gauge": {
     "noData": "No data",
@@ -79,9 +95,15 @@
   },
   "heatmap": {
     "sectionAria": "Image and forensics heatmap viewer",
-    "title": "Original Image & Forensics Overlay",
+    "title": "Original Image & AI Evidence Overlay (ELA)",
     "overlayOn": "Overlay enabled",
     "overlayOff": "Overlay hidden",
+    "modeOverlay": "Overlay",
+    "modeSideBySide": "Side by side",
+    "zoomLabel": "Zoom",
+    "zoomAria": "Comparison image zoom level",
+    "originalPaneTitle": "Original Image",
+    "elaPaneTitle": "ELA Overlay (AI Evidence)",
     "opacityLabel": "Opacity: {{percent}}%",
     "opacityAria": "Heatmap overlay opacity",
     "tablistAria": "Select forensics overlay",
@@ -128,5 +150,63 @@
     "low": "Low",
     "medium": "Medium",
     "high": "High"
+  },
+  "exif": {
+    "sectionAria": "EXIF and XMP metadata tree",
+    "title": "Structured EXIF / XMP Metadata",
+    "subtitle": "Image metadata categorized into 6 technical branches to support synthetic-origin assessment.",
+    "redactedNotice": "Sensitive fields (GPS coordinates, camera/lens serial numbers) are redacted for Author role.",
+    "hasExif": "EXIF Present",
+    "hasXmp": "XMP Present",
+    "noTree": "No structured EXIF/XMP tree available for this file.",
+    "branchEmpty": "No fields recorded in this category.",
+    "branches": {
+      "camera": "Camera & Device",
+      "lens": "Lens & Capture Settings",
+      "timestamps": "Timestamps",
+      "software_and_ai": "Software & AI Tools",
+      "color_and_image": "Color & Dimensions",
+      "sensitive": "Sensitive Data (GPS / Serial)"
+    }
+  },
+  "docMeta": {
+    "title": "Extracted Document Metadata",
+    "empty": "No additional document metadata extracted."
+  },
+  "advisor": {
+    "sectionAria": "Originality improvement advisories",
+    "title": "Revision Advisor — Originality & Transparency",
+    "loading": "Loading revision advisories…",
+    "empty": "No additional revision suggestions were generated for this report (low AI likelihood).",
+    "fallbackBadge": "Standard Rubric",
+    "llmBadge": "AI Advisor",
+    "spanQuoteLabel": "Related Passage",
+    "wholeDocLabel": "Whole-Submission Guidance",
+    "suggestionsTitle": "Recommended steps to strengthen originality & transparency:",
+    "selfCheckTitle": "Self-check questions before resubmitting:"
+  },
+  "compare": {
+    "sectionAria": "Document version comparison",
+    "title": "Version AI & Text Comparison (v1 ↔ v2)",
+    "selectV1": "Baseline version (v1)",
+    "selectV2": "Updated version (v2)",
+    "needTwoVersions": "At least two document versions are required for comparison.",
+    "loading": "Loading version comparison…",
+    "v1Label": "Version v{{no}} (Run #{{runNo}})",
+    "v2Label": "Version v{{no}} (Run #{{runNo}})",
+    "deltaAi": "AI Score Delta",
+    "deltaSpans": "Flagged Spans Change",
+    "similarityPending": "Similarity score comparison will be enabled in Phase 10.",
+    "resolvedTitle": "Resolved Flagged Passages ({{count}})",
+    "newTitle": "Newly Flagged Passages ({{count}})",
+    "signalsTitle": "Per-Signal Breakdown Comparison",
+    "signalNameCol": "Signal",
+    "signalV1Col": "v1",
+    "signalV2Col": "v2",
+    "signalDeltaCol": "Delta",
+    "diffTitle": "Line-by-Line Text Diff",
+    "diffEmpty": "No extracted text differences between selected versions.",
+    "addedBadge": "Added",
+    "removedBadge": "Removed"
   }
 }

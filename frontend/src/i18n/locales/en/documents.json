@@ -26,6 +26,7 @@
     "paste": "Paste into Current Folder",
     "tag": "Manage Tags",
     "versions": "Versions",
+    "viewAnalysis": "View AI Analysis",
     "download": "Download",
     "moveToTrash": "Move to Trash",
     "restore": "Restore",
@@ -151,6 +152,7 @@
     "phashLabel": "pHash",
     "dhashLabel": "dHash",
     "downloadVersion": "Download",
+    "viewAnalysis": "View AI Report",
     "validationErrorLabel": "Validation Error",
     "loading": "Loading version history…"
   },

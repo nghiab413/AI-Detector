@@ -21,6 +21,8 @@ import {
   AvatarInitResponseSchema,
   type CalendarEventsResponse,
   CalendarEventsResponseSchema,
+  type CampaignBatchRerunOut,
+  CampaignBatchRerunOutSchema,
   type CampaignColor,
   type CampaignOut,
   CampaignOutSchema,
@@ -32,6 +34,8 @@ import {
   type ClipboardAction,
   type ClipboardResultOut,
   ClipboardResultOutSchema,
+  type DocumentCompareOut,
+  DocumentCompareOutSchema,
   type DocumentOut,
   DocumentOutSchema,
   type DocumentSort,
@@ -99,6 +103,10 @@ import {
   ReadAllNotificationsOutSchema,
   type RegisterResponse,
   RegisterResponseSchema,
+  type RerunAnalysisOut,
+  RerunAnalysisOutSchema,
+  type RevisionSuggestionListOut,
+  RevisionSuggestionListOutSchema,
   type SubmissionStatus,
   type TagListResponse,
   TagListResponseSchema,
@@ -108,6 +116,8 @@ import {
   TrashListResponseSchema,
   type UserPublic,
   UserPublicSchema,
+  type VersionAnalysisHistoryOut,
+  VersionAnalysisHistoryOutSchema,
   type WorkspaceCoverInitResponse,
   WorkspaceCoverInitResponseSchema,
   type WorkspaceInviteListResponse,
@@ -691,6 +701,84 @@ export async function getAnalysis(analysisId: string): Promise<AnalysisResult> {
 
 export async function deleteAnalysis(analysisId: string): Promise<void> {
   return apiRequest(`/analyses/${encodeURIComponent(analysisId)}`, { method: "DELETE" }, null);
+}
+
+export async function listVersionAnalyses(
+  docId: string,
+  versionId: string,
+): Promise<VersionAnalysisHistoryOut> {
+  return apiRequest(
+    `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(versionId)}/analyses`,
+    { method: "GET" },
+    VersionAnalysisHistoryOutSchema,
+  );
+}
+
+export async function rerunVersionAnalysis(
+  docId: string,
+  versionId: string,
+  outputLanguage?: "vi" | "en",
+): Promise<RerunAnalysisOut> {
+  return apiRequest(
+    `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(versionId)}/analyses/rerun`,
+    {
+      method: "POST",
+      body: outputLanguage ? { output_language: outputLanguage } : {},
+    },
+    RerunAnalysisOutSchema,
+  );
+}
+
+export async function rerunAnalysisById(
+  analysisId: string,
+  outputLanguage?: "vi" | "en",
+): Promise<RerunAnalysisOut> {
+  return apiRequest(
+    `/analyses/${encodeURIComponent(analysisId)}/rerun`,
+    {
+      method: "POST",
+      body: outputLanguage ? { output_language: outputLanguage } : {},
+    },
+    RerunAnalysisOutSchema,
+  );
+}
+
+export async function rerunCampaignAnalyses(
+  wsId: string,
+  campaignId: string,
+  outputLanguage?: "vi" | "en",
+): Promise<CampaignBatchRerunOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/campaigns/${encodeURIComponent(campaignId)}/analyses/rerun`,
+    {
+      method: "POST",
+      body: outputLanguage ? { output_language: outputLanguage } : {},
+    },
+    CampaignBatchRerunOutSchema,
+  );
+}
+
+export async function getRevisionSuggestions(
+  analysisId: string,
+): Promise<RevisionSuggestionListOut> {
+  return apiRequest(
+    `/analyses/${encodeURIComponent(analysisId)}/revision-suggestions`,
+    { method: "GET" },
+    RevisionSuggestionListOutSchema,
+  );
+}
+
+export async function compareDocumentVersions(
+  docId: string,
+  v1Id: string,
+  v2Id: string,
+): Promise<DocumentCompareOut> {
+  const qs = new URLSearchParams({ v1: v1Id, v2: v2Id });
+  return apiRequest(
+    `/documents/${encodeURIComponent(docId)}/compare?${qs.toString()}`,
+    { method: "GET" },
+    DocumentCompareOutSchema,
+  );
 }
 
 // --- Chat ---

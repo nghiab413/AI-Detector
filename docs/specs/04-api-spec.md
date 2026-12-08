@@ -102,9 +102,78 @@
 |---|---|---|---|
 | `GET` | `/documents/{doc_id}/versions/{vid}/analyses` | `ANALYSIS_READ` | Lịch sử các lần chạy phân tích AI (chỉ `ai_probability`, `confidence`, `signals` với `target_axis='ai'`, `exif_tree` đã lọc GPS theo role, `ela_url` presigned ngắn hạn, `suspicious_spans`) |
 | `POST` | `/documents/{doc_id}/versions/{vid}/analyses/rerun` | `ANALYSIS_RERUN` | Tạo lần chạy `run_no + 1` mới qua hàng đợi `analysis` (rate-limited) |
+| `POST` | `/analyses/{analysis_id}/rerun` | `ANALYSIS_RERUN` | Kích hoạt lần chạy `run_no + 1` mới trực tiếp từ một `analysis_id` của DocumentVersion |
+| `POST` | `/workspaces/{ws_id}/campaigns/{cid}/analyses/rerun` | `CAMPAIGN_MANAGE` | Chạy lại hàng loạt cho các bài nộp hợp lệ chưa khóa (`is_final=false`) trong campaign (giới hạn batch mỗi lần gọi) |
 | `GET` | `/documents/{doc_id}/compare?v1={vid1}&v2={vid2}` | `ANALYSIS_READ` | So sánh diff văn bản, biến động `ai_probability`, `similarity_score` và tín hiệu giữa 2 phiên bản |
 | `GET` | `/analyses/{analysis_id}/revision-suggestions` | `ANALYSIS_READ` | Gợi ý cải thiện tính nguyên bản/minh bạch + câu hỏi tự phản biện (không chứa mẹo né AI detector) |
 | `POST` / `GET` | `/chat/sessions` & `/chat/sessions/{sid}/messages` | `CHAT_USE` | Tạo phiên & gửi câu hỏi Chatbot SSE giải thích báo cáo AI/Similarity |
+
+#### Ví dụ hợp đồng JSON — Phase 9 (AI-only v2)
+
+```json
+// POST /api/v1/documents/{doc_id}/versions/{vid}/analyses/rerun -> 202 Accepted
+{
+  "analysis_id": "2c8d3b50-8f0a-4a51-b95e-1c82b6f6a112",
+  "job_id": "9f10b4c4-734b-4e43-8a1e-8e200d0b5d01",
+  "run_no": 2,
+  "status": "queued",
+  "document_id": "a7a3e601-1c9d-4c87-a011-7d4b37bf1a10",
+  "document_version_id": "8e164bf2-9a14-4d3d-90ea-94bf9618a202"
+}
+```
+
+```json
+// GET /api/v1/analyses/{analysis_id}/revision-suggestions -> 200 OK
+{
+  "analysis_id": "2c8d3b50-8f0a-4a51-b95e-1c82b6f6a112",
+  "disclaimer": "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý.",
+  "ethical_notice": "Gợi ý chỉ nhằm nâng cao tính nguyên bản, trích dẫn và minh bạch học thuật — tuyệt đối không cung cấp mẹo lách công cụ phát hiện hoặc viết lại thay tác giả.",
+  "items": [
+    {
+      "id": "51d2a7e0-2219-4c76-9f63-6b0e12d42001",
+      "analysis_id": "2c8d3b50-8f0a-4a51-b95e-1c82b6f6a112",
+      "span_index": 0,
+      "span_start": 0,
+      "span_end": 180,
+      "span_quote": "Trong bối cảnh hiện nay...",
+      "explanation": "Đoạn mở đầu mang cấu trúc khái quát khuôn mẫu.",
+      "suggestions": [
+        "Bổ sung ví dụ cụ thể hoặc số liệu thực nghiệm do bạn thu thập.",
+        "Trích dẫn tường minh nguồn tài liệu gốc.",
+        "Trình bày lại luận điểm chuyển tiếp theo góc nhìn phân tích cá nhân."
+      ],
+      "self_check_questions": [
+        "Bạn có thể chỉ rõ nguồn gốc hoặc dữ liệu thực tế cho từng nhận định không?",
+        "Nếu reviewer hỏi trực tiếp, bạn sẽ diễn giải lập luận cốt lõi ra sao?"
+      ],
+      "is_fallback": false,
+      "created_at": "2026-12-08T03:00:00Z"
+    }
+  ]
+}
+```
+
+```json
+// GET /api/v1/documents/{doc_id}/compare?v1={vid1}&v2={vid2} -> 200 OK
+{
+  "document_id": "a7a3e601-1c9d-4c87-a011-7d4b37bf1a10",
+  "document_title": "Bai-luan-chinh-thuc.pdf",
+  "v1": { "version_id": "...", "version_no": 1, "analysis_id": "...", "run_no": 1, "ai_probability": 78.5, "confidence": 82.0, "verdict_level": "high", "suspicious_spans_count": 3, "completed_at": "2026-12-08T02:10:00Z" },
+  "v2": { "version_id": "...", "version_no": 2, "analysis_id": "...", "run_no": 1, "ai_probability": 31.2, "confidence": 80.5, "verdict_level": "low", "suspicious_spans_count": 0, "completed_at": "2026-12-08T02:45:00Z" },
+  "delta_ai": -47.3,
+  "similarity_v1": null,
+  "similarity_v2": null,
+  "delta_similarity": null,
+  "suspicious_spans_v1": 3,
+  "suspicious_spans_v2": 0,
+  "delta_spans": -3,
+  "resolved_quotes": ["Trong bối cảnh hiện nay..."],
+  "new_quotes": [],
+  "signals_diff": [],
+  "diff_lines": [{ "kind": "remove", "text": "Câu cũ..." }, { "kind": "add", "text": "Số liệu thực nghiệm tại phòng lab..." }],
+  "disclaimer": "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý."
+}
+```
 
 ---
 

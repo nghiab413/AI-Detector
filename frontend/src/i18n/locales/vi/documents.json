@@ -26,6 +26,7 @@
     "paste": "Dán vào thư mục hiện tại",
     "tag": "Gắn thẻ",
     "versions": "Phiên bản",
+    "viewAnalysis": "Xem phân tích AI",
     "download": "Tải xuống",
     "moveToTrash": "Chuyển vào thùng rác",
     "restore": "Khôi phục",
@@ -151,6 +152,7 @@
     "phashLabel": "pHash",
     "dhashLabel": "dHash",
     "downloadVersion": "Tải xuống",
+    "viewAnalysis": "Xem báo cáo AI",
     "validationErrorLabel": "Lỗi xác thực tệp",
     "loading": "Đang tải lịch sử phiên bản…"
   },

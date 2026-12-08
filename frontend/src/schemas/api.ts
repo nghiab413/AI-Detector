@@ -117,6 +117,8 @@ export const RemediationStepSchema = z.object({
 export const SuspiciousSpanSchema = z.object({
   start: z.number().int().nonnegative(),
   end: z.number().int().nonnegative(),
+  quote: z.string().nullable().optional(),
+  score: z.number().min(0).max(1).nullable().optional(),
   reason: z.string(),
   severity: z.enum(["low", "medium", "high"]),
 });
@@ -128,12 +130,34 @@ export const DerivedArtifactSchema = z.object({
   expires_at: z.string(),
 });
 
+export const ExifTreeSchema = z.object({
+  camera: z.record(z.string(), z.string()).default({}),
+  lens: z.record(z.string(), z.string()).default({}),
+  timestamps: z.record(z.string(), z.string()).default({}),
+  software_and_ai: z.record(z.string(), z.string()).default({}),
+  color_and_image: z.record(z.string(), z.string()).default({}),
+  sensitive: z.record(z.string(), z.string()).default({}),
+  sensitive_redacted: z.boolean().default(false),
+  has_exif: z.boolean().default(false),
+  has_xmp: z.boolean().default(false),
+});
+
 export const AnalysisResultSchema = z.object({
   id: z.string().min(1),
-  file_id: z.string().min(1),
+  file_id: z.string().min(1).nullable().optional(),
+  document_id: z.string().min(1).nullable().optional(),
+  document_version_id: z.string().min(1).nullable().optional(),
+  workspace_id: z.string().min(1).nullable().optional(),
+  campaign_id: z.string().min(1).nullable().optional(),
+  campaign_title: z.string().nullable().optional(),
+  ai_flag_threshold: z.number().min(0).max(100).nullable().optional(),
+  media_kind: z.enum(["image", "document"]).nullable().optional(),
+  original_filename: z.string().nullable().optional(),
+  run_no: z.number().int().min(1).default(1),
   status: AnalysisStatusSchema,
   progress: z.number().int().min(0).max(100),
   algorithm_version: z.string(),
+  model_used: z.string().nullable().optional(),
   ai_probability: z.number().min(0).max(100).nullable(),
   confidence: z.number().min(0).max(100).nullable(),
   verdict_level: VerdictLevelSchema.nullable(),
@@ -144,6 +168,8 @@ export const AnalysisResultSchema = z.object({
   limitations: z.array(z.string()).default([]),
   suspicious_spans: z.array(SuspiciousSpanSchema).default([]),
   artifacts: z.array(DerivedArtifactSchema).default([]),
+  exif_tree: ExifTreeSchema.nullable().optional(),
+  extracted_doc_meta: z.record(z.string(), z.unknown()).default({}),
   error_code: z.string().nullable(),
   created_at: z.string(),
   completed_at: z.string().nullable(),
@@ -151,7 +177,10 @@ export const AnalysisResultSchema = z.object({
 
 export const AnalysisListItemSchema = z.object({
   id: z.string().min(1),
-  file_id: z.string().min(1),
+  file_id: z.string().min(1).nullable().optional(),
+  document_id: z.string().min(1).nullable().optional(),
+  document_version_id: z.string().min(1).nullable().optional(),
+  run_no: z.number().int().min(1).default(1),
   file_category: FileCategorySchema,
   original_filename: z.string(),
   status: AnalysisStatusSchema,
@@ -170,6 +199,96 @@ export const PaginatedAnalysesSchema = z.object({
   total: z.number().int().nonnegative(),
   limit: z.number().int().positive(),
   offset: z.number().int().nonnegative(),
+});
+
+export const VersionAnalysisHistoryOutSchema = z.object({
+  document_id: z.string().min(1),
+  document_version_id: z.string().min(1),
+  items: z.array(AnalysisResultSchema),
+  total: z.number().int().nonnegative(),
+});
+
+export const RerunAnalysisOutSchema = z.object({
+  analysis_id: z.string().min(1),
+  job_id: z.string().min(1),
+  run_no: z.number().int().min(1),
+  status: AnalysisStatusSchema,
+  document_id: z.string().min(1),
+  document_version_id: z.string().min(1),
+});
+
+export const CampaignBatchRerunOutSchema = z.object({
+  campaign_id: z.string().min(1),
+  queued_count: z.number().int().nonnegative(),
+  skipped_count: z.number().int().nonnegative(),
+  job_ids: z.array(z.string().min(1)).default([]),
+});
+
+export const RevisionSuggestionOutSchema = z.object({
+  id: z.string().min(1),
+  analysis_id: z.string().min(1),
+  span_index: z.number().int().nullable().optional(),
+  span_start: z.number().int().nullable().optional(),
+  span_end: z.number().int().nullable().optional(),
+  span_quote: z.string().nullable().optional(),
+  explanation: z.string(),
+  suggestions: z.array(z.string()),
+  self_check_questions: z.array(z.string()),
+  is_fallback: z.boolean(),
+  created_at: z.string(),
+});
+
+export const RevisionSuggestionListOutSchema = z.object({
+  analysis_id: z.string().min(1),
+  disclaimer: z.string(),
+  ethical_notice: z.string(),
+  items: z.array(RevisionSuggestionOutSchema),
+});
+
+export const VersionCompareSummarySchema = z.object({
+  version_id: z.string().min(1),
+  version_no: z.number().int().min(1),
+  analysis_id: z.string().min(1),
+  run_no: z.number().int().min(1),
+  ai_probability: z.number().min(0).max(100).nullable(),
+  confidence: z.number().min(0).max(100).nullable(),
+  verdict_level: VerdictLevelSchema.nullable(),
+  suspicious_spans_count: z.number().int().nonnegative(),
+  completed_at: z.string().nullable(),
+});
+
+export const SignalDiffItemSchema = z.object({
+  signal_name: z.string(),
+  display_name: z.string(),
+  status_v1: SignalStatusSchema.nullable().optional(),
+  score_v1: z.number().nullable().optional(),
+  status_v2: SignalStatusSchema.nullable().optional(),
+  score_v2: z.number().nullable().optional(),
+  delta: z.number().nullable().optional(),
+});
+
+export const DiffLineOutSchema = z.object({
+  kind: z.enum(["equal", "add", "remove"]),
+  text: z.string(),
+});
+
+export const DocumentCompareOutSchema = z.object({
+  document_id: z.string().min(1),
+  document_title: z.string(),
+  v1: VersionCompareSummarySchema,
+  v2: VersionCompareSummarySchema,
+  delta_ai: z.number(),
+  similarity_v1: z.number().nullable().optional(),
+  similarity_v2: z.number().nullable().optional(),
+  delta_similarity: z.number().nullable().optional(),
+  suspicious_spans_v1: z.number().int().nonnegative(),
+  suspicious_spans_v2: z.number().int().nonnegative(),
+  delta_spans: z.number().int(),
+  resolved_quotes: z.array(z.string()).default([]),
+  new_quotes: z.array(z.string()).default([]),
+  signals_diff: z.array(SignalDiffItemSchema).default([]),
+  diff_lines: z.array(DiffLineOutSchema).default([]),
+  disclaimer: z.string(),
 });
 
 export const ChatSessionOutSchema = z.object({
@@ -784,3 +903,13 @@ export type PaginatedNotifications = z.infer<typeof PaginatedNotificationsSchema
 export type MarkNotificationReadOut = z.infer<typeof MarkNotificationReadOutSchema>;
 export type ReadAllNotificationsOut = z.infer<typeof ReadAllNotificationsOutSchema>;
 export type NotificationPrefsOut = z.infer<typeof NotificationPrefsOutSchema>;
+export type ExifTree = z.infer<typeof ExifTreeSchema>;
+export type VersionAnalysisHistoryOut = z.infer<typeof VersionAnalysisHistoryOutSchema>;
+export type RerunAnalysisOut = z.infer<typeof RerunAnalysisOutSchema>;
+export type CampaignBatchRerunOut = z.infer<typeof CampaignBatchRerunOutSchema>;
+export type RevisionSuggestionOut = z.infer<typeof RevisionSuggestionOutSchema>;
+export type RevisionSuggestionListOut = z.infer<typeof RevisionSuggestionListOutSchema>;
+export type VersionCompareSummary = z.infer<typeof VersionCompareSummarySchema>;
+export type SignalDiffItem = z.infer<typeof SignalDiffItemSchema>;
+export type DiffLineOut = z.infer<typeof DiffLineOutSchema>;
+export type DocumentCompareOut = z.infer<typeof DocumentCompareOutSchema>;

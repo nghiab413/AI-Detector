@@ -181,6 +181,16 @@ export function AppRoutes(): ReactNode {
             }
           />
           <Route
+            path="/documents/:docId/analysis"
+            element={
+              <ProtectedRoute>
+                <RoleGate permission="analysis:read" showForbiddenPage>
+                  <AnalysisDetailPage />
+                </RoleGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/calendar"
             element={
               <ProtectedRoute>

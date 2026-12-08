@@ -11,6 +11,7 @@ import {
   History,
   ScanSearch,
   Scissors,
+  Sparkles,
   Tag,
   Trash2,
 } from "lucide-react";
@@ -25,6 +26,7 @@ interface DocumentContextMenuProps {
   canScan?: boolean;
   onClose: () => void;
   onOpenVersions: (doc: DocumentOut) => void;
+  onViewAnalysis?: (doc: DocumentOut) => void;
   onDownloadCurrent: (doc: DocumentOut) => void;
   onScanNow?: (doc: DocumentOut) => void;
   onCopy: (doc: DocumentOut) => void;
@@ -42,6 +44,7 @@ export function DocumentContextMenu({
   canScan = false,
   onClose,
   onOpenVersions,
+  onViewAnalysis,
   onDownloadCurrent,
   onScanNow,
   onCopy,
@@ -73,6 +76,18 @@ export function DocumentContextMenu({
         <History className="h-4 w-4" aria-hidden="true" />
         <span>{t("actions.versions", { ns: "documents" })}</span>
       </button>
+
+      {onViewAnalysis && document.current_version_id && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => runAndClose(() => onViewAnalysis(document))}
+          className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-body text-body-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low"
+        >
+          <Sparkles className="h-4 w-4 text-light-primary dark:text-dark-primary" aria-hidden="true" />
+          <span>{t("actions.viewAnalysis", { ns: "documents" })}</span>
+        </button>
+      )}
 
       {document.current_version && (
         <button

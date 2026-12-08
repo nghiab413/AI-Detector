@@ -50,7 +50,23 @@
     "remediationTitle": "Hướng khắc phục & kiểm chứng khuyến nghị",
     "remediationHint": "Đánh dấu từng bước khi bạn đã kiểm chứng độc lập xong.",
     "limitationsAria": "Giới hạn của kết quả phân tích",
-    "limitationsTitle": "Giới hạn cần lưu ý"
+    "limitationsTitle": "Giới hạn cần lưu ý",
+    "campaignThresholdBadge": "Ngưỡng gắn cờ đợt nộp: {{threshold}}%",
+    "runBadge": "Lượt chạy #{{runNo}}",
+    "runSwitcherAria": "Chọn lượt phân tích",
+    "rerunButton": "Phân tích lại AI",
+    "rerunning": "Đang đưa vào hàng đợi…",
+    "rerunSuccess": "Đã tạo lượt phân tích #{{runNo}} và đưa vào hàng đợi.",
+    "rerunError": "Không thể kích hoạt chạy lại phân tích AI.",
+    "modelUsed": "Mô hình bổ trợ: {{model}}",
+    "tabsAria": "Các phần báo cáo phân tích AI",
+    "tabs": {
+      "overview": "Tổng quan & Tín hiệu",
+      "exif": "EXIF & XMP",
+      "spans": "Đoạn nghi ngờ",
+      "advisor": "Gợi ý cải thiện",
+      "compare": "So sánh phiên bản"
+    }
   },
   "gauge": {
     "noData": "Không có dữ liệu",
@@ -78,10 +94,16 @@
     "noExtraDetails": "Không có thông số bổ sung."
   },
   "heatmap": {
-    "sectionAria": "Trình xem ảnh và bản đồ nhiệt pháp y",
-    "title": "Ảnh gốc & lớp phủ pháp y",
+    "sectionAria": "Trình xem ảnh và bản đồ nhiệt phân tích",
+    "title": "Ảnh gốc & Lớp phủ phân tích AI (ELA)",
     "overlayOn": "Đang bật lớp phủ",
     "overlayOff": "Đang tắt lớp phủ",
+    "modeOverlay": "Chồng lớp",
+    "modeSideBySide": "So sánh song song",
+    "zoomLabel": "Phóng đại",
+    "zoomAria": "Mức phóng đại ảnh đối chiếu",
+    "originalPaneTitle": "Ảnh gốc",
+    "elaPaneTitle": "Lớp phủ ELA (bằng chứng AI)",
     "opacityLabel": "Độ mờ: {{percent}}%",
     "opacityAria": "Độ mờ lớp phủ bản đồ nhiệt",
     "tablistAria": "Chọn lớp phủ phân tích",
@@ -128,5 +150,63 @@
     "low": "Thấp",
     "medium": "Trung bình",
     "high": "Cao"
+  },
+  "exif": {
+    "sectionAria": "Cây siêu dữ liệu EXIF và XMP",
+    "title": "Siêu dữ liệu EXIF / XMP có cấu trúc",
+    "subtitle": "Thông tin kỹ thuật ảnh chia theo 6 nhóm phục vụ đánh giá nguồn gốc AI.",
+    "redactedNotice": "Trường nhạy cảm (tọa độ GPS, số serial thiết bị/ống kính) đã được ẩn theo vai trò Author.",
+    "hasExif": "Có EXIF",
+    "hasXmp": "Có XMP",
+    "noTree": "Không có cây siêu dữ liệu EXIF/XMP cho tệp này.",
+    "branchEmpty": "Không ghi nhận thẻ trong nhóm này.",
+    "branches": {
+      "camera": "Máy ảnh & Thiết bị",
+      "lens": "Ống kính & Thông số chụp",
+      "timestamps": "Mốc thời gian",
+      "software_and_ai": "Phần mềm & Công cụ AI",
+      "color_and_image": "Màu sắc & Kích thước",
+      "sensitive": "Thông tin nhạy cảm (GPS / Serial)"
+    }
+  },
+  "docMeta": {
+    "title": "Siêu dữ liệu tài liệu trích xuất",
+    "empty": "Không có siêu dữ liệu bổ sung được trích xuất."
+  },
+  "advisor": {
+    "sectionAria": "Gợi ý cải thiện tính nguyên bản",
+    "title": "Gợi ý cải thiện tính nguyên bản & minh bạch",
+    "loading": "Đang tải gợi ý cải thiện…",
+    "empty": "Không có gợi ý bổ sung nào được tạo cho báo cáo này (xác suất AI ở mức thấp).",
+    "fallbackBadge": "Gợi ý chuẩn hệ thống",
+    "llmBadge": "Cố vấn AI",
+    "spanQuoteLabel": "Đoạn liên quan",
+    "wholeDocLabel": "Định hướng tổng thể bài nộp",
+    "suggestionsTitle": "Việc nên làm để tăng minh bạch & nguyên bản:",
+    "selfCheckTitle": "Câu hỏi tự phản biện trước khi nộp lại:"
+  },
+  "compare": {
+    "sectionAria": "So sánh giữa hai phiên bản tài liệu",
+    "title": "So sánh biến động AI & nội dung v1 ↔ v2",
+    "selectV1": "Phiên bản gốc (v1)",
+    "selectV2": "Phiên bản cập nhật (v2)",
+    "needTwoVersions": "Cần ít nhất 2 phiên bản tài liệu để thực hiện so sánh đối chiếu.",
+    "loading": "Đang tải dữ liệu so sánh…",
+    "v1Label": "Phiên bản v{{no}} (lượt #{{runNo}})",
+    "v2Label": "Phiên bản v{{no}} (lượt #{{runNo}})",
+    "deltaAi": "Chênh lệch AI",
+    "deltaSpans": "Biến động đoạn nghi ngờ",
+    "similarityPending": "Điểm Tương đồng (Similarity) sẽ khả dụng sau Phase 10.",
+    "resolvedTitle": "Đoạn nghi ngờ đã xử lý ({{count}})",
+    "newTitle": "Đoạn nghi ngờ mới phát sinh ({{count}})",
+    "signalsTitle": "Bảng so sánh từng tín hiệu",
+    "signalNameCol": "Tín hiệu",
+    "signalV1Col": "v1",
+    "signalV2Col": "v2",
+    "signalDeltaCol": "Chênh lệch",
+    "diffTitle": "So sánh văn bản theo dòng",
+    "diffEmpty": "Hai phiên bản không có chênh lệch văn bản trích xuất.",
+    "addedBadge": "Thêm",
+    "removedBadge": "Bỏ"
   }
 }

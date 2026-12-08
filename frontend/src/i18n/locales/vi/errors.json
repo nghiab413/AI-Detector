@@ -94,6 +94,10 @@
     "INVALID_TIMEZONE": "Múi giờ không hợp lệ.",
     "PRECONDITION_REQUIRED": "Thiếu header If-Match (ETag) khi cập nhật lịch đồng thời.",
     "SCHEDULE_CONFLICT": "Lịch đợt thu nhận vừa được người khác cập nhật. Dữ liệu đã đồng bộ bản mới nhất.",
+    "ANALYSIS_ALREADY_RUNNING": "Phiên bản này đang có lượt phân tích chưa hoàn tất.",
+    "ANALYSIS_INCOMPLETE": "Cả hai phiên bản phải hoàn tất phân tích AI trước khi so sánh.",
+    "ANALYSIS_VERSION_REQUIRED": "Chỉ hỗ trợ chạy lại theo phiên bản tài liệu workspace.",
+    "COMPARE_SAME_VERSION": "Không thể so sánh cùng một phiên bản.",
     "VALIDATION_ERROR": "Dữ liệu đầu vào không hợp lệ.",
     "INTERNAL_ERROR": "Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại."
   }

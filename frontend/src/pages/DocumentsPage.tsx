@@ -38,7 +38,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "../components/ToastProvider";
 import { useRealtime } from "../components/realtime/RealtimeContext";
 import { DocumentContextMenu } from "../components/documents/DocumentContextMenu";
@@ -123,6 +123,7 @@ export function DocumentsPage(): ReactNode {
   const { isRealtimeLive } = useRealtime();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const paramWsId = searchParams.get("workspace_id");
@@ -1225,6 +1226,11 @@ export function DocumentsPage(): ReactNode {
                             canScan={canManualScan}
                             onClose={() => setOpenMenuDocId(null)}
                             onOpenVersions={(d) => setVersionsDoc(d)}
+                            onViewAnalysis={(d) =>
+                              navigate(
+                                `/documents/${encodeURIComponent(d.id)}/analysis?workspaceId=${encodeURIComponent(wsId)}${d.current_version_id ? `&versionId=${encodeURIComponent(d.current_version_id)}` : ""}`,
+                              )
+                            }
                             onDownloadCurrent={(d) => void handleDownloadCurrent(d)}
                             onScanNow={(d) => void handleManualScan(d)}
                             onCopy={(d) => handleCopy([d.id])}
@@ -1354,6 +1360,11 @@ export function DocumentsPage(): ReactNode {
                                   canScan={canManualScan}
                                   onClose={() => setOpenMenuDocId(null)}
                                   onOpenVersions={(d) => setVersionsDoc(d)}
+                                  onViewAnalysis={(d) =>
+                                    navigate(
+                                      `/documents/${encodeURIComponent(d.id)}/analysis?workspaceId=${encodeURIComponent(wsId)}${d.current_version_id ? `&versionId=${encodeURIComponent(d.current_version_id)}` : ""}`,
+                                    )
+                                  }
                                   onDownloadCurrent={(d) => void handleDownloadCurrent(d)}
                                   onScanNow={(d) => void handleManualScan(d)}
                                   onCopy={(d) => handleCopy([d.id])}

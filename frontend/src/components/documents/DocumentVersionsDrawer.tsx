@@ -6,9 +6,10 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Download, FileUp, Lock, ShieldAlert, X } from "lucide-react";
+import { Check, Copy, Download, FileUp, Lock, ShieldAlert, Sparkles, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { formatBytes, formatDateTime, translateErrorCode } from "../../i18n/vi";
 import {
   ApiError,
@@ -251,14 +252,26 @@ export function DocumentVersionsDrawer({
                       </div>
 
                       {ver.upload_status !== "pending" && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDownload(ver)}
-                          className="inline-flex items-center gap-1 rounded border border-light-outline-variant px-2.5 py-1 font-label text-label-sm hover:bg-light-surface-container-low dark:border-dark-outline-variant"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t("versions.downloadVersion", { ns: "documents" })}</span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {ver.upload_status === "validated" && (
+                            <Link
+                              to={`/documents/${encodeURIComponent(document.id)}/analysis?workspaceId=${encodeURIComponent(workspaceId)}&versionId=${encodeURIComponent(ver.id)}`}
+                              onClick={onClose}
+                              className="inline-flex items-center gap-1 rounded border border-light-primary/40 bg-light-primary-container/50 px-2.5 py-1 font-label text-label-sm text-light-on-primary-container hover:bg-light-primary-container dark:border-dark-primary/40 dark:bg-dark-primary-container/40 dark:text-dark-on-primary-container"
+                            >
+                              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{t("versions.viewAnalysis", { ns: "documents" })}</span>
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleDownload(ver)}
+                            className="inline-flex items-center gap-1 rounded border border-light-outline-variant px-2.5 py-1 font-label text-label-sm hover:bg-light-surface-container-low dark:border-dark-outline-variant"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t("versions.downloadVersion", { ns: "documents" })}</span>
+                          </button>
+                        </div>
                       )}
                     </div>
 

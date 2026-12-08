@@ -94,6 +94,10 @@
     "INVALID_TIMEZONE": "Invalid IANA timezone.",
     "PRECONDITION_REQUIRED": "Missing If-Match (ETag) header for concurrent schedule update.",
     "SCHEDULE_CONFLICT": "Campaign schedule was modified concurrently. View synced to latest version.",
+    "ANALYSIS_ALREADY_RUNNING": "An active AI analysis run is already queued or running for this version.",
+    "ANALYSIS_INCOMPLETE": "Both versions must have completed AI analysis before comparison.",
+    "ANALYSIS_VERSION_REQUIRED": "Re-running requires a workspace document version analysis.",
+    "COMPARE_SAME_VERSION": "Cannot compare the exact same document version.",
     "VALIDATION_ERROR": "Submitted input is invalid.",
     "INTERNAL_ERROR": "An internal server error occurred. Please try again."
   }
