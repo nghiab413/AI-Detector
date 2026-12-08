@@ -161,9 +161,9 @@
   "v1": { "version_id": "...", "version_no": 1, "analysis_id": "...", "run_no": 1, "ai_probability": 78.5, "confidence": 82.0, "verdict_level": "high", "suspicious_spans_count": 3, "completed_at": "2026-12-08T02:10:00Z" },
   "v2": { "version_id": "...", "version_no": 2, "analysis_id": "...", "run_no": 1, "ai_probability": 31.2, "confidence": 80.5, "verdict_level": "low", "suspicious_spans_count": 0, "completed_at": "2026-12-08T02:45:00Z" },
   "delta_ai": -47.3,
-  "similarity_v1": null,
-  "similarity_v2": null,
-  "delta_similarity": null,
+  "similarity_v1": 24.5,
+  "similarity_v2": 9.8,
+  "delta_similarity": -14.7,
   "suspicious_spans_v1": 3,
   "suspicious_spans_v2": 0,
   "delta_spans": -3,
@@ -177,17 +177,22 @@
 
 ---
 
-## 8. Kiểm tra Tương đồng & Thư viện tham chiếu (`Phase 9`)
+## 8. Kiểm tra Tương đồng & Thư viện tham chiếu (`Phase 10`)
 
 | Method | Path | Quyền | Mô tả |
 |---|---|---|---|
-| `GET` | `/documents/{doc_id}/versions/{vid}/similarity` | `SIMILARITY_READ` | Xem `similarity_score`, danh sách `matches`, `matched_spans` (nguồn liên workspace bị che danh tính/trích đoạn gốc) |
-| `POST` | `/documents/{doc_id}/versions/{vid}/similarity/rerun` | `SIMILARITY_RERUN` | Chạy lại kiểm tra tương đồng qua hàng đợi `analysis` |
-| `GET` / `POST` / `DELETE` | `/workspaces/{ws_id}/references` | `REFERENCE_READ` / `REFERENCE_MANAGE` | Quản lý thư viện mẫu tham chiếu (Reference Library) của workspace |
+| `GET` | `/documents/{doc_id}/versions/{vid}/similarity` | `SIMILARITY_READ` | Xem `similarity_score`, `effective_similarity_score`, danh sách `matches`, `matched_spans` (nguồn liên workspace bị che danh tính/trích đoạn gốc; tôn trọng `similarity_author_visible`) |
+| `POST` | `/documents/{doc_id}/versions/{vid}/similarity/rerun` | `SIMILARITY_RERUN` | Chạy lại kiểm tra tương đồng qua hàng đợi `analysis` (tạo `run_no` mới) |
+| `PATCH` | `/documents/{doc_id}/versions/{vid}/similarity/matches/{match_id}` | `REVIEW_DECIDE` | Reviewer xác nhận/hủy `accepted_citation` và tính lại `effective_similarity_score` |
+| `GET` | `/documents/{doc_id}/versions/{vid}/similarity/source-preview` | `SIMILARITY_READ` | Xem nội dung song song (`left_text` & `right_text` nếu `reviewer`/`reference`; trả `403` cho `author` với bài nộp khác và với `cross_workspace`) |
+| `POST` | `/workspaces/{ws_id}/references/init` | `REFERENCE_MANAGE` | Xin presigned PUT upload tài liệu tham chiếu lên RustFS |
+| `POST` | `/workspaces/{ws_id}/references/complete` | `REFERENCE_MANAGE` | Hoàn tất upload & đưa vào hàng đợi `analysis` (`index_reference_document_job`) trích xuất và lập chỉ mục |
+| `GET` | `/workspaces/{ws_id}/references` | `REFERENCE_READ` | Liệt kê danh sách Reference Library của workspace (lọc `q`, `status`) |
+| `DELETE` | `/workspaces/{ws_id}/references/{ref_id}` | `REFERENCE_MANAGE` | Xóa tài liệu tham chiếu, xóa chỉ mục `document_fingerprints` và đối tượng RustFS |
 
 ---
 
-## 9. Kiểm duyệt, Ghi chú & Kháng cáo (`Phase 10`)
+## 9. Kiểm duyệt, Ghi chú & Kháng cáo (`Phase 11`)
 
 | Method | Path | Quyền | Mô tả |
 |---|---|---|---|
