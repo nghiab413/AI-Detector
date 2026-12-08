@@ -99,7 +99,7 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-function sseStreamResponse(frames: string[], holdOpenMs = 2500): Response {
+function sseStreamResponse(frames: string[], holdOpenMs = 15000): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
