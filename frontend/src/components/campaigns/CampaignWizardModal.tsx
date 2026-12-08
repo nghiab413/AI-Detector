@@ -63,6 +63,9 @@ const wizardFormSchema = z
     auto_scan: z.boolean(),
     ai_flag_threshold: z.number().int().min(0).max(100),
     similarity_flag_threshold: z.number().int().min(0).max(100),
+    similarity_exclude_quotes: z.boolean(),
+    similarity_exclude_references: z.boolean(),
+    similarity_author_visible: z.boolean(),
     appeal_window_days: z.union([z.literal(0), z.literal(7), z.literal(14)]),
   })
   .refine(
@@ -120,6 +123,9 @@ export function CampaignWizardModal({
         auto_scan: existingCampaign.auto_scan,
         ai_flag_threshold: existingCampaign.ai_flag_threshold,
         similarity_flag_threshold: existingCampaign.similarity_flag_threshold,
+        similarity_exclude_quotes: existingCampaign.similarity_exclude_quotes,
+        similarity_exclude_references: existingCampaign.similarity_exclude_references,
+        similarity_author_visible: existingCampaign.similarity_author_visible,
         appeal_window_days:
           existingCampaign.appeal_window_days === 0 || existingCampaign.appeal_window_days === 14
             ? existingCampaign.appeal_window_days
@@ -145,6 +151,9 @@ export function CampaignWizardModal({
       auto_scan: true,
       ai_flag_threshold: defaultAiThreshold,
       similarity_flag_threshold: defaultSimilarityThreshold,
+      similarity_exclude_quotes: false,
+      similarity_exclude_references: false,
+      similarity_author_visible: true,
       appeal_window_days: 7,
     };
   };
@@ -244,6 +253,9 @@ export function CampaignWizardModal({
           auto_scan: v.auto_scan,
           ai_flag_threshold: v.ai_flag_threshold,
           similarity_flag_threshold: v.similarity_flag_threshold,
+          similarity_exclude_quotes: v.similarity_exclude_quotes,
+          similarity_exclude_references: v.similarity_exclude_references,
+          similarity_author_visible: v.similarity_author_visible,
           appeal_window_days: appealDays,
         });
         pushToast({ variant: "success", title: t("wizard.updatedToast", { ns: "campaign" }) });
@@ -265,6 +277,9 @@ export function CampaignWizardModal({
           auto_scan: v.auto_scan,
           ai_flag_threshold: v.ai_flag_threshold,
           similarity_flag_threshold: v.similarity_flag_threshold,
+          similarity_exclude_quotes: v.similarity_exclude_quotes,
+          similarity_exclude_references: v.similarity_exclude_references,
+          similarity_author_visible: v.similarity_author_visible,
           appeal_window_days: appealDays,
         });
         pushToast({ variant: "success", title: t("wizard.createdToast", { ns: "campaign" }) });
@@ -544,6 +559,39 @@ export function CampaignWizardModal({
                   </div>
                 </div>
 
+                <div className="space-y-2 rounded-md border border-light-outline-variant bg-light-surface-container-low p-3 dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      {...form.register("similarity_exclude_quotes")}
+                      className="mt-0.5 h-4 w-4 rounded"
+                    />
+                    <span className="font-body text-body-sm">
+                      {t("wizard.fields.excludeQuotes", { ns: "campaign" })}
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      {...form.register("similarity_exclude_references")}
+                      className="mt-0.5 h-4 w-4 rounded"
+                    />
+                    <span className="font-body text-body-sm">
+                      {t("wizard.fields.excludeReferences", { ns: "campaign" })}
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      {...form.register("similarity_author_visible")}
+                      className="mt-0.5 h-4 w-4 rounded"
+                    />
+                    <span className="font-body text-body-sm">
+                      {t("wizard.fields.authorSimilarityVisible", { ns: "campaign" })}
+                    </span>
+                  </label>
+                </div>
+
                 <div>
                   <span className="mb-2 block font-label text-label-md">
                     {t("wizard.fields.allowedMimes", { ns: "campaign" })}
@@ -652,6 +700,39 @@ export function CampaignWizardModal({
                       className="w-full accent-light-primary"
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2 rounded-md border border-light-outline-variant bg-light-surface-container-low p-3 dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      {...form.register("similarity_exclude_quotes")}
+                      className="mt-0.5 h-4 w-4 rounded"
+                    />
+                    <span className="font-body text-body-sm">
+                      {t("wizard.fields.excludeQuotes", { ns: "campaign" })}
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      {...form.register("similarity_exclude_references")}
+                      className="mt-0.5 h-4 w-4 rounded"
+                    />
+                    <span className="font-body text-body-sm">
+                      {t("wizard.fields.excludeReferences", { ns: "campaign" })}
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      {...form.register("similarity_author_visible")}
+                      className="mt-0.5 h-4 w-4 rounded"
+                    />
+                    <span className="font-body text-body-sm">
+                      {t("wizard.fields.authorSimilarityVisible", { ns: "campaign" })}
+                    </span>
+                  </label>
                 </div>
 
                 <div>

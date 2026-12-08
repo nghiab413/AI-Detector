@@ -97,6 +97,11 @@
     "ANALYSIS_ALREADY_RUNNING": "An active AI analysis run is already queued or running for this version.",
     "ANALYSIS_INCOMPLETE": "Both versions must have completed AI analysis before comparison.",
     "ANALYSIS_VERSION_REQUIRED": "Re-running requires a workspace document version analysis.",
+    "SIMILARITY_ALREADY_RUNNING": "A similarity check is already queued or running for this document version.",
+    "SIMILARITY_MATCH_MASKED": "Matched source details are anonymized to protect author or partner workspace privacy.",
+    "SIMILARITY_NOT_READY": "Similarity report is not yet completed for this document version.",
+    "REFERENCE_NOT_READY": "Reference document indexing is not yet completed.",
+    "REFERENCE_QUOTA_EXCEEDED": "Workspace reference library quota has been reached.",
     "COMPARE_SAME_VERSION": "Cannot compare the exact same document version.",
     "VALIDATION_ERROR": "Submitted input is invalid.",
     "INTERNAL_ERROR": "An internal server error occurred. Please try again."

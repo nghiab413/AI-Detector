@@ -65,7 +65,8 @@
       "exif": "EXIF & XMP",
       "spans": "Đoạn nghi ngờ",
       "advisor": "Gợi ý cải thiện",
-      "compare": "So sánh phiên bản"
+      "compare": "So sánh phiên bản",
+      "similarity": "Đối chiếu tương đồng"
     }
   },
   "gauge": {
@@ -196,7 +197,9 @@
     "v2Label": "Phiên bản v{{no}} (lượt #{{runNo}})",
     "deltaAi": "Chênh lệch AI",
     "deltaSpans": "Biến động đoạn nghi ngờ",
-    "similarityPending": "Điểm Tương đồng (Similarity) sẽ khả dụng sau Phase 10.",
+    "similarityPending": "Chưa có dữ liệu Tương đồng cho một hoặc cả hai phiên bản.",
+    "similarityLabel": "Biến động Tương đồng",
+    "similarityValues": "Tương đồng: {{v1}}% → {{v2}}%",
     "resolvedTitle": "Đoạn nghi ngờ đã xử lý ({{count}})",
     "newTitle": "Đoạn nghi ngờ mới phát sinh ({{count}})",
     "signalsTitle": "Bảng so sánh từng tín hiệu",
@@ -208,5 +211,62 @@
     "diffEmpty": "Hai phiên bản không có chênh lệch văn bản trích xuất.",
     "addedBadge": "Thêm",
     "removedBadge": "Bỏ"
+  },
+  "similarity": {
+    "sectionAria": "Báo cáo kiểm tra tương đồng tách trục",
+    "scoreLabel": "Độ tương đồng tổng (trùng khớp văn bản / ảnh)",
+    "effectiveScoreLabel": "Sau trừ trích dẫn hợp lệ: {{score}}%",
+    "wordsStat": "{{matched}} / {{total}} từ trùng khớp",
+    "thresholdBadge": "Ngưỡng gắn cờ tương đồng: {{threshold}}%",
+    "flaggedBadge": "Vượt ngưỡng gắn cờ",
+    "bannerTitle": "Trùng khớp ≠ đạo văn",
+    "bannerBody": "Kết quả chỉ phản ánh mức độ trùng khớp kỹ thuật với kho đối chiếu, cần người kiểm duyệt xác minh trích dẫn hợp lệ.",
+    "authorRestrictedTitle": "Độ chi tiết tương đồng được ẩn theo chính sách đợt thu nhận",
+    "authorRestrictedBody": "Người kiểm duyệt của đợt thu nhận này tắt hiển thị điểm tương đồng chi tiết với tác giả.",
+    "loading": "Đang tải kết quả đối chiếu tương đồng…",
+    "notReadyTitle": "Chưa có báo cáo đối chiếu tương đồng cho phiên bản này",
+    "notReadyBody": "Bạn có thể kích hoạt kiểm tra tương đồng bất đồng bộ trên hàng đợi phân tích.",
+    "rerunBtn": "Kiểm tra lại tương đồng",
+    "rerunning": "Đang đưa vào hàng đợi…",
+    "rerunToast": "Đã tạo lượt đối chiếu #{{runNo}} trong hàng đợi.",
+    "selfVersionNotice": "Hệ thống tự động loại trừ {{count}} phiên bản trước của chính bài nộp này khỏi điểm trùng.",
+    "crossWorkspaceBadge": "Đã bao gồm đối chiếu liên Workspace (opt-in ẩn danh)",
+    "exclusionsBadge": "Loại trừ: {{items}}",
+    "exclQuotes": "ngoặc kép",
+    "exclRefs": "tài liệu tham khảo",
+    "filterMinPercent": "Lọc mức trùng tối thiểu",
+    "filterSourceType": "Nguồn đối chiếu",
+    "allSources": "Tất cả nguồn",
+    "sourceTypes": {
+      "submission": "Bài nộp cùng Workspace",
+      "reference": "Thư viện Tham chiếu",
+      "cross_workspace": "Liên Workspace (ẩn danh)"
+    },
+    "matchTypes": {
+      "text_exact": "Trùng văn bản toàn phần",
+      "text_winnowing": "Winnowing (5-shingle)",
+      "image_sha256": "Ảnh trùng SHA-256",
+      "image_perceptual": "Ảnh tương đồng pHash/dHash"
+    },
+    "matchesTitle": "Các nguồn có nội dung trùng khớp ({{count}})",
+    "matchesEmpty": "Không phát hiện nguồn nào trùng khớp theo bộ lọc hiện tại.",
+    "metadataSharedTags": "Nhãn trùng: {{tags}}",
+    "metadataOverlap": "Metadata trùng: {{fields}}",
+    "sameCampaignBadge": "Cùng đợt thu nhận",
+    "hammingBadge": "Hamming: {{distance}}",
+    "maskedBadge": "Ẩn danh bảo vệ riêng tư",
+    "acceptedCitationBadge": "Trích dẫn hợp lệ",
+    "acceptCitationBtn": "Chấp nhận trích dẫn hợp lệ",
+    "revokeCitationBtn": "Hủy xác nhận trích dẫn",
+    "citationUpdatedToast": "Đã cập nhật trạng thái trích dẫn hợp lệ.",
+    "compareSideBySideBtn": "Xem song song",
+    "sideBySideTitle": "Đối chiếu song song (bài hiện tại ↔ nguồn khớp)",
+    "leftPaneTitle": "Bài nộp hiện tại",
+    "rightPaneTitle": "Nguồn đối chiếu",
+    "maskedRightPaneNotice": "Nội dung đầy đủ và danh tính của nguồn này bị che để tuân thủ phân quyền Author hoặc opt-in liên Workspace.",
+    "syncScrollLabel": "Đồng bộ cuộn hai khung",
+    "jumpSpanBtn": "Tới đoạn #{{index}} ({{words}} từ)",
+    "closePreviewBtn": "Đóng khung đối chiếu",
+    "limitationsTitle": "Lưu ý & giới hạn đối chiếu"
   }
 }

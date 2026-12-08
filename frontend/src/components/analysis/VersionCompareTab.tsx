@@ -162,10 +162,38 @@ export function VersionCompareTab({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3.5 dark:border-slate-700 dark:bg-slate-950/40">
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                  {t("compare.similarityPending")}
-                </p>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                {typeof cmp.similarity_v1 === "number" &&
+                typeof cmp.similarity_v2 === "number" &&
+                typeof cmp.delta_similarity === "number" ? (
+                  <>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {t("compare.similarityLabel")}
+                    </p>
+                    <div className="mt-1 flex items-center gap-2 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                      {cmp.delta_similarity < 0 ? (
+                        <TrendingDown className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                      ) : (
+                        <TrendingUp className="h-5 w-5 text-amber-600" aria-hidden="true" />
+                      )}
+                      <span>
+                        {cmp.delta_similarity > 0
+                          ? `+${cmp.delta_similarity.toFixed(1)}%`
+                          : `${cmp.delta_similarity.toFixed(1)}%`}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                      {t("compare.similarityValues", {
+                        v1: cmp.similarity_v1.toFixed(1),
+                        v2: cmp.similarity_v2.toFixed(1),
+                      })}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    {t("compare.similarityPending")}
+                  </p>
+                )}
               </div>
             </div>
 

@@ -65,7 +65,8 @@
       "exif": "EXIF & XMP",
       "spans": "Flagged Spans",
       "advisor": "Revision Advisor",
-      "compare": "Compare Versions"
+      "compare": "Compare Versions",
+      "similarity": "Similarity Check"
     }
   },
   "gauge": {
@@ -196,7 +197,9 @@
     "v2Label": "Version v{{no}} (Run #{{runNo}})",
     "deltaAi": "AI Score Delta",
     "deltaSpans": "Flagged Spans Change",
-    "similarityPending": "Similarity score comparison will be enabled in Phase 10.",
+    "similarityPending": "Similarity data is not yet completed for one or both versions.",
+    "similarityLabel": "Similarity Score Delta",
+    "similarityValues": "Similarity: {{v1}}% → {{v2}}%",
     "resolvedTitle": "Resolved Flagged Passages ({{count}})",
     "newTitle": "Newly Flagged Passages ({{count}})",
     "signalsTitle": "Per-Signal Breakdown Comparison",
@@ -208,5 +211,62 @@
     "diffEmpty": "No extracted text differences between selected versions.",
     "addedBadge": "Added",
     "removedBadge": "Removed"
+  },
+  "similarity": {
+    "sectionAria": "Isolated similarity & plagiarism report",
+    "scoreLabel": "Overall Similarity (Text / Image Overlap)",
+    "effectiveScoreLabel": "After valid citations: {{score}}%",
+    "wordsStat": "{{matched}} / {{total}} matched words",
+    "thresholdBadge": "Campaign similarity flag threshold: {{threshold}}%",
+    "flaggedBadge": "Exceeds flag threshold",
+    "bannerTitle": "Overlap ≠ Plagiarism",
+    "bannerBody": "Results reflect technical matching against indexed corpora and require reviewer verification of valid citations.",
+    "authorRestrictedTitle": "Detailed similarity matches are hidden by campaign policy",
+    "authorRestrictedBody": "Reviewers disabled author-level visibility of detailed similarity results for this campaign.",
+    "loading": "Loading similarity report…",
+    "notReadyTitle": "No similarity report available yet for this version",
+    "notReadyBody": "You can trigger an asynchronous similarity check on the analysis queue.",
+    "rerunBtn": "Re-run Similarity",
+    "rerunning": "Queuing check…",
+    "rerunToast": "Queued similarity run #{{runNo}}.",
+    "selfVersionNotice": "{{count}} prior version(s) of this same submission were excluded automatically.",
+    "crossWorkspaceBadge": "Cross-workspace matching enabled (anonymized opt-in)",
+    "exclusionsBadge": "Excluded: {{items}}",
+    "exclQuotes": "quoted passages",
+    "exclRefs": "references section",
+    "filterMinPercent": "Minimum overlap %",
+    "filterSourceType": "Source scope",
+    "allSources": "All sources",
+    "sourceTypes": {
+      "submission": "Workspace Submission",
+      "reference": "Reference Library",
+      "cross_workspace": "Cross-Workspace (Anonymized)"
+    },
+    "matchTypes": {
+      "text_exact": "Exact Text Match",
+      "text_winnowing": "Winnowing (5-shingle)",
+      "image_sha256": "Exact Image SHA-256",
+      "image_perceptual": "Perceptual Image pHash/dHash"
+    },
+    "matchesTitle": "Matched Sources ({{count}})",
+    "matchesEmpty": "No matched sources satisfy the active filter.",
+    "metadataSharedTags": "Shared tags: {{tags}}",
+    "metadataOverlap": "Metadata overlap: {{fields}}",
+    "sameCampaignBadge": "Same campaign",
+    "hammingBadge": "Hamming: {{distance}}",
+    "maskedBadge": "Anonymized for privacy",
+    "acceptedCitationBadge": "Accepted Citation",
+    "acceptCitationBtn": "Accept Valid Citation",
+    "revokeCitationBtn": "Undo Citation Acceptance",
+    "citationUpdatedToast": "Updated citation acceptance status.",
+    "compareSideBySideBtn": "Compare Side-by-Side",
+    "sideBySideTitle": "Side-by-Side Comparison (Current Submission ↔ Source)",
+    "leftPaneTitle": "Current Submission",
+    "rightPaneTitle": "Matched Source",
+    "maskedRightPaneNotice": "Full source text and author identity are anonymized per Author isolation or cross-workspace opt-in rules.",
+    "syncScrollLabel": "Synchronized dual scrolling",
+    "jumpSpanBtn": "Jump to span #{{index}} ({{words}} words)",
+    "closePreviewBtn": "Close side-by-side viewer",
+    "limitationsTitle": "Matching Limitations & Notes"
   }
 }

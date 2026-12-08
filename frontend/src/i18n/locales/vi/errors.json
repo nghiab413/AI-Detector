@@ -97,6 +97,11 @@
     "ANALYSIS_ALREADY_RUNNING": "Phiên bản này đang có lượt phân tích chưa hoàn tất.",
     "ANALYSIS_INCOMPLETE": "Cả hai phiên bản phải hoàn tất phân tích AI trước khi so sánh.",
     "ANALYSIS_VERSION_REQUIRED": "Chỉ hỗ trợ chạy lại theo phiên bản tài liệu workspace.",
+    "SIMILARITY_ALREADY_RUNNING": "Tiến trình kiểm tra tương đồng đang chạy hoặc đang chờ cho phiên bản này.",
+    "SIMILARITY_MATCH_MASKED": "Nguồn đối chiếu này bị ẩn danh để bảo vệ quyền riêng tư giữa các tác giả hoặc workspace đối tác.",
+    "SIMILARITY_NOT_READY": "Báo cáo tương đồng chưa sẵn sàng hoặc chưa được chạy cho phiên bản này.",
+    "REFERENCE_NOT_READY": "Tài liệu tham chiếu chưa hoàn tất lập chỉ mục.",
+    "REFERENCE_QUOTA_EXCEEDED": "Số lượng tài liệu tham chiếu trong workspace đã đạt giới hạn cho phép.",
     "COMPARE_SAME_VERSION": "Không thể so sánh cùng một phiên bản.",
     "VALIDATION_ERROR": "Dữ liệu đầu vào không hợp lệ.",
     "INTERNAL_ERROR": "Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại."

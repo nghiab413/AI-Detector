@@ -26,6 +26,7 @@ import { SignalList } from "../components/SignalList";
 import { useToast } from "../components/ToastProvider";
 import { ExifXmpTreeViewer } from "../components/analysis/ExifXmpTreeViewer";
 import { RevisionAdvisorTab } from "../components/analysis/RevisionAdvisorTab";
+import { SimilarityTab } from "../components/analysis/SimilarityTab";
 import { VersionCompareTab } from "../components/analysis/VersionCompareTab";
 import {
   formatAnalysisStatus,
@@ -51,7 +52,7 @@ import {
 import { useCan } from "../lib/permissions";
 import type { AnalysisResult } from "../schemas/api";
 
-type AnalysisTab = "overview" | "exif" | "spans" | "advisor" | "compare";
+type AnalysisTab = "overview" | "exif" | "spans" | "advisor" | "compare" | "similarity";
 
 function priorityBadgeClass(priority: "high" | "medium" | "low"): string {
   if (priority === "high") {
@@ -83,7 +84,8 @@ export function AnalysisDetailPage(): ReactNode {
     rawTab === "exif" ||
     rawTab === "spans" ||
     rawTab === "advisor" ||
-    rawTab === "compare"
+    rawTab === "compare" ||
+    rawTab === "similarity"
       ? rawTab
       : "overview";
 
@@ -302,6 +304,15 @@ export function AnalysisDetailPage(): ReactNode {
       id: "compare",
       label: t("detail.tabs.compare"),
       visible: Boolean(analysis.document_id),
+    },
+    {
+      id: "similarity",
+      label: t("detail.tabs.similarity"),
+      visible: Boolean(
+        analysis.document_id &&
+          analysis.document_version_id &&
+          can("similarity:read", analysis.workspace_id ?? undefined),
+      ),
     },
   ];
 
@@ -696,8 +707,35 @@ export function AnalysisDetailPage(): ReactNode {
               />
             </div>
           )}
+
+          {activeTab === "similarity" &&
+            analysis.document_id &&
+            analysis.document_version_id &&
+            can("similarity:read", analysis.workspace_id ?? undefined) && (
+              <div role="tabpanel">
+                <SimilarityTab
+                  documentId={analysis.document_id}
+                  versionId={analysis.document_version_id}
+                  workspaceId={analysis.workspace_id}
+                />
+              </div>
+            )}
         </>
       )}
+
+      {!isDone &&
+        activeTab === "similarity" &&
+        analysis.document_id &&
+        analysis.document_version_id &&
+        can("similarity:read", analysis.workspace_id ?? undefined) && (
+          <div role="tabpanel">
+            <SimilarityTab
+              documentId={analysis.document_id}
+              versionId={analysis.document_version_id}
+              workspaceId={analysis.workspace_id}
+            />
+          </div>
+        )}
     </div>
   );
 }

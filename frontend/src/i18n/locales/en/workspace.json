@@ -59,6 +59,7 @@
     "tabs": {
       "overview": "Overview",
       "campaigns": "Campaigns",
+      "references": "Reference Library",
       "members": "Members & Invites",
       "settings": "Settings"
     },
@@ -138,6 +139,34 @@
       "deleteBtn": "Archive workspace",
       "confirmDeleteTitle": "Confirm archiving workspace {{name}}?",
       "deletedToast": "Workspace archived."
+    },
+    "references": {
+      "sectionAria": "Workspace reference library corpus",
+      "title": "Workspace Reference Library",
+      "subtitle": "Reviewers maintain reference sources/rubrics for automated similarity checks (not visible to Authors).",
+      "uploadTitle": "Add reference document to corpus",
+      "titleLabel": "Reference title",
+      "titlePlaceholder": "e.g., Applied Machine Learning Lecture Notes",
+      "sourceLabel": "Source / Author label (optional)",
+      "sourcePlaceholder": "CS Department Textbook",
+      "fileLabel": "Select PDF, DOCX, or image file",
+      "uploadBtn": "Upload & Index",
+      "uploading": "Uploading…",
+      "uploadedToast": "Reference uploaded and queued for winnowing index.",
+      "searchPlaceholder": "Search by reference title or source...",
+      "empty": "No documents in the Reference Library yet.",
+      "status": {
+        "pending": "Indexing",
+        "indexed": "Indexed",
+        "failed": "Failed"
+      },
+      "wordsBadge": "{{count}} words",
+      "deleteBtn": "Delete reference",
+      "confirmDeleteTitle": "Delete reference document \"{{title}}\"?",
+      "confirmDeleteDesc": "This permanently removes the reference file and its winnowing fingerprints from this workspace.",
+      "confirmDeleteSubmit": "Delete permanently",
+      "confirmCancel": "Cancel",
+      "deletedToast": "Reference deleted and workspace corpus invalidated."
     }
   }
 }

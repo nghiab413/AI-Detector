@@ -60,10 +60,15 @@
       "autoScan": "Automatically enqueue AI & similarity scans on upload",
       "aiThreshold": "AI flag threshold (%)",
       "similarityThreshold": "Similarity flag threshold (%)",
+      "excludeQuotes": "Exclude quoted passages during similarity matching",
+      "excludeReferences": "Exclude trailing References / Bibliography section",
+      "authorSimilarityVisible": "Allow authors to view their overall similarity score (sources stay masked)",
       "appealWindow": "Appeal window after review publication",
       "appealDays0": "Disabled",
       "appealDays7": "7 days",
-      "appealDays14": "14 days"
+      "appealDays14": "14 days",
+      "stateOn": "On",
+      "stateOff": "Off"
     },
     "mimes": {
       "pdf": "PDF (.pdf)",

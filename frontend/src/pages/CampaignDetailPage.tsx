@@ -259,6 +259,24 @@ export function CampaignDetailPage(): ReactNode {
             <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
               MIME: {campaign.allowed_mime_types.join(", ")}
             </p>
+            <div className="flex flex-wrap gap-2 pt-1 text-xs">
+              {campaign.similarity_exclude_quotes && (
+                <span className="rounded-full bg-light-surface-container-low px-2.5 py-0.5 font-medium text-light-on-surface-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant">
+                  {t("wizard.fields.excludeQuotes", { ns: "campaign" })}
+                </span>
+              )}
+              {campaign.similarity_exclude_references && (
+                <span className="rounded-full bg-light-surface-container-low px-2.5 py-0.5 font-medium text-light-on-surface-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant">
+                  {t("wizard.fields.excludeReferences", { ns: "campaign" })}
+                </span>
+              )}
+              <span className="rounded-full bg-light-surface-container-low px-2.5 py-0.5 font-medium text-light-on-surface-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant">
+                {t("wizard.fields.authorSimilarityVisible", { ns: "campaign" })}:{" "}
+                {campaign.similarity_author_visible
+                  ? t("wizard.fields.stateOn", { ns: "campaign" })
+                  : t("wizard.fields.stateOff", { ns: "campaign" })}
+              </span>
+            </div>
           </div>
 
           {canManage && (

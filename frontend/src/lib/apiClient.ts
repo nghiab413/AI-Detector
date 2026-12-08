@@ -31,6 +31,8 @@ import {
   ChatSessionDetailSchema,
   type ChatSessionOut,
   ChatSessionOutSchema,
+  type CitationDecisionOut,
+  CitationDecisionOutSchema,
   type ClipboardAction,
   type ClipboardResultOut,
   ClipboardResultOutSchema,
@@ -93,6 +95,8 @@ import {
   PaginatedLoginActivitySchema,
   type PaginatedNotifications,
   PaginatedNotificationsSchema,
+  type PaginatedReferencesOut,
+  PaginatedReferencesOutSchema,
   type PaginatedWorkspaceMembers,
   PaginatedWorkspaceMembersSchema,
   type PresignUploadResponse,
@@ -101,12 +105,22 @@ import {
   ProfileOutSchema,
   type ReadAllNotificationsOut,
   ReadAllNotificationsOutSchema,
+  type ReferenceDocumentOut,
+  ReferenceDocumentOutSchema,
+  type ReferenceUploadInitOut,
+  ReferenceUploadInitOutSchema,
   type RegisterResponse,
   RegisterResponseSchema,
   type RerunAnalysisOut,
   RerunAnalysisOutSchema,
   type RevisionSuggestionListOut,
   RevisionSuggestionListOutSchema,
+  type SimilarityRerunOut,
+  SimilarityRerunOutSchema,
+  type SimilarityResultOut,
+  SimilarityResultOutSchema,
+  type SimilaritySourcePreviewOut,
+  SimilaritySourcePreviewOutSchema,
   type SubmissionStatus,
   type TagListResponse,
   TagListResponseSchema,
@@ -1003,6 +1017,9 @@ export interface CampaignCreatePayload {
   auto_scan: boolean;
   ai_flag_threshold: number;
   similarity_flag_threshold: number;
+  similarity_exclude_quotes?: boolean;
+  similarity_exclude_references?: boolean;
+  similarity_author_visible?: boolean;
   appeal_window_days: 0 | 7 | 14;
   color: CampaignColor;
 }
@@ -1023,6 +1040,9 @@ export interface CampaignUpdatePayload {
   auto_scan?: boolean;
   ai_flag_threshold?: number;
   similarity_flag_threshold?: number;
+  similarity_exclude_quotes?: boolean;
+  similarity_exclude_references?: boolean;
+  similarity_author_visible?: boolean;
   appeal_window_days?: 0 | 7 | 14;
   color?: CampaignColor;
 }
@@ -1484,5 +1504,111 @@ export async function updateNotificationPrefs(payload: {
     "/me/notifications/prefs",
     { method: "PATCH", body: payload },
     NotificationPrefsOutSchema,
+  );
+}
+
+/* --- Phase 10: Similarity / Plagiarism & Reference Library --- */
+
+export async function getVersionSimilarity(
+  docId: string,
+  verId: string,
+  runNo?: number,
+): Promise<SimilarityResultOut> {
+  const qs = runNo !== undefined ? `?run_no=${runNo}` : "";
+  return apiRequest(
+    `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(verId)}/similarity${qs}`,
+    { method: "GET" },
+    SimilarityResultOutSchema,
+  );
+}
+
+export async function rerunVersionSimilarity(
+  docId: string,
+  verId: string,
+  outputLanguage?: "vi" | "en",
+): Promise<SimilarityRerunOut> {
+  return apiRequest(
+    `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(verId)}/similarity/rerun`,
+    { method: "POST", body: outputLanguage ? { output_language: outputLanguage } : {} },
+    SimilarityRerunOutSchema,
+  );
+}
+
+export async function updateCitationDecision(
+  docId: string,
+  verId: string,
+  matchId: string,
+  payload: { accepted_citation: boolean; citation_note?: string | null },
+): Promise<CitationDecisionOut> {
+  return apiRequest(
+    `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(verId)}/similarity/matches/${encodeURIComponent(matchId)}/citation`,
+    { method: "PATCH", body: payload },
+    CitationDecisionOutSchema,
+  );
+}
+
+export async function getSimilaritySourcePreview(
+  docId: string,
+  verId: string,
+  matchId: string,
+): Promise<SimilaritySourcePreviewOut> {
+  return apiRequest(
+    `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(verId)}/similarity/matches/${encodeURIComponent(matchId)}/source-preview`,
+    { method: "GET" },
+    SimilaritySourcePreviewOutSchema,
+  );
+}
+
+export async function listWorkspaceReferences(
+  wsId: string,
+  params?: { q?: string; status?: "pending" | "indexed" | "failed"; limit?: number; offset?: number },
+): Promise<PaginatedReferencesOut> {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/references${suffix}`,
+    { method: "GET" },
+    PaginatedReferencesOutSchema,
+  );
+}
+
+export async function initReferenceUpload(
+  wsId: string,
+  payload: {
+    title: string;
+    source_label?: string | null;
+    original_filename: string;
+    mime_type: string;
+    size_bytes: number;
+  },
+): Promise<ReferenceUploadInitOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/references/upload-init`,
+    { method: "POST", body: payload },
+    ReferenceUploadInitOutSchema,
+  );
+}
+
+export async function completeReferenceUpload(
+  wsId: string,
+  refId: string,
+  expectedSha256?: string | null,
+): Promise<ReferenceDocumentOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/references/${encodeURIComponent(refId)}/complete`,
+    { method: "POST", body: expectedSha256 ? { expected_sha256: expectedSha256 } : {} },
+    ReferenceDocumentOutSchema,
+  );
+}
+
+export async function deleteWorkspaceReference(wsId: string, refId: string): Promise<void> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/references/${encodeURIComponent(refId)}`,
+    { method: "DELETE" },
+    null,
   );
 }

@@ -529,6 +529,9 @@ export const CampaignOutSchema = z.object({
   auto_scan: z.boolean(),
   ai_flag_threshold: z.number().int(),
   similarity_flag_threshold: z.number().int(),
+  similarity_exclude_quotes: z.boolean().default(false),
+  similarity_exclude_references: z.boolean().default(false),
+  similarity_author_visible: z.boolean().default(true),
   appeal_window_days: z.number().int(),
   color: CampaignColorSchema,
   version: z.number().int().positive(),
@@ -913,3 +916,156 @@ export type VersionCompareSummary = z.infer<typeof VersionCompareSummarySchema>;
 export type SignalDiffItem = z.infer<typeof SignalDiffItemSchema>;
 export type DiffLineOut = z.infer<typeof DiffLineOutSchema>;
 export type DocumentCompareOut = z.infer<typeof DocumentCompareOutSchema>;
+
+/* --- Phase 10: Similarity / Plagiarism & Reference Library --- */
+
+export const SimilarityStatusSchema = z.enum(["queued", "running", "completed", "failed"]);
+export const MatchedSourceTypeSchema = z.enum(["submission", "reference", "cross_workspace"]);
+export const MatchTypeSchema = z.enum([
+  "text_exact",
+  "text_winnowing",
+  "image_sha256",
+  "image_perceptual",
+]);
+
+export const MatchedSpanOutSchema = z.object({
+  source_start: z.number().int().nonnegative(),
+  source_end: z.number().int().nonnegative(),
+  target_start: z.number().int().nonnegative().nullable().optional(),
+  target_end: z.number().int().nonnegative().nullable().optional(),
+  snippet: z.string().default(""),
+  target_snippet: z.string().nullable().optional(),
+  word_count: z.number().int().nonnegative().default(0),
+});
+
+export const SimilarityMatchOutSchema = z.object({
+  id: z.string().min(1),
+  matched_source_type: MatchedSourceTypeSchema,
+  matched_source_id: z.string().nullable().optional(),
+  matched_document_id: z.string().nullable().optional(),
+  is_masked: z.boolean().default(false),
+  match_type: MatchTypeSchema,
+  similarity_percent: z.number().min(0).max(100),
+  hamming_distance: z.number().int().nullable().optional(),
+  matched_word_count: z.number().int().nonnegative().default(0),
+  display_label: z.string(),
+  shared_tags: z.array(z.string()).default([]),
+  metadata_overlap: z.array(z.string()).default([]),
+  same_campaign: z.boolean().default(false),
+  matched_spans: z.array(MatchedSpanOutSchema).default([]),
+  accepted_citation: z.boolean().default(false),
+  citation_note: z.string().nullable().optional(),
+  reviewed_at: z.string().nullable().optional(),
+});
+
+export const SimilarityRunSummaryOutSchema = z.object({
+  id: z.string().min(1),
+  run_no: z.number().int().min(1),
+  status: SimilarityStatusSchema,
+  similarity_score: z.number().min(0).max(100).nullable(),
+  effective_similarity_score: z.number().min(0).max(100).nullable().optional(),
+  created_at: z.string(),
+  completed_at: z.string().nullable().optional(),
+});
+
+export const SimilarityResultOutSchema = z.object({
+  id: z.string().min(1),
+  document_id: z.string().min(1),
+  document_version_id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  run_no: z.number().int().min(1),
+  status: SimilarityStatusSchema,
+  similarity_score: z.number().min(0).max(100).nullable(),
+  effective_similarity_score: z.number().min(0).max(100).nullable().optional(),
+  matched_word_count: z.number().int().nonnegative().default(0),
+  total_word_count: z.number().int().nonnegative().default(0),
+  campaign_similarity_flag_threshold: z.number().int().min(0).max(100).nullable().optional(),
+  flagged_by_similarity: z.boolean().default(false),
+  cross_workspace_included: z.boolean().default(false),
+  exclude_quotes: z.boolean().default(false),
+  exclude_references: z.boolean().default(false),
+  author_visibility_restricted: z.boolean().default(false),
+  self_version_count: z.number().int().nonnegative().default(0),
+  algorithm_version: z.string().default("1.0"),
+  disclaimer: z.string(),
+  limitations: z.array(z.string()).default([]),
+  document_text_preview: z.string().nullable().optional(),
+  runs: z.array(SimilarityRunSummaryOutSchema).default([]),
+  matches: z.array(SimilarityMatchOutSchema).default([]),
+  error_code: z.string().nullable().optional(),
+  started_at: z.string().nullable().optional(),
+  completed_at: z.string().nullable().optional(),
+  created_at: z.string(),
+});
+
+export const SimilarityRerunOutSchema = z.object({
+  similarity_id: z.string().min(1),
+  job_id: z.string().nullable().optional(),
+  document_id: z.string().min(1),
+  document_version_id: z.string().min(1),
+  run_no: z.number().int().min(1),
+  status: SimilarityStatusSchema,
+  deduped: z.boolean().default(false),
+});
+
+export const CitationDecisionOutSchema = z.object({
+  match_id: z.string().min(1),
+  similarity_result_id: z.string().min(1),
+  accepted_citation: z.boolean(),
+  citation_note: z.string().nullable().optional(),
+  effective_similarity_score: z.number().min(0).max(100).nullable().optional(),
+  reviewed_at: z.string().nullable().optional(),
+});
+
+export const SimilaritySourcePreviewOutSchema = z.object({
+  match_id: z.string().min(1),
+  matched_source_type: z.enum(["submission", "reference"]),
+  title: z.string(),
+  source_label: z.string().nullable().optional(),
+  source_text: z.string(),
+  target_text: z.string(),
+  matched_spans: z.array(MatchedSpanOutSchema).default([]),
+});
+
+export const ReferenceDocumentOutSchema = z.object({
+  id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  title: z.string(),
+  source_label: z.string().nullable().optional(),
+  original_filename: z.string(),
+  mime_type: z.string(),
+  media_kind: z.enum(["image", "document"]),
+  size_bytes: z.number().int().positive(),
+  sha256: z.string().nullable().optional(),
+  word_count: z.number().int().nullable().optional(),
+  status: z.enum(["pending", "indexed", "failed"]),
+  error_code: z.string().nullable().optional(),
+  uploaded_by: z.string().min(1),
+  created_at: z.string(),
+});
+
+export const ReferenceUploadInitOutSchema = z.object({
+  reference_id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  upload_url: z.string().min(1),
+  headers: z.record(z.string(), z.string()).default({}),
+  expires_in: z.number().int().positive(),
+  status: z.enum(["pending", "indexed", "failed"]),
+});
+
+export const PaginatedReferencesOutSchema = z.object({
+  items: z.array(ReferenceDocumentOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export type MatchedSpanOut = z.infer<typeof MatchedSpanOutSchema>;
+export type SimilarityMatchOut = z.infer<typeof SimilarityMatchOutSchema>;
+export type SimilarityResultOut = z.infer<typeof SimilarityResultOutSchema>;
+export type SimilarityRerunOut = z.infer<typeof SimilarityRerunOutSchema>;
+export type CitationDecisionOut = z.infer<typeof CitationDecisionOutSchema>;
+export type SimilaritySourcePreviewOut = z.infer<typeof SimilaritySourcePreviewOutSchema>;
+export type ReferenceDocumentOut = z.infer<typeof ReferenceDocumentOutSchema>;
+export type ReferenceUploadInitOut = z.infer<typeof ReferenceUploadInitOutSchema>;
+export type PaginatedReferencesOut = z.infer<typeof PaginatedReferencesOutSchema>;
