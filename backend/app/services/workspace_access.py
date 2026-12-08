@@ -72,3 +72,15 @@ class WorkspaceAccessService:
     ) -> uuid.UUID | None:
         """Resolve active owning workspace ID for a document ID prior to RBAC checks."""
         return await self._access.resolve_document_workspace_id(session, document_id=document_id)
+
+    async def resolve_appeal_workspace_id(
+        self, session: AsyncSession, *, appeal_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for an appeal ID prior to RBAC checks."""
+        return await self._access.resolve_appeal_workspace_id(session, appeal_id=appeal_id)
+
+    async def resolve_note_workspace_id(
+        self, session: AsyncSession, *, note_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for a review note ID prior to RBAC checks."""
+        return await self._access.resolve_note_workspace_id(session, note_id=note_id)

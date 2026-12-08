@@ -99,6 +99,7 @@ def extract_validated_bundle_sync(
                 "creator": pdf_dto.metadata.creator,
                 "producer": pdf_dto.metadata.producer,
                 "creation_date": pdf_dto.metadata.creation_date,
+                "char_count": len(norm_text),
             }
         )
         embedded = extract_embedded_image_hashes_pdf(raw_bytes)
@@ -124,6 +125,7 @@ def extract_validated_bundle_sync(
             "subject": docx_dto.properties.subject,
             "creator": docx_dto.properties.application,
             "creation_date": docx_dto.properties.created,
+            "char_count": len(norm_text),
         }
     )
     embedded = extract_embedded_image_hashes_docx(raw_bytes)

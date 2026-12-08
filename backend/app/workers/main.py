@@ -19,6 +19,7 @@ from app.services.mailer import MailerService
 from app.services.queue import JobQueueService, build_arq_redis_settings
 from app.services.storage import StorageService
 from app.workers.analysis_task import process_analysis_job
+from app.workers.appeal_task import process_appeal_attachment_validation
 from app.workers.avatar_task import process_avatar_image, process_workspace_cover_image
 from app.workers.document_task import (
     process_document_version_validation,
@@ -255,6 +256,21 @@ async def send_email_job(
     return "sent"
 
 
+async def validate_appeal_attachment_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    attachment_id: str,
+) -> str:
+    """arq task validating Phase 11 appeal evidence attachment via magic bytes & SHA-256."""
+    return await process_appeal_attachment_validation(
+        attachment_id=uuid.UUID(attachment_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+        redis=ctx.get("redis"),
+    )
+
+
 async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
     """Initialize DB engine, Redis cache/budget, StorageService, and DeepSeek client."""
     settings = get_settings()
@@ -335,6 +351,7 @@ class DefaultWorkerSettings:
         recover_stale_jobs_job,
         run_notification_digest_job,
         send_email_job,
+        validate_appeal_attachment_job,
     ]  # arq expects heterogeneous fns
     cron_jobs: ClassVar[list[Any]] = [
         cron(run_storage_cleanup, minute=15),

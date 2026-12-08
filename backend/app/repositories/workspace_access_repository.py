@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.policy import AccessScope, WorkspaceRole
 from app.models.campaign import Campaign
 from app.models.document import Document
+from app.models.review import Appeal, ReviewNote
 from app.models.workspace import Workspace, WorkspaceMember
 from app.repositories.base import ScopedRepository
 from app.schemas.user import WorkspaceMembershipSummary
@@ -97,6 +98,44 @@ class WorkspaceAccessRepository(ScopedRepository):
             .join(Workspace, Workspace.id == Document.workspace_id)
             .where(
                 Document.id == document_id,
+                Document.deleted_at.is_(None),
+                Workspace.archived_at.is_(None),
+            )
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    async def resolve_appeal_workspace_id(
+        self,
+        session: AsyncSession,
+        *,
+        appeal_id: uuid.UUID,
+    ) -> uuid.UUID | None:
+        """Resolve active non-archived workspace ID owning `appeal_id` for fail-closed RBAC."""
+        stmt = (
+            select(Appeal.workspace_id)
+            .join(Workspace, Workspace.id == Appeal.workspace_id)
+            .join(Document, Document.id == Appeal.document_id)
+            .where(
+                Appeal.id == appeal_id,
+                Document.deleted_at.is_(None),
+                Workspace.archived_at.is_(None),
+            )
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    async def resolve_note_workspace_id(
+        self,
+        session: AsyncSession,
+        *,
+        note_id: uuid.UUID,
+    ) -> uuid.UUID | None:
+        """Resolve active non-archived workspace ID owning `note_id` for fail-closed RBAC."""
+        stmt = (
+            select(ReviewNote.workspace_id)
+            .join(Workspace, Workspace.id == ReviewNote.workspace_id)
+            .join(Document, Document.id == ReviewNote.document_id)
+            .where(
+                ReviewNote.id == note_id,
                 Document.deleted_at.is_(None),
                 Workspace.archived_at.is_(None),
             )

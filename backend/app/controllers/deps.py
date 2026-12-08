@@ -26,6 +26,7 @@ from app.controllers.job_controller import JobController
 from app.controllers.notification_controller import NotificationController
 from app.controllers.oauth_controller import OAuthController
 from app.controllers.profile_controller import ProfileController
+from app.controllers.review_controller import ReviewController
 from app.controllers.similarity_controller import ReferenceController, SimilarityController
 from app.controllers.workspace_controller import WorkspaceController
 from app.core.config import Settings
@@ -47,6 +48,7 @@ from app.core.security import PasswordService, TokenService, constant_time_equal
 from app.db.session import get_db_session, get_session_factory
 from app.models.user import User
 from app.services.analyses import AnalysisService
+from app.services.appeals import AppealService
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
 from app.services.campaigns import CampaignService
@@ -62,6 +64,7 @@ from app.services.profile import ProfileService
 from app.services.queue import JobQueueService
 from app.services.realtime import RealtimePublisher, SseConnectionLimiter
 from app.services.references import ReferenceService
+from app.services.reviews import ReviewService
 from app.services.similarity import SimilarityService
 from app.services.storage import StorageService
 from app.services.workspace_access import WorkspaceAccessService
@@ -89,6 +92,7 @@ __all__ = [
     "get_profile_controller",
     "get_reference_controller",
     "get_request_context",
+    "get_review_controller",
     "get_similarity_controller",
     "get_workspace_controller",
     "require",
@@ -407,6 +411,45 @@ def get_notification_controller(
     return NotificationController(session=session, service=service)
 
 
+def get_review_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ReviewController:
+    """Assemble ReviewController with ReviewService, AppealService, Storage, SSE & Queue."""
+    settings: Settings = request.app.state.settings
+    storage: StorageService = request.app.state.storage_service
+    redis: Redis | None = getattr(request.app.state, "redis", None)
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    realtime: RealtimePublisher | None = getattr(request.app.state, "realtime_publisher", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    notifications = NotificationService(
+        settings=settings,
+        queue=queue,
+        redis=redis,
+        realtime=realtime,
+    )
+    reviews = ReviewService(
+        settings=settings,
+        audit=audit,
+        notifications=notifications,
+        realtime=realtime,
+    )
+    appeals = AppealService(
+        settings=settings,
+        storage=storage,
+        audit=audit,
+        notifications=notifications,
+    )
+    return ReviewController(
+        session=session,
+        reviews=reviews,
+        appeals=appeals,
+        notifications=notifications,
+        realtime=realtime,
+        queue=queue,
+    )
+
+
 def get_events_controller(request: Request) -> EventsController:
     """Assemble EventsController cleanly without holding a DB session during SSE."""
     settings: Settings = request.app.state.settings
@@ -499,6 +542,8 @@ def require(
     workspace_id_param: str | None = None,
     campaign_id_param: str | None = None,
     document_id_param: str | None = None,
+    appeal_id_param: str | None = None,
+    note_id_param: str | None = None,
 ) -> Callable[..., Awaitable[AccessScope]]:
     """Build a FastAPI RBAC dependency enforcing `permission` (deny-by-default)."""
 
@@ -552,6 +597,42 @@ def require(
                     message="Không tìm thấy tài nguyên.",
                 ) from exc
             ws_id = await access_svc.resolve_document_workspace_id(session, document_id=did)
+            if ws_id is None:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                )
+
+        if ws_id is None and appeal_id_param is not None:
+            raw_aid = request.path_params.get(appeal_id_param)
+            try:
+                aid = uuid.UUID(str(raw_aid))
+            except (TypeError, ValueError) as exc:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                ) from exc
+            ws_id = await access_svc.resolve_appeal_workspace_id(session, appeal_id=aid)
+            if ws_id is None:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                )
+
+        if ws_id is None and note_id_param is not None:
+            raw_nid = request.path_params.get(note_id_param)
+            try:
+                nid = uuid.UUID(str(raw_nid))
+            except (TypeError, ValueError) as exc:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                ) from exc
+            ws_id = await access_svc.resolve_note_workspace_id(session, note_id=nid)
             if ws_id is None:
                 raise AppError(
                     status_code=status.HTTP_404_NOT_FOUND,
