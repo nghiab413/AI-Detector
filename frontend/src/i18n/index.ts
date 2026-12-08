@@ -18,6 +18,7 @@ import enDocuments from "./locales/en/documents.json";
 import enErrors from "./locales/en/errors.json";
 import enNotifications from "./locales/en/notifications.json";
 import enProfile from "./locales/en/profile.json";
+import enReview from "./locales/en/review.json";
 import enUpload from "./locales/en/upload.json";
 import enWorkspace from "./locales/en/workspace.json";
 import viAnalysis from "./locales/vi/analysis.json";
@@ -30,6 +31,7 @@ import viDocuments from "./locales/vi/documents.json";
 import viErrors from "./locales/vi/errors.json";
 import viNotifications from "./locales/vi/notifications.json";
 import viProfile from "./locales/vi/profile.json";
+import viReview from "./locales/vi/review.json";
 import viUpload from "./locales/vi/upload.json";
 import viWorkspace from "./locales/vi/workspace.json";
 
@@ -90,6 +92,7 @@ const resources = {
     calendar: viCalendar,
     documents: viDocuments,
     notifications: viNotifications,
+    review: viReview,
   },
   en: {
     common: enCommon,
@@ -104,6 +107,7 @@ const resources = {
     calendar: enCalendar,
     documents: enDocuments,
     notifications: enNotifications,
+    review: enReview,
   },
 } as const;
 
@@ -125,6 +129,7 @@ void i18n.use(initReactI18next).init({
     "calendar",
     "documents",
     "notifications",
+    "review",
   ],
   interpolation: {
     escapeValue: true,

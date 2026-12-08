@@ -1,17 +1,23 @@
 /** Document suspicious spans viewer allowing users to inspect flagged sections and reasons. */
 
-import { AlertTriangle, CheckCircle2, FileText, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, MessageSquarePlus, ShieldAlert } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SuspiciousSpan } from "../schemas/api";
+import type { TextOffsetAnchor } from "../schemas/review";
 
 export interface DocumentSpansViewerProps {
   spans: SuspiciousSpan[];
   documentText?: string;
+  onAnnotateSpan?: (anchor: TextOffsetAnchor) => void;
 }
 
-export function DocumentSpansViewer({ spans, documentText }: DocumentSpansViewerProps): ReactNode {
-  const { t } = useTranslation("analysis");
+export function DocumentSpansViewer({
+  spans,
+  documentText,
+  onAnnotateSpan,
+}: DocumentSpansViewerProps): ReactNode {
+  const { t } = useTranslation(["analysis", "review"]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
 
   const selected = spans[selectedIndex] ?? null;
@@ -115,9 +121,27 @@ export function DocumentSpansViewer({ spans, documentText }: DocumentSpansViewer
 
           {selected && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
-              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                {t("spans.flagReasonTitle", { index: selectedIndex + 1 })}
-              </h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {t("spans.flagReasonTitle", { index: selectedIndex + 1 })}
+                </h4>
+                {onAnnotateSpan && selected.end > selected.start && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAnnotateSpan({
+                        start: selected.start,
+                        end: selected.end,
+                        quote: selected.quote ?? null,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t("review:notes.annotateSpanBtn")}</span>
+                  </button>
+                )}
+              </div>
               <p className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
                 {t("spans.charPosition", { start: selected.start, end: selected.end })}
               </p>

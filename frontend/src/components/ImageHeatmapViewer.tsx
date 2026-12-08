@@ -2,10 +2,11 @@
  * Stitch S08 Forensics ELA/Overlay Viewer with Overlay vs Side-by-Side modes and Zoom (zero inline styles).
  */
 
-import { Columns2, Eye, EyeOff, Layers, ZoomIn } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Columns2, Crosshair, Eye, EyeOff, Layers, ZoomIn } from "lucide-react";
+import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DerivedArtifact } from "../schemas/api";
+import type { ImageBboxAnchor, ReviewNoteOut } from "../schemas/review";
 
 const OPACITY_CLASS_MAP: Record<number, string> = {
   0: "opacity-0",
@@ -33,19 +34,91 @@ export interface ImageHeatmapViewerProps {
   originalImageUrl: string | null;
   artifacts: DerivedArtifact[];
   filename?: string;
+  annotations?: ReviewNoteOut[];
+  selectedNoteId?: string | null;
+  draftBbox?: ImageBboxAnchor | null;
+  onDrawBbox?: (bbox: ImageBboxAnchor) => void;
+  onSelectAnnotation?: (note: ReviewNoteOut) => void;
+}
+
+function parseImageBbox(raw: Record<string, unknown> | null | undefined): ImageBboxAnchor | null {
+  if (!raw) return null;
+  const x = Number(raw.x);
+  const y = Number(raw.y);
+  const w = Number(raw.w);
+  const h = Number(raw.h);
+  if (![x, y, w, h].every(Number.isFinite)) return null;
+  if (w < 0.01 || h < 0.01) return null;
+  return { x, y, w, h };
 }
 
 export function ImageHeatmapViewer({
   originalImageUrl,
   artifacts,
   filename,
+  annotations = [],
+  selectedNoteId,
+  draftBbox,
+  onDrawBbox,
+  onSelectAnnotation,
 }: ImageHeatmapViewerProps): ReactNode {
-  const { t } = useTranslation("analysis");
+  const { t } = useTranslation(["analysis", "review"]);
   const [showOverlay, setShowOverlay] = useState(true);
   const [viewMode, setViewMode] = useState<"overlay" | "side_by_side">("overlay");
   const [opacityStep, setOpacityStep] = useState(60);
   const [zoom, setZoom] = useState<ZoomPreset>(100);
   const [selectedKind, setSelectedKind] = useState<string>(artifacts[0]?.kind ?? "");
+  const [drawMode, setDrawMode] = useState(false);
+  const [liveDragBox, setLiveDragBox] = useState<ImageBboxAnchor | null>(null);
+  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
+
+  const bboxAnnotations = annotations
+    .filter((note) => note.anchor_type === "image_bbox")
+    .map((note) => ({ note, bbox: parseImageBbox(note.anchor_json) }))
+    .filter((item): item is { note: ReviewNoteOut; bbox: ImageBboxAnchor } => item.bbox !== null);
+
+  const toNormalizedPoint = (ev: PointerEvent<SVGSVGElement>): { x: number; y: number } | null => {
+    const rect = ev.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+    const y = Math.min(1, Math.max(0, (ev.clientY - rect.top) / rect.height));
+    return { x, y };
+  };
+
+  const handleSvgPointerDown = (ev: PointerEvent<SVGSVGElement>): void => {
+    if (!drawMode || !onDrawBbox) return;
+    const pt = toNormalizedPoint(ev);
+    if (!pt) return;
+    dragOriginRef.current = pt;
+    setLiveDragBox({ x: pt.x, y: pt.y, w: 0.01, h: 0.01 });
+  };
+
+  const handleSvgPointerMove = (ev: PointerEvent<SVGSVGElement>): void => {
+    const origin = dragOriginRef.current;
+    if (!drawMode || !origin) return;
+    const pt = toNormalizedPoint(ev);
+    if (!pt) return;
+    const x = Math.min(origin.x, pt.x);
+    const y = Math.min(origin.y, pt.y);
+    const w = Math.max(0.01, Math.min(1 - x, Math.abs(pt.x - origin.x)));
+    const h = Math.max(0.01, Math.min(1 - y, Math.abs(pt.y - origin.y)));
+    setLiveDragBox({ x, y, w, h });
+  };
+
+  const handleSvgPointerUp = (): void => {
+    const origin = dragOriginRef.current;
+    dragOriginRef.current = null;
+    if (!drawMode || !origin || !liveDragBox || !onDrawBbox) return;
+    const finalBox: ImageBboxAnchor = {
+      x: Number(liveDragBox.x.toFixed(4)),
+      y: Number(liveDragBox.y.toFixed(4)),
+      w: Number(Math.max(0.01, liveDragBox.w).toFixed(4)),
+      h: Number(Math.max(0.01, liveDragBox.h).toFixed(4)),
+    };
+    setLiveDragBox(null);
+    setDrawMode(false);
+    onDrawBbox(finalBox);
+  };
 
   const activeArtifact =
     artifacts.find((item) => item.kind === selectedKind) ?? artifacts[0] ?? null;
@@ -114,6 +187,27 @@ export function ImageHeatmapViewer({
               <option value={300}>300%</option>
             </select>
           </label>
+
+          {onDrawBbox && originalImageUrl && (
+            <button
+              type="button"
+              aria-pressed={drawMode}
+              onClick={() => {
+                setViewMode("overlay");
+                setDrawMode((prev) => !prev);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                drawMode
+                  ? "border-amber-600 bg-amber-600 text-white"
+                  : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              }`}
+            >
+              <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {drawMode ? t("review:notes.stopDrawingBtn") : t("review:notes.drawRegionBtn")}
+              </span>
+            </button>
+          )}
 
           {activeArtifact && viewMode === "overlay" && (
             <>
@@ -213,6 +307,64 @@ export function ImageHeatmapViewer({
                   alt={activeArtifact.label}
                   className={`pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity ${opacityClass}`}
                 />
+              )}
+              {(bboxAnnotations.length > 0 || drawMode || draftBbox || liveDragBox) && (
+                <svg
+                  viewBox="0 0 1000 1000"
+                  preserveAspectRatio="none"
+                  aria-label={t("review:notes.anchorImage")}
+                  onPointerDown={handleSvgPointerDown}
+                  onPointerMove={handleSvgPointerMove}
+                  onPointerUp={handleSvgPointerUp}
+                  className={`absolute inset-0 h-full w-full ${
+                    drawMode ? "cursor-crosshair" : "pointer-events-none"
+                  }`}
+                >
+                  {bboxAnnotations.map(({ note, bbox }, index) => {
+                    const isSel = note.id === selectedNoteId;
+                    return (
+                      <g
+                        key={note.id}
+                        className="pointer-events-auto cursor-pointer"
+                        onClick={() => onSelectAnnotation?.(note)}
+                      >
+                        <rect
+                          x={bbox.x * 1000}
+                          y={bbox.y * 1000}
+                          width={bbox.w * 1000}
+                          height={bbox.h * 1000}
+                          className={
+                            isSel
+                              ? "fill-indigo-500/25 stroke-indigo-600 stroke-[6]"
+                              : note.visibility === "internal"
+                                ? "fill-amber-400/20 stroke-amber-500 stroke-[4]"
+                                : "fill-sky-400/20 stroke-sky-600 stroke-[4]"
+                          }
+                        />
+                        <text
+                          x={bbox.x * 1000 + 8}
+                          y={bbox.y * 1000 + 26}
+                          className="fill-slate-950 text-[24px] font-bold"
+                        >
+                          #{index + 1}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {(() => {
+                    const activeBox = liveDragBox ?? draftBbox;
+                    if (!activeBox) return null;
+                    return (
+                      <rect
+                        x={activeBox.x * 1000}
+                        y={activeBox.y * 1000}
+                        width={activeBox.w * 1000}
+                        height={activeBox.h * 1000}
+                        className="fill-amber-500/25 stroke-amber-600 stroke-[5] [stroke-dasharray:12_6]"
+                      />
+                    );
+                  })()}
+                </svg>
               )}
             </div>
           ) : activeArtifact ? (

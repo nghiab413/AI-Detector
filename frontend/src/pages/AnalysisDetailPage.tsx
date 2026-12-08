@@ -28,6 +28,7 @@ import { ExifXmpTreeViewer } from "../components/analysis/ExifXmpTreeViewer";
 import { RevisionAdvisorTab } from "../components/analysis/RevisionAdvisorTab";
 import { SimilarityTab } from "../components/analysis/SimilarityTab";
 import { VersionCompareTab } from "../components/analysis/VersionCompareTab";
+import { ReviewWorkspacePanel } from "../components/review/ReviewWorkspacePanel";
 import {
   formatAnalysisStatus,
   formatCategory,
@@ -50,9 +51,18 @@ import {
   rerunVersionAnalysis,
 } from "../lib/apiClient";
 import { useCan } from "../lib/permissions";
+import { listDocumentNotes } from "../lib/reviewApi";
 import type { AnalysisResult } from "../schemas/api";
+import type { ImageBboxAnchor, ReviewNoteOut, TextOffsetAnchor } from "../schemas/review";
 
-type AnalysisTab = "overview" | "exif" | "spans" | "advisor" | "compare" | "similarity";
+type AnalysisTab =
+  | "overview"
+  | "exif"
+  | "spans"
+  | "advisor"
+  | "compare"
+  | "similarity"
+  | "review";
 
 function priorityBadgeClass(priority: "high" | "medium" | "low"): string {
   if (priority === "high") {
@@ -85,13 +95,17 @@ export function AnalysisDetailPage(): ReactNode {
     rawTab === "spans" ||
     rawTab === "advisor" ||
     rawTab === "compare" ||
-    rawTab === "similarity"
+    rawTab === "similarity" ||
+    rawTab === "review"
       ? rawTab
       : "overview";
 
   const [selectedRunId, setSelectedRunId] = useState<string>("");
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [pendingTextAnchor, setPendingTextAnchor] = useState<TextOffsetAnchor | null>(null);
+  const [pendingImageAnchor, setPendingImageAnchor] = useState<ImageBboxAnchor | null>(null);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
 
   const singleAnalysisQuery = useQuery({
     queryKey: ["analysis", analysisId],
@@ -241,6 +255,12 @@ export function AnalysisDetailPage(): ReactNode {
     },
   });
 
+  const docNotesQuery = useQuery({
+    queryKey: ["document-notes", resolvedDocId],
+    queryFn: () => listDocumentNotes(resolvedDocId),
+    enabled: Boolean(resolvedDocId),
+  });
+
   const isLoadingMain =
     (analysisId ? singleAnalysisQuery.isLoading : docQuery.isLoading || versionHistoryQuery.isLoading) &&
     !analysis;
@@ -259,6 +279,34 @@ export function AnalysisDetailPage(): ReactNode {
 
   const queryError = singleAnalysisQuery.error ?? versionHistoryQuery.error ?? docQuery.error;
   if (queryError || !analysis) {
+    if (!queryError && resolvedDocId && workspaceIdParam && activeTab === "review") {
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              to={`/review-queue?workspaceId=${encodeURIComponent(workspaceIdParam)}`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline dark:text-indigo-400"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("detail.backToList")}</span>
+            </Link>
+          </div>
+          <ReviewWorkspacePanel
+            documentId={resolvedDocId}
+            workspaceId={workspaceIdParam}
+            versionId={resolvedVersionId || null}
+            mediaKind={docQuery.data?.current_version?.media_kind ?? null}
+            pendingTextAnchor={pendingTextAnchor}
+            pendingImageAnchor={pendingImageAnchor}
+            selectedNoteId={selectedNoteId}
+            onClearPendingAnchor={() => {
+              setPendingTextAnchor(null);
+              setPendingImageAnchor(null);
+            }}
+          />
+        </div>
+      );
+    }
     const errMsg =
       queryError instanceof ApiError ? queryError.message : t("detail.notFoundFallback");
     return (
@@ -314,7 +362,31 @@ export function AnalysisDetailPage(): ReactNode {
           can("similarity:read", analysis.workspace_id ?? undefined),
       ),
     },
+    {
+      id: "review",
+      label: t("detail.tabs.review"),
+      visible: Boolean(analysis.document_id && (analysis.workspace_id || workspaceIdParam)),
+    },
   ];
+
+  const handleAnnotateSpan = (anchor: TextOffsetAnchor): void => {
+    setPendingTextAnchor(anchor);
+    setPendingImageAnchor(null);
+    setTab("review");
+  };
+
+  const handleDrawImageBbox = (bbox: ImageBboxAnchor): void => {
+    setPendingImageAnchor(bbox);
+    setPendingTextAnchor(null);
+    setTab("review");
+  };
+
+  const handleSelectAnnotationNote = (note: ReviewNoteOut): void => {
+    setSelectedNoteId(note.id);
+    if (note.anchor_type === "image_bbox") {
+      setTab("overview");
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -558,9 +630,20 @@ export function AnalysisDetailPage(): ReactNode {
                   originalImageUrl={originalImageUrl}
                   artifacts={analysis.artifacts}
                   filename={displayTitle}
+                  annotations={docNotesQuery.data?.items ?? []}
+                  selectedNoteId={selectedNoteId}
+                  draftBbox={pendingImageAnchor}
+                  onDrawBbox={analysis.document_id ? handleDrawImageBbox : undefined}
+                  onSelectAnnotation={(note) => {
+                    setSelectedNoteId(note.id);
+                    setTab("review");
+                  }}
                 />
               ) : (
-                <DocumentSpansViewer spans={analysis.suspicious_spans} />
+                <DocumentSpansViewer
+                  spans={analysis.suspicious_spans}
+                  onAnnotateSpan={analysis.document_id ? handleAnnotateSpan : undefined}
+                />
               )}
 
               <section aria-label={t("detail.signalsAria")} className="space-y-3">
@@ -688,7 +771,10 @@ export function AnalysisDetailPage(): ReactNode {
 
           {activeTab === "spans" && (
             <div role="tabpanel">
-              <DocumentSpansViewer spans={analysis.suspicious_spans} />
+              <DocumentSpansViewer
+                spans={analysis.suspicious_spans}
+                onAnnotateSpan={analysis.document_id ? handleAnnotateSpan : undefined}
+              />
             </div>
           )}
 
@@ -720,8 +806,63 @@ export function AnalysisDetailPage(): ReactNode {
                 />
               </div>
             )}
+
+          {activeTab === "review" &&
+            analysis.document_id &&
+            (analysis.workspace_id || workspaceIdParam) && (
+              <div role="tabpanel" className="space-y-5">
+                {isImage && originalImageUrl && (
+                  <ImageHeatmapViewer
+                    originalImageUrl={originalImageUrl}
+                    artifacts={analysis.artifacts}
+                    filename={displayTitle}
+                    annotations={docNotesQuery.data?.items ?? []}
+                    selectedNoteId={selectedNoteId}
+                    draftBbox={pendingImageAnchor}
+                    onDrawBbox={setPendingImageAnchor}
+                    onSelectAnnotation={(note) => setSelectedNoteId(note.id)}
+                  />
+                )}
+                <ReviewWorkspacePanel
+                  documentId={analysis.document_id}
+                  workspaceId={analysis.workspace_id ?? workspaceIdParam}
+                  versionId={analysis.document_version_id}
+                  mediaKind={isImage ? "image" : "document"}
+                  pendingTextAnchor={pendingTextAnchor}
+                  pendingImageAnchor={pendingImageAnchor}
+                  selectedNoteId={selectedNoteId}
+                  onSelectNote={handleSelectAnnotationNote}
+                  onClearPendingAnchor={() => {
+                    setPendingTextAnchor(null);
+                    setPendingImageAnchor(null);
+                  }}
+                />
+              </div>
+            )}
         </>
       )}
+
+      {!isDone &&
+        activeTab === "review" &&
+        analysis.document_id &&
+        (analysis.workspace_id || workspaceIdParam) && (
+          <div role="tabpanel">
+            <ReviewWorkspacePanel
+              documentId={analysis.document_id}
+              workspaceId={analysis.workspace_id ?? workspaceIdParam}
+              versionId={analysis.document_version_id}
+              mediaKind={isImage ? "image" : "document"}
+              pendingTextAnchor={pendingTextAnchor}
+              pendingImageAnchor={pendingImageAnchor}
+              selectedNoteId={selectedNoteId}
+              onSelectNote={handleSelectAnnotationNote}
+              onClearPendingAnchor={() => {
+                setPendingTextAnchor(null);
+                setPendingImageAnchor(null);
+              }}
+            />
+          </div>
+        )}
 
       {!isDone &&
         activeTab === "similarity" &&

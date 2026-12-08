@@ -314,6 +314,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }): ReactNo
               if (!trackEventId(evId)) return;
               void queryClient.invalidateQueries({ queryKey: ["documents"] });
               void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+              void queryClient.invalidateQueries({ queryKey: ["review-queue"] });
+            },
+            onReviewUpdated: (_evName, _payload, evId) => {
+              if (!trackEventId(evId)) return;
+              void queryClient.invalidateQueries({ queryKey: ["review-queue"] });
+              void queryClient.invalidateQueries({ queryKey: ["document-reviews"] });
+              void queryClient.invalidateQueries({ queryKey: ["document-notes"] });
+              void queryClient.invalidateQueries({ queryKey: ["workspace-document"] });
+              void queryClient.invalidateQueries({ queryKey: ["documents"] });
             },
           },
           {

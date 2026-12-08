@@ -297,7 +297,7 @@ export async function bootstrapAuthSession(): Promise<boolean> {
   return silentRefresh();
 }
 
-interface RequestOptions {
+export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   headers?: Record<string, string>;
@@ -337,7 +337,7 @@ async function rawApiFetch(path: string, options: RequestOptions): Promise<Respo
   });
 }
 
-async function apiRequest<T>(
+export async function apiRequest<T>(
   path: string,
   options: RequestOptions,
   schema: ZodType<T, unknown> | null,

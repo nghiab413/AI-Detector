@@ -8,6 +8,7 @@ import type viDocuments from "./locales/vi/documents.json";
 import type viErrors from "./locales/vi/errors.json";
 import type viNotifications from "./locales/vi/notifications.json";
 import type viProfile from "./locales/vi/profile.json";
+import type viReview from "./locales/vi/review.json";
 import type viUpload from "./locales/vi/upload.json";
 import type viWorkspace from "./locales/vi/workspace.json";
 
@@ -27,6 +28,7 @@ declare module "i18next" {
       calendar: typeof viCalendar;
       documents: typeof viDocuments;
       notifications: typeof viNotifications;
+      review: typeof viReview;
     };
   }
 }

@@ -35,6 +35,7 @@ export interface EventsSseCallbacks {
   onJobUpdated?: (job: JobOut, eventId?: string) => void;
   onNotificationCreated?: (notification: NotificationOut, eventId?: string) => void;
   onDocumentUpdated?: (docEvent: DocumentUpdatedSseEvent, eventId?: string) => void;
+  onReviewUpdated?: (eventName: string, payload: Record<string, unknown>, eventId?: string) => void;
   onServerError?: (error: SseErrorEvent) => void;
   onHeartbeat?: () => void;
   onEventId?: (eventId: string) => void;
@@ -155,6 +156,12 @@ export async function connectEventsSseStream(
         const parsed = DocumentUpdatedSseSchema.safeParse(rawJson);
         if (parsed.success) {
           callbacks.onDocumentUpdated?.(parsed.data, evId);
+        }
+        return;
+      }
+      if (eventName.startsWith("review.") || eventName.startsWith("appeal.")) {
+        if (rawJson && typeof rawJson === "object" && !Array.isArray(rawJson)) {
+          callbacks.onReviewUpdated?.(eventName, rawJson as Record<string, unknown>, evId);
         }
         return;
       }

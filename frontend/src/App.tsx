@@ -60,6 +60,9 @@ const UploadPage = lazy(() =>
 const AnalysisDetailPage = lazy(() =>
   import("./pages/AnalysisDetailPage").then((m) => ({ default: m.AnalysisDetailPage })),
 );
+const ReviewQueuePage = lazy(() =>
+  import("./pages/ReviewQueuePage").then((m) => ({ default: m.ReviewQueuePage })),
+);
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
@@ -215,7 +218,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="review:read" showForbiddenPage>
-                  <PhasePlaceholder titleKey="phases.reviewQueue" phaseHint="Phase 11" />
+                  <ReviewQueuePage />
                 </RoleGate>
               </ProtectedRoute>
             }
