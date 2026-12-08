@@ -1,5 +1,7 @@
 {
   "ALREADY_WORKSPACE_MEMBER": "Bạn đã là thành viên của không gian làm việc này.",
+  "ANALYSIS_ALREADY_RUNNING": "Đang có tiến trình quét AI hoạt động cho phiên bản này.",
+  "ANALYSIS_INCOMPLETE": "Phiên bản này chưa hoàn tất quét AI nên chưa thể so sánh hoặc xem chi tiết đầy đủ.",
   "AUTH_INVALID_CREDENTIALS": "Email hoặc mật khẩu không đúng.",
   "AUTH_REFRESH_REUSED": "Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi.",
   "AUTH_TOKEN_EXPIRED": "Token xác thực đã hết hạn.",
@@ -16,6 +18,7 @@
   "CAMPAIGN_SCHEDULE_INVALID": "Mốc thời gian phải thỏa mãn Bắt đầu <= Hạn chót <= Kết thúc.",
   "CAMPAIGN_UPLOAD_LIMIT_EXCEEDED": "Dung lượng tệp tối đa của đợt thu nhận vượt quá giới hạn hệ thống.",
   "CLIPBOARD_CROSS_WORKSPACE": "Không thể sao chép hoặc di chuyển tài liệu sang không gian làm việc khác.",
+  "COMPARE_SAME_VERSION": "Vui lòng chọn hai phiên bản khác nhau để so sánh.",
   "CONFLICT": "Tài nguyên đã ở trạng thái xung đột.",
   "CSRF_FAILED": "Kiểm tra bảo mật CSRF thất bại.",
   "DOCUMENT_MIME_NOT_ALLOWED": "Định dạng tệp này không nằm trong danh sách cho phép của đợt thu nhận.",

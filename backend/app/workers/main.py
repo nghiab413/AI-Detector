@@ -107,8 +107,9 @@ async def scan_document_version_job(
     ctx: dict[str, Any],
     version_id: str,
     job_id: str | None = None,
+    output_language: str | None = None,
 ) -> str:
-    """arq task running Phase 8 document scan job with realtime progress & notifications."""
+    """arq task running Phase 9 document AI scan with realtime progress & notifications."""
     return await process_document_scan(
         version_id=uuid.UUID(version_id),
         session_factory=ctx["session_factory"],
@@ -116,6 +117,10 @@ async def scan_document_version_job(
         redis=ctx.get("redis"),
         queue=ctx.get("queue"),
         job_id=uuid.UUID(job_id) if job_id else None,
+        storage=ctx.get("storage"),
+        deepseek_client=ctx.get("deepseek"),
+        analysis_cache=ctx.get("analysis_cache"),
+        output_language=output_language,
     )
 
 

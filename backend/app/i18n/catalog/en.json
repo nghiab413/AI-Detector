@@ -1,5 +1,7 @@
 {
   "ALREADY_WORKSPACE_MEMBER": "You are already a member of this workspace.",
+  "ANALYSIS_ALREADY_RUNNING": "An AI analysis scan is already queued or running for this version.",
+  "ANALYSIS_INCOMPLETE": "Analysis is not yet completed for one or both selected versions.",
   "AUTH_INVALID_CREDENTIALS": "Invalid email or password.",
   "AUTH_REFRESH_REUSED": "Session token is invalid or has been revoked.",
   "AUTH_TOKEN_EXPIRED": "Authentication token has expired.",
@@ -16,6 +18,7 @@
   "CAMPAIGN_SCHEDULE_INVALID": "Campaign dates must satisfy start_at <= deadline <= end_at.",
   "CAMPAIGN_UPLOAD_LIMIT_EXCEEDED": "Campaign maximum file size exceeds the system upload limit.",
   "CLIPBOARD_CROSS_WORKSPACE": "Cannot copy or move documents across different workspaces.",
+  "COMPARE_SAME_VERSION": "Please select two different versions to compare.",
   "CONFLICT": "Resource is in a conflicting state.",
   "CSRF_FAILED": "CSRF security check failed.",
   "DOCUMENT_MIME_NOT_ALLOWED": "File format is not allowed by the selected campaign policy.",

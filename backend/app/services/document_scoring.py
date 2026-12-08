@@ -14,6 +14,8 @@ from app.services.deepseek import DeepSeekClient
 from app.services.deepseek_judge import evaluate_deepseek_judge
 from app.services.doc_signals import (
     evaluate_doc_embedded_images,
+    evaluate_doc_metadata_ai,
+    evaluate_doc_structure_ai,
     extract_doc_informational_metadata,
 )
 from app.services.scoring import AggregationContext, aggregate_signals
@@ -54,7 +56,7 @@ def _extract_plain_text(doc: ExtractedPdf | ExtractedDocx) -> tuple[str, FileCat
 async def score_document(
     doc: ExtractedPdf | ExtractedDocx,
     *,
-    deepseek_client: DeepSeekClient,
+    deepseek_client: DeepSeekClient | None = None,
     owner_id: uuid.UUID | str | None = None,
     algorithm_version: str = "2.0",
     embedded_images: list[bytes] | None = None,
@@ -79,6 +81,8 @@ async def score_document(
 
     local = analyze_local_text(text)
     doc_metadata = extract_doc_informational_metadata(doc)
+    doc_meta_sig = evaluate_doc_metadata_ai(doc)
+    doc_struct_sig = evaluate_doc_structure_ai(text)
     doc_img_sig = await evaluate_doc_embedded_images(embedded_images or [])
 
     user_id_str = str(owner_id) if owner_id is not None else None
@@ -91,6 +95,8 @@ async def score_document(
 
     all_signals = [
         *local.signals,
+        doc_meta_sig,
+        doc_struct_sig,
         judge_res.signal,
         doc_img_sig,
     ]

@@ -22,7 +22,7 @@ from app.forensics.base import (
 from app.forensics.c2pa import C2paSignal
 from app.forensics.ela import ElaSignal
 from app.forensics.frequency import FrequencySpectrumSignal
-from app.forensics.metadata import AiMetadataSignatureSignal
+from app.forensics.metadata import AiMetadataSignatureSignal, extract_structured_exif_tree
 
 logger = structlog.get_logger(__name__)
 
@@ -163,6 +163,13 @@ async def run_image_forensics(
         thresholds=active_thresholds,
         output_language=lang,
     )
+    exif_tree = await asyncio.to_thread(
+        extract_structured_exif_tree,
+        image_bytes,
+        png_text_chunks=ctx.png_text_chunks,
+        dimensions=(ctx.orig_width, ctx.orig_height),
+        color_mode=ctx.original_mode,
+    )
     total_ms = max(0, int((time.perf_counter() - pipeline_start) * 1000))
     return ImageForensicsReport(
         signals=aggregated.signals,
@@ -172,5 +179,6 @@ async def run_image_forensics(
         verdict_level=aggregated.verdict_level,
         limitations=aggregated.limitations,
         disclaimer=get_disclaimer(lang),
+        exif_tree=exif_tree,
         total_duration_ms=total_ms,
     )

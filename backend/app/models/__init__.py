@@ -1,6 +1,6 @@
 """Re-export all ORM models so Alembic metadata discovery sees every table."""
 
-from app.models.analysis import Analysis, AnalysisSignal
+from app.models.analysis import Analysis, AnalysisSignal, RevisionSuggestion
 from app.models.audit_log import AuditLog
 from app.models.auth_v2 import (
     EmailVerificationToken,
@@ -37,6 +37,7 @@ __all__ = [
     "OAuthIdentity",
     "PasswordResetToken",
     "RefreshToken",
+    "RevisionSuggestion",
     "SystemSetting",
     "Tag",
     "User",

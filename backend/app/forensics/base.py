@@ -156,6 +156,7 @@ class ImageForensicsReport(BaseModel):
     verdict_level: VerdictLevel
     limitations: list[str] = Field(default_factory=list)
     disclaimer: str = DISCLAIMER_VI
+    exif_tree: dict[str, object] = Field(default_factory=dict)
     total_duration_ms: int = Field(default=0, ge=0)
 
 

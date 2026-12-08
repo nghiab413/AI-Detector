@@ -137,6 +137,9 @@ class Settings(BaseSettings):
     analyses_daily_limit: int = Field(default=50, ge=1, le=10000)
     analyses_list_rate_limit: int = Field(default=60, ge=1, le=2000)
     analyses_get_rate_limit: int = Field(default=120, ge=1, le=5000)
+    analyses_rerun_rate_limit: int = Field(default=10, ge=1, le=500)
+    analyses_rerun_window_seconds: int = Field(default=600, ge=1, le=86400)
+    campaign_batch_rerun_max_docs: int = Field(default=50, ge=1, le=200)
 
     # Chatbot SSE limits (04-api-spec & 06-security-spec)
     chat_session_rate_limit: int = Field(default=20, ge=1, le=1000)
