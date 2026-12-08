@@ -79,6 +79,15 @@ class Campaign(Base):
     similarity_flag_threshold: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default="40"
     )
+    similarity_exclude_quotes: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
+    similarity_exclude_references: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
+    similarity_author_visible: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="true"
+    )
     appeal_window_days: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default="7"
     )

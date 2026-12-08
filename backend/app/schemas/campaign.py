@@ -90,6 +90,9 @@ class CampaignCreateRequest(BaseModel):
     auto_scan: bool = True
     ai_flag_threshold: int = Field(default=70, ge=0, le=100)
     similarity_flag_threshold: int = Field(default=40, ge=0, le=100)
+    similarity_exclude_quotes: bool = False
+    similarity_exclude_references: bool = False
+    similarity_author_visible: bool = True
     appeal_window_days: AppealWindowDaysLiteral = 7
     color: CampaignColorLiteral = "indigo"
 
@@ -152,6 +155,9 @@ class CampaignUpdateRequest(BaseModel):
     auto_scan: bool | None = None
     ai_flag_threshold: int | None = Field(default=None, ge=0, le=100)
     similarity_flag_threshold: int | None = Field(default=None, ge=0, le=100)
+    similarity_exclude_quotes: bool | None = None
+    similarity_exclude_references: bool | None = None
+    similarity_author_visible: bool | None = None
     appeal_window_days: AppealWindowDaysLiteral | None = None
     color: CampaignColorLiteral | None = None
 
@@ -207,6 +213,9 @@ class CampaignOut(BaseModel):
     auto_scan: bool
     ai_flag_threshold: int
     similarity_flag_threshold: int
+    similarity_exclude_quotes: bool = False
+    similarity_exclude_references: bool = False
+    similarity_author_visible: bool = True
     appeal_window_days: int
     color: CampaignColorLiteral
     version: int

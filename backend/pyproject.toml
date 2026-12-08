@@ -120,6 +120,7 @@ forbidden_modules = [
     "app.services",
     "app.repositories",
     "app.forensics",
+    "app.similarity",
     "app.workers",
     "sqlalchemy",
     "aioboto3",
@@ -135,6 +136,7 @@ source_modules = ["app.controllers"]
 forbidden_modules = [
     "app.repositories",
     "app.forensics",
+    "app.similarity",
     "app.workers",
     "httpx",
 ]

@@ -141,6 +141,14 @@ class Settings(BaseSettings):
     analyses_rerun_window_seconds: int = Field(default=600, ge=1, le=86400)
     campaign_batch_rerun_max_docs: int = Field(default=50, ge=1, le=200)
 
+    # Similarity / plagiarism settings (Phase 10)
+    similarity_algorithm_version: str = "1.0"
+    similarity_rerun_rate_limit: int = Field(default=10, ge=1, le=500)
+    similarity_rerun_window_seconds: int = Field(default=600, ge=1, le=86400)
+    similarity_max_candidates: int = Field(default=20, ge=1, le=100)
+    similarity_max_meta_candidates: int = Field(default=10, ge=1, le=50)
+    reference_max_per_workspace: int = Field(default=500, ge=1, le=10000)
+
     # Chatbot SSE limits (04-api-spec & 06-security-spec)
     chat_session_rate_limit: int = Field(default=20, ge=1, le=1000)
     chat_session_window_seconds: int = Field(default=600, ge=1, le=86400)

@@ -6,11 +6,8 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-import numpy as np
 import structlog
-from PIL import Image
 from redis.asyncio import Redis
-from scipy.fft import dct
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -18,17 +15,27 @@ from app.models.campaign import Campaign
 from app.models.document import Document, DocumentVersion
 from app.repositories.document_repository import DocumentRepository
 from app.repositories.notification_repository import NotificationRepository
+from app.repositories.similarity_repository import SimilarityRepository
 from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.schemas.audit import AuditEventCreate
-from app.schemas.extraction import ValidationResult
 from app.schemas.file import MAX_DOC_BYTES, FileCategory
 from app.services.audit import AuditService
 from app.services.jobs import JobService, StagedDispatch
 from app.services.notifications import NotificationDispatchPlan, NotificationService
 from app.services.queue import JobQueueService
 from app.services.realtime import RealtimePublisher
+from app.services.similarity_cache import bump_workspace_corpus_version
 from app.services.storage import StorageService
-from app.workers.extractors import extract_docx, extract_image, extract_pdf
+from app.similarity import (
+    build_winnowing_fingerprints,
+    compute_image_perceptual_hashes,
+    tokenize_vietnamese_document,
+)
+from app.workers.extraction_bundle import (
+    ExtractedBundle,
+    download_object_to_file,
+    extract_validated_bundle_sync,
+)
 from app.workers.job_runner import (
     JobCancelledError,
     advance_job_progress,
@@ -36,7 +43,6 @@ from app.workers.job_runner import (
     finish_worker_job,
     start_worker_job,
 )
-from app.workers.validator import validate_file_path
 
 logger = structlog.get_logger(__name__)
 
@@ -44,35 +50,11 @@ _TIMEOUT_REJECT_REASON = "Tệp mất quá nhiều thời gian xử lý và đã
 _INTERNAL_REJECT_REASON = "Không thể xác thực tệp một cách an toàn."
 
 
-def _bits_to_hex(bits: np.ndarray) -> str:
-    val = 0
-    for bit in bits.flat:
-        val = (val << 1) | int(bool(bit))
-    return f"{val:016x}"
-
-
-def compute_image_perceptual_hashes(image_path: Path) -> tuple[str | None, str | None]:
-    """Compute 64-bit `(pHash, dHash)` hex strings via Pillow + SciPy DCT safely."""
-    try:
-        with Image.open(image_path) as img:
-            gray = img.convert("L")
-            dhash_img = gray.resize((9, 8), Image.Resampling.LANCZOS)
-            dhash_arr = np.asarray(dhash_img, dtype=np.int16)
-            dhash_bits = dhash_arr[:, 1:] > dhash_arr[:, :-1]
-            dhash_hex = _bits_to_hex(dhash_bits)
-
-            phash_img = gray.resize((32, 32), Image.Resampling.LANCZOS)
-            phash_arr = np.asarray(phash_img, dtype=np.float64)
-            dct_rows = dct(phash_arr, type=2, axis=0, norm="ortho")
-            dct_2d = dct(dct_rows, type=2, axis=1, norm="ortho")
-            low_freq = dct_2d[:8, :8]
-            ac_coeffs = low_freq.flatten()[1:]
-            median_val = float(np.median(ac_coeffs))
-            phash_bits = low_freq > median_val
-            phash_hex = _bits_to_hex(phash_bits)
-            return phash_hex, dhash_hex
-    except Exception:
-        return None, None
+__all__ = [
+    "compute_image_perceptual_hashes",
+    "process_document_version_validation",
+    "run_scheduled_trash_purge",
+]
 
 
 def _validate_and_extract_sync(
@@ -82,41 +64,15 @@ def _validate_and_extract_sync(
     expected_category: FileCategory,
     enable_ocr: bool,
     ocr_timeout_seconds: float,
-) -> tuple[ValidationResult, str, int | None, str | None, str | None]:
-    """Run CPU-bound magic-byte validation, extraction, and pHash/dHash cleanly."""
-    validation = validate_file_path(file_path, expected_category=expected_category)
-    if not validation.valid:
-        return validation, "", None, None, None
-
-    if validation.file_category == "image":
-        img_dto = extract_image(
-            file_path,
-            work_dir=work_dir,
-            sha256=validation.sha256,
-            enable_ocr=enable_ocr,
-            ocr_timeout_seconds=ocr_timeout_seconds,
-        )
-        phash, dhash = compute_image_perceptual_hashes(file_path)
-        text = img_dto.ocr_text.strip()
-        words = len(text.split()) if text else None
-        return validation, text, words, phash, dhash
-
-    if validation.file_category == "pdf":
-        pdf_dto = extract_pdf(file_path, sha256=validation.sha256)
-        text = "\n\n".join(p.strip() for p in pdf_dto.pages if p.strip())
-        words = len(text.split()) if text else 0
-        return validation, text, words, None, None
-
-    docx_dto = extract_docx(file_path, sha256=validation.sha256)
-    text = "\n".join(docx_dto.paragraphs)
-    words = len(text.split()) if text else 0
-    return validation, text, words, None, None
-
-
-async def _download_to_temp(storage: StorageService, *, object_key: str, dest_path: Path) -> None:
-    with dest_path.open("wb") as handle:
-        async for chunk in storage.get_object_stream(object_key):
-            handle.write(chunk)
+) -> ExtractedBundle:
+    """Run CPU-bound magic-byte validation, extraction, metadata & perceptual hashes cleanly."""
+    return extract_validated_bundle_sync(
+        file_path,
+        work_dir=work_dir,
+        expected_category=expected_category,
+        enable_ocr=enable_ocr,
+        ocr_timeout_seconds=ocr_timeout_seconds,
+    )
 
 
 async def _mark_version_failed(
@@ -251,7 +207,7 @@ async def process_document_version_validation(
             progress=25,
         )
         await asyncio.wait_for(
-            _download_to_temp(storage, object_key=object_key, dest_path=local_file),
+            download_object_to_file(storage, object_key=object_key, dest_path=local_file),
             timeout=settings.worker_validate_timeout_seconds,
         )
         await advance_job_progress(
@@ -261,7 +217,7 @@ async def process_document_version_validation(
             job_id=resolved_job_id,
             progress=55,
         )
-        validation, extracted_text, word_count, phash, dhash = await asyncio.wait_for(
+        bundle = await asyncio.wait_for(
             asyncio.to_thread(
                 _validate_and_extract_sync,
                 local_file,
@@ -272,6 +228,11 @@ async def process_document_version_validation(
             ),
             timeout=settings.worker_validate_timeout_seconds,
         )
+        validation = bundle.validation
+        extracted_text = bundle.normalized_text
+        word_count = bundle.word_count
+        phash = bundle.phash
+        dhash = bundle.dhash
     except JobCancelledError:
         return "cancelled"
     except TimeoutError:
@@ -453,8 +414,22 @@ async def process_document_version_validation(
         ver.word_count = word_count
         ver.image_phash = phash
         ver.image_dhash = dhash
+        ver.extracted_meta_json = bundle.metadata_json
+        ver.embedded_image_hashes_json = bundle.embedded_image_hashes
         ver.upload_status = "validated"
         ver.validation_error = None
+
+        if extracted_text:
+            tokenized_base = tokenize_vietnamese_document(extracted_text)
+            fingerprints = build_winnowing_fingerprints(tokenized_base)
+            if fingerprints:
+                await SimilarityRepository().replace_submission_fingerprints_system(
+                    session,
+                    workspace_id=doc.workspace_id,
+                    document_id=doc.id,
+                    version_id=ver.id,
+                    fingerprints=fingerprints,
+                )
 
         doc.current_version_id = ver.id
         should_auto_scan = campaign is None or bool(campaign.auto_scan)
@@ -546,6 +521,7 @@ async def process_document_version_validation(
         }
         await session.commit()
 
+    await bump_workspace_corpus_version(redis, workspace_id=ws_id, include_cross_global=True)
     await finish_worker_job(
         session_factory=session_factory,
         settings=settings,
@@ -576,6 +552,7 @@ async def run_scheduled_trash_purge(
     session_factory: async_sessionmaker[AsyncSession],
     storage: StorageService,
     settings: Settings,
+    redis: Redis | None = None,
     now: datetime | None = None,
 ) -> dict[str, int]:
     """Idempotent cron task removing Trash items whose `purge_after <= now` + S3 artifacts."""
@@ -585,10 +562,12 @@ async def run_scheduled_trash_purge(
 
     purged_docs = 0
     purged_objects = 0
+    touched_workspaces: set[uuid.UUID] = set()
 
     async with session_factory() as session:
         expired = await repo.list_expired_trash_system(session, now=cutoff)
         for doc in expired:
+            touched_workspaces.add(doc.workspace_id)
             keys = await repo.list_version_storage_keys_system(session, document_id=doc.id)
             purged_objects += await storage.delete_objects(keys)
             await audit.record(
@@ -605,5 +584,8 @@ async def run_scheduled_trash_purge(
             await repo.delete_document_row(session, doc)
             purged_docs += 1
         await session.commit()
+
+    for ws_id in touched_workspaces:
+        await bump_workspace_corpus_version(redis, workspace_id=ws_id, include_cross_global=True)
 
     return {"purged_documents": purged_docs, "purged_objects": purged_objects}

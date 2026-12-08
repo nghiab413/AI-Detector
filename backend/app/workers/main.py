@@ -24,11 +24,13 @@ from app.workers.document_task import (
     process_document_version_validation,
     run_scheduled_trash_purge,
 )
+from app.workers.reference_task import process_reference_index
 from app.workers.scan_task import (
     process_document_scan,
     run_daily_notification_digest,
     run_stale_job_recovery,
 )
+from app.workers.similarity_task import process_similarity_check
 from app.workers.tasks import process_file_validation, run_scheduled_cleanup
 
 logger = structlog.get_logger(__name__)
@@ -124,6 +126,44 @@ async def scan_document_version_job(
     )
 
 
+async def similarity_check_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    version_id: str,
+    job_id: str | None = None,
+    output_language: str | None = None,
+) -> str:
+    """arq task running Phase 10 plagiarism / similarity matching on `analysis` queue."""
+    return await process_similarity_check(
+        version_id=uuid.UUID(version_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+        redis=ctx.get("redis"),
+        queue=ctx.get("queue"),
+        job_id=uuid.UUID(job_id) if job_id else None,
+        output_language=output_language,
+    )
+
+
+async def index_reference_document_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    reference_id: str,
+    job_id: str | None = None,
+) -> str:
+    """arq task indexing a Reference Library document cleanly on `analysis` queue."""
+    return await process_reference_index(
+        reference_id=uuid.UUID(reference_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+        redis=ctx.get("redis"),
+        queue=ctx.get("queue"),
+        job_id=uuid.UUID(job_id) if job_id else None,
+    )
+
+
 async def recover_stale_jobs_job(
     # arq context dict holds heterogeneous runtime dependencies
     ctx: dict[str, Any],
@@ -158,6 +198,7 @@ async def run_trash_purge_job(
         session_factory=ctx["session_factory"],
         storage=ctx["storage"],
         settings=ctx["settings"],
+        redis=ctx.get("redis"),
     )
 
 
@@ -269,6 +310,8 @@ class AnalysisWorkerSettings:
         validate_and_extract_file,
         validate_document_version_job,
         scan_document_version_job,
+        similarity_check_job,
+        index_reference_document_job,
         run_analysis_job,
         process_avatar_job,
         process_workspace_cover_job,

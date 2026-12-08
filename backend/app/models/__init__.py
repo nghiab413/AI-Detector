@@ -15,6 +15,12 @@ from app.models.file import FileRecord
 from app.models.job import Job
 from app.models.oauth_identity import OAuthIdentity
 from app.models.refresh_token import RefreshToken
+from app.models.similarity import (
+    DocumentFingerprint,
+    ReferenceDocument,
+    SimilarityMatch,
+    SimilarityResult,
+)
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceInvite, WorkspaceMember
 
@@ -26,6 +32,7 @@ __all__ = [
     "ChatMessage",
     "ChatSession",
     "Document",
+    "DocumentFingerprint",
     "DocumentTag",
     "DocumentVersion",
     "EmailVerificationToken",
@@ -36,8 +43,11 @@ __all__ = [
     "Notification",
     "OAuthIdentity",
     "PasswordResetToken",
+    "ReferenceDocument",
     "RefreshToken",
     "RevisionSuggestion",
+    "SimilarityMatch",
+    "SimilarityResult",
     "SystemSetting",
     "Tag",
     "User",

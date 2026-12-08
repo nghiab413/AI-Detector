@@ -27,7 +27,7 @@ from app.services.analysis_cache import AnalysisCache
 from app.services.audit import AuditService
 from app.services.deepseek import DeepSeekBudgetExceededError, DeepSeekClient
 from app.services.document_scoring import DocumentScoringReport
-from app.services.jobs import JobService
+from app.services.jobs import JobService, StagedDispatch
 from app.services.mailer import MailerService
 from app.services.notifications import NotificationDispatchPlan, NotificationService
 from app.services.queue import JobQueueService
@@ -362,6 +362,8 @@ async def process_document_scan(
             raise JobCancelledError
 
         is_flagged = float(outcome.ai_probability) >= ctx_info.threshold
+        job_svc = JobService(settings=settings, queue=queue, redis=redis, audit=audit)
+        sim_ticket: StagedDispatch | None = None
         doc_payload: dict[str, object]
         analysis_payload: dict[str, object]
         plans: list[NotificationDispatchPlan]
@@ -383,6 +385,26 @@ async def process_document_scan(
                 outcome=outcome,
             )
             doc.submission_status = "flagged" if is_flagged else "pending_review"
+
+            if analysis_obj.run_no == 1:
+                _, sim_ticket = await job_svc.stage_job(
+                    session,
+                    queue_name="analysis",
+                    job_type="similarity",
+                    workspace_id=doc.workspace_id,
+                    created_by=doc.owner_id,
+                    resource_type="document_version",
+                    resource_id=ver.id,
+                    arq_func="similarity_check_job",
+                    args=(str(ver.id),),
+                    idempotency_key=f"sim_auto:{ver.id}",
+                    payload_json={
+                        "document_id": str(doc.id),
+                        "version_id": str(ver.id),
+                        "title": doc.title,
+                        "output_language": ctx_info.language,
+                    },
+                )
 
             await audit.record(
                 session,
@@ -452,6 +474,7 @@ async def process_document_scan(
             job_id=resolved_job_id,
             result_json=doc_payload,
         )
+        await job_svc.dispatch_ticket(sim_ticket)
         for plan in plans:
             await notif_svc.emit_post_commit(plan)
         if publisher is not None:

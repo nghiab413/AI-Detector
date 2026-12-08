@@ -18,7 +18,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -205,6 +205,12 @@ class DocumentVersion(Base):
     word_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     image_phash: Mapped[str | None] = mapped_column(String(16), nullable=True)
     image_dhash: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    extracted_meta_json: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    embedded_image_hashes_json: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     upload_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
     validation_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(
