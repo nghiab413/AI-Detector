@@ -173,5 +173,49 @@
         "desc": "Ước lượng AI ở mức cao trong khi tác giả khai báo không dùng hoặc chỉ sửa ngữ pháp. Cần người kiểm duyệt đánh giá trực tiếp."
       }
     }
+  },
+  "fpGuard": {
+    "sectionAria": "Cảnh báo rủi ro dương tính giả",
+    "title": "Bảo vệ chống Dương tính giả (False-Positive Guard)",
+    "subtitle": "Tự động phát hiện các yếu tố ngữ cảnh có thể khiến bộ ước lượng AI bị sai lệch.",
+    "reviewRecommended": "Khuyến nghị kiểm duyệt thủ công",
+    "noFactors": "Không ghi nhận yếu tố rủi ro dương tính giả nổi bật nào (mẫu đủ dài, độ phủ tín hiệu ổn định). Vẫn nên xem đây là ước lượng hỗ trợ.",
+    "risk": {
+      "low": "Rủi ro dương tính giả: Thấp",
+      "medium": "Rủi ro dương tính giả: Trung bình",
+      "high": "Rủi ro dương tính giả: Cao"
+    },
+    "factors": {
+      "low_signal_confidence": {
+        "title": "Độ tin cậy tổng hợp thấp",
+        "desc": "Các tín hiệu phân tích không đạt ngưỡng tin cậy cao, làm tăng biên độ sai số của kết quả ước lượng.",
+        "tip": "Khuyến nghị: Không kết luận chỉ dựa vào % AI; yêu cầu bổ sung tệp gốc hoặc bản nháp quá trình."
+      },
+      "conflicting_signals": {
+        "title": "Các tín hiệu kỹ thuật mâu thuẫn nhau",
+        "desc": "Chênh lệch lớn giữa các tín hiệu thành phần (ví dụ tín hiệu thống kê và đánh giá ngữ nghĩa cho kết quả trái ngược).",
+        "tip": "Khuyến nghị: Mở rộng danh sách tín hiệu bên dưới để đối chiếu lý do từng tín hiệu."
+      },
+      "partial_signal_coverage": {
+        "title": "Thiếu một phần tín hiệu phân tích",
+        "desc": "Một nửa hoặc nhiều hơn các tín hiệu không áp dụng được hoặc gặp lỗi đo trên tệp này.",
+        "tip": "Khuyến nghị: Kiểm tra lại chất lượng tệp đầu vào hoặc chạy lại phân tích khi dịch vụ ổn định."
+      },
+      "short_text_sample": {
+        "title": "Văn bản quá ngắn (< 200 từ)",
+        "desc": "Văn bản ngắn thường không đủ dữ liệu thống kê (burstiness, đa dạng từ vựng), rất dễ gây dương tính giả.",
+        "tip": "Khuyến nghị: Chỉ sử dụng kết quả để tham khảo sơ bộ, ưu tiên đánh giá trực tiếp nội dung."
+      },
+      "stripped_image_metadata": {
+        "title": "Ảnh không còn EXIF / có thể đã nén lại",
+        "desc": "Ảnh tải qua Zalo, Messenger, Facebook hoặc chụp màn hình thường bị xóa sạch EXIF và nén lại, làm nhiễu tín hiệu nén và phổ tần số.",
+        "tip": "Khuyến nghị: Yêu cầu người nộp cung cấp ảnh gốc từ máy ảnh/thiết bị chụp để đối chiếu."
+      },
+      "formal_academic_style": {
+        "title": "Văn phong học thuật / khuôn mẫu cao",
+        "desc": "Văn bản học thuật tiếng Việt hoặc mẫu báo cáo chuẩn thường có nhiều cụm nối khuôn mẫu, dễ khiến heuristic thống kê chấm cao dù đánh giá ngữ nghĩa ở mức vừa.",
+        "tip": "Khuyến nghị: Đọc trực tiếp các đoạn nghi ngờ (suspicious spans) và đối chiếu khai báo minh bạch AI."
+      }
+    }
   }
 }

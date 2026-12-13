@@ -19,6 +19,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AiDisclosureCard } from "../components/AiDisclosureCard";
 import { ChatPanel } from "../components/ChatPanel";
 import { DocumentSpansViewer } from "../components/DocumentSpansViewer";
+import { FalsePositiveGuardCard } from "../components/FalsePositiveGuardCard";
 import { ImageHeatmapViewer } from "../components/ImageHeatmapViewer";
 import { ProbabilityGauge } from "../components/ProbabilityGauge";
 import { SignalList } from "../components/SignalList";
@@ -291,6 +292,8 @@ export function AnalysisDetailPage(): ReactNode {
               confidence={analysis.confidence}
             />
           )}
+
+          <FalsePositiveGuardCard guard={analysis.false_positive_guard} />
 
           {analysis.explanation && (
             <section

@@ -14,6 +14,15 @@ SignalAxis = Literal["ai"]
 SignalStatus = Literal["ok", "n/a", "error"]
 AnalysisSortBy = Literal["created_at", "ai_probability"]
 SortOrder = Literal["asc", "desc"]
+FalsePositiveRiskLevel = Literal["low", "medium", "high"]
+FalsePositiveFactorCode = Literal[
+    "low_signal_confidence",
+    "conflicting_signals",
+    "partial_signal_coverage",
+    "short_text_sample",
+    "stripped_image_metadata",
+    "formal_academic_style",
+]
 
 
 class CreateAnalysisRequest(BaseModel):
@@ -85,6 +94,26 @@ class AiDisclosureComparisonOut(BaseModel):
     alignment_status: DisclosureAlignmentStatus = "not_disclosed"
 
 
+class FalsePositiveFactorOut(BaseModel):
+    """Single explainable factor that increases false-positive risk on an AI estimate."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: FalsePositiveFactorCode
+    severity: FalsePositiveRiskLevel
+    metric: str | None = None
+
+
+class FalsePositiveGuardOut(BaseModel):
+    """Advisory false-positive risk assessment attached to completed analyses."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    risk_level: FalsePositiveRiskLevel = "low"
+    review_recommended: bool = False
+    factors: list[FalsePositiveFactorOut] = Field(default_factory=list)
+
+
 class AnalysisResult(BaseModel):
     """Standard analysis API response with mandatory disclaimer and limitations."""
 
@@ -106,6 +135,7 @@ class AnalysisResult(BaseModel):
     suspicious_spans: list[SuspiciousSpanOut] = Field(default_factory=list)
     artifacts: list[DerivedArtifactOut] = Field(default_factory=list)
     ai_disclosure: AiDisclosureComparisonOut | None = None
+    false_positive_guard: FalsePositiveGuardOut | None = None
     error_code: str | None = None
     created_at: datetime
     completed_at: datetime | None = None

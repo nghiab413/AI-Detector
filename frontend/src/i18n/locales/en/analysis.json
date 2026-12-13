@@ -173,5 +173,49 @@
         "desc": "Estimated AI likelihood is high while the author declared no AI or grammar-only use. Human review is recommended."
       }
     }
+  },
+  "fpGuard": {
+    "sectionAria": "False-positive risk guard",
+    "title": "False-Positive Guard",
+    "subtitle": "Automatically surfaces contextual caveats that can skew probabilistic AI detection.",
+    "reviewRecommended": "Human review recommended",
+    "noFactors": "No major false-positive caveats were detected (adequate sample size and consistent signal coverage). Treat this score as advisory only.",
+    "risk": {
+      "low": "False-positive risk: Low",
+      "medium": "False-positive risk: Medium",
+      "high": "False-positive risk: High"
+    },
+    "factors": {
+      "low_signal_confidence": {
+        "title": "Low overall signal confidence",
+        "desc": "Combined forensics/text confidence is below threshold, widening the margin of error.",
+        "tip": "Tip: Avoid deciding solely from the AI percentage; request original source files or drafts."
+      },
+      "conflicting_signals": {
+        "title": "Conflicting detection signals",
+        "desc": "Individual signals disagree significantly (e.g., statistical heuristics vs semantic evaluation).",
+        "tip": "Tip: Expand the signal breakdown below to inspect why individual detectors diverged."
+      },
+      "partial_signal_coverage": {
+        "title": "Partial signal coverage",
+        "desc": "Half or more signals were unavailable or errored on this file.",
+        "tip": "Tip: Verify file quality or re-run analysis once auxiliary evaluators are available."
+      },
+      "short_text_sample": {
+        "title": "Short text sample (< 200 words)",
+        "desc": "Short passages lack statistical stability for burstiness and lexical diversity, increasing false positives.",
+        "tip": "Tip: Treat the score as preliminary only and review the content directly."
+      },
+      "stripped_image_metadata": {
+        "title": "Missing EXIF / possible social recompression",
+        "desc": "Images shared via messaging apps or social platforms typically have EXIF stripped and are recompressed, affecting ELA and frequency features.",
+        "tip": "Tip: Ask the author for the original camera/device file before drawing conclusions."
+      },
+      "formal_academic_style": {
+        "title": "Formal or template-heavy academic style",
+        "desc": "Structured academic prose and standard templates frequently trigger transition-marker heuristics even when semantic evaluation is moderate.",
+        "tip": "Tip: Inspect the highlighted suspicious spans alongside the author's AI disclosure."
+      }
+    }
   }
 }

@@ -155,6 +155,28 @@ export const AiDisclosureComparisonSchema = z.object({
   alignment_status: DisclosureAlignmentStatusSchema.default("not_disclosed"),
 });
 
+export const FalsePositiveRiskLevelSchema = z.enum(["low", "medium", "high"]);
+export const FalsePositiveFactorCodeSchema = z.enum([
+  "low_signal_confidence",
+  "conflicting_signals",
+  "partial_signal_coverage",
+  "short_text_sample",
+  "stripped_image_metadata",
+  "formal_academic_style",
+]);
+
+export const FalsePositiveFactorSchema = z.object({
+  code: FalsePositiveFactorCodeSchema,
+  severity: FalsePositiveRiskLevelSchema,
+  metric: z.string().nullable().default(null),
+});
+
+export const FalsePositiveGuardSchema = z.object({
+  risk_level: FalsePositiveRiskLevelSchema.default("low"),
+  review_recommended: z.boolean().default(false),
+  factors: z.array(FalsePositiveFactorSchema).default([]),
+});
+
 export const AnalysisResultSchema = z.object({
   id: z.string().min(1),
   file_id: z.string().min(1),
@@ -172,6 +194,7 @@ export const AnalysisResultSchema = z.object({
   suspicious_spans: z.array(SuspiciousSpanSchema).default([]),
   artifacts: z.array(DerivedArtifactSchema).default([]),
   ai_disclosure: AiDisclosureComparisonSchema.nullable().optional(),
+  false_positive_guard: FalsePositiveGuardSchema.nullable().optional(),
   error_code: z.string().nullable(),
   created_at: z.string(),
   completed_at: z.string().nullable(),
@@ -498,6 +521,9 @@ export type FileStatus = z.infer<typeof FileStatusSchema>;
 export type AiDisclosureLevel = z.infer<typeof AiDisclosureLevelSchema>;
 export type DisclosureAlignmentStatus = z.infer<typeof DisclosureAlignmentStatusSchema>;
 export type AiDisclosureComparison = z.infer<typeof AiDisclosureComparisonSchema>;
+export type FalsePositiveRiskLevel = z.infer<typeof FalsePositiveRiskLevelSchema>;
+export type FalsePositiveFactor = z.infer<typeof FalsePositiveFactorSchema>;
+export type FalsePositiveGuard = z.infer<typeof FalsePositiveGuardSchema>;
 export type PresignUploadResponse = z.infer<typeof PresignUploadResponseSchema>;
 export type FileOut = z.infer<typeof FileOutSchema>;
 export type FileDownloadUrlResponse = z.infer<typeof FileDownloadUrlResponseSchema>;

@@ -39,6 +39,7 @@ from app.schemas.file import AiDisclosureLevel, FileCategory
 from app.services.ai_disclosure import build_disclosure_comparison, evaluate_disclosure_alignment
 from app.services.audit import AuditService
 from app.services.auth import RequestContext
+from app.services.false_positive_guard import evaluate_false_positive_guard
 from app.services.queue import JobQueueService
 from app.services.storage import StorageService
 
@@ -203,6 +204,20 @@ class AnalysisService:
             ai_probability=ai_prob,
             confidence=conf,
         )
+        mapped_signals = [_map_signal(row, locale=locale) for row in sig_rows]
+        fp_guard = (
+            evaluate_false_positive_guard(
+                file_category=cast(FileCategory, file_rec.file_category)
+                if file_rec is not None
+                else None,
+                ai_probability=ai_prob,
+                confidence=conf,
+                signals=mapped_signals,
+                extracted_meta=file_rec.extracted_meta if file_rec is not None else None,
+            )
+            if analysis.status == "done"
+            else None
+        )
         return AnalysisResult(
             id=analysis.id,
             file_id=analysis.file_id,
@@ -213,13 +228,14 @@ class AnalysisService:
             confidence=conf,
             verdict_level=cast(VerdictLevel | None, analysis.verdict_level),
             disclaimer=get_disclaimer(locale),
-            signals=[_map_signal(row, locale=locale) for row in sig_rows],
+            signals=mapped_signals,
             explanation=analysis.explanation,
             remediation=remediation,
             limitations=list(analysis.limitations or []),
             suspicious_spans=spans,
             artifacts=artifacts,
             ai_disclosure=ai_disclosure,
+            false_positive_guard=fp_guard,
             error_code=analysis.error_code,
             created_at=analysis.created_at,
             completed_at=analysis.completed_at,
