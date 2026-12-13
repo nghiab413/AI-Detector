@@ -133,6 +133,11 @@
     "API_KEY_SCOPE_INSUFFICIENT": "API key không có đủ phạm vi quyền (scope) cho thao tác này.",
     "WEBHOOK_URL_BLOCKED": "URL webhook bị chặn vì không đạt chuẩn bảo mật (yêu cầu HTTPS:443 công khai).",
     "WEBHOOK_QUOTA_EXCEEDED": "Đã đạt giới hạn số lượng webhook tối đa cho workspace.",
+    "SETTING_UNKNOWN_KEY": "Khóa cấu hình hệ thống không tồn tại.",
+    "SETTING_INVALID_VALUE": "Giá trị cấu hình hệ thống không hợp lệ.",
+    "SETTING_EXCEEDS_INFRA_LIMIT": "Giới hạn tải lên vượt quá trần cấu hình hạ tầng Nginx.",
+    "LAST_ADMIN_PROTECTED": "Không thể tự khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng.",
+    "DOCUMENT_EXTENSION_BANNED": "Phần mở rộng tệp nằm trong danh sách bị cấm bởi quản trị hệ thống.",
     "VALIDATION_ERROR": "Dữ liệu đầu vào không hợp lệ.",
     "INTERNAL_ERROR": "Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại."
   }

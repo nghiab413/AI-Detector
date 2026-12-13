@@ -1,3 +1,4 @@
+import type viAdmin from "./locales/vi/admin.json";
 import type viAnalysis from "./locales/vi/analysis.json";
 import type viAuth from "./locales/vi/auth.json";
 import type viCalendar from "./locales/vi/calendar.json";
@@ -18,6 +19,7 @@ declare module "i18next" {
     defaultNS: "common";
     resources: {
       common: typeof viCommon;
+      admin: typeof viAdmin;
       auth: typeof viAuth;
       profile: typeof viProfile;
       analysis: typeof viAnalysis;

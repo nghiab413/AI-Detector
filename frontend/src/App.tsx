@@ -78,6 +78,18 @@ const PublicReportPage = lazy(() =>
 const VerifyReportPage = lazy(() =>
   import("./pages/VerifyReportPage").then((m) => ({ default: m.VerifyReportPage })),
 );
+const AnalyticsPage = lazy(() =>
+  import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })),
+);
+const AdminUsersPage = lazy(() =>
+  import("./pages/AdminUsersPage").then((m) => ({ default: m.AdminUsersPage })),
+);
+const AdminAuditPage = lazy(() =>
+  import("./pages/AdminAuditPage").then((m) => ({ default: m.AdminAuditPage })),
+);
+const AdminSettingsPage = lazy(() =>
+  import("./pages/AdminSettingsPage").then((m) => ({ default: m.AdminSettingsPage })),
+);
 
 function RouteSkeleton(): ReactNode {
   const { t } = useTranslation("common");
@@ -86,18 +98,6 @@ function RouteSkeleton(): ReactNode {
       <div className="h-8 w-56 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
       <div className="h-40 animate-pulse rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
     </div>
-  );
-}
-
-function PhasePlaceholder({ titleKey, phaseHint }: { titleKey: string; phaseHint: string }): ReactNode {
-  const { t } = useTranslation("common");
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t(titleKey as never)}</h1>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        {t("placeholder.phaseNotice", { phase: phaseHint })}
-      </p>
-    </section>
   );
 }
 
@@ -239,7 +239,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="analytics:workspace:read" showForbiddenPage>
-                  <PhasePlaceholder titleKey="phases.analytics" phaseHint="Phase 13" />
+                  <AnalyticsPage />
                 </RoleGate>
               </ProtectedRoute>
             }
@@ -255,14 +255,38 @@ export function AppRoutes(): ReactNode {
             }
           />
           <Route
-            path="/admin/*"
+            path="/admin/users"
             element={
               <ProtectedRoute>
-                <RoleGate permission="admin:analytics:read" showForbiddenPage>
-                  <PhasePlaceholder titleKey="phases.admin" phaseHint="Phase 13" />
+                <RoleGate permission="admin:user:manage" showForbiddenPage>
+                  <AdminUsersPage />
                 </RoleGate>
               </ProtectedRoute>
             }
+          />
+          <Route
+            path="/admin/audit"
+            element={
+              <ProtectedRoute>
+                <RoleGate permission="admin:audit:read" showForbiddenPage>
+                  <AdminAuditPage />
+                </RoleGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings"
+            element={
+              <ProtectedRoute>
+                <RoleGate permission="admin:settings:manage" showForbiddenPage>
+                  <AdminSettingsPage />
+                </RoleGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/*"
+            element={<Navigate to="/admin/users" replace />}
           />
           <Route
             path="/settings"

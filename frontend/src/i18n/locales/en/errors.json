@@ -133,6 +133,11 @@
     "API_KEY_SCOPE_INSUFFICIENT": "This API key does not have the required scope for this action.",
     "WEBHOOK_URL_BLOCKED": "Webhook URL was blocked by security policy (public HTTPS:443 required).",
     "WEBHOOK_QUOTA_EXCEEDED": "Maximum number of webhooks per workspace has been reached.",
+    "SETTING_UNKNOWN_KEY": "Unknown system setting key.",
+    "SETTING_INVALID_VALUE": "Invalid system setting value.",
+    "SETTING_EXCEEDS_INFRA_LIMIT": "Upload limit exceeds the static Nginx infrastructure ceiling.",
+    "LAST_ADMIN_PROTECTED": "Cannot lock or demote yourself or the last active system administrator.",
+    "DOCUMENT_EXTENSION_BANNED": "This file extension is banned by system policy.",
     "VALIDATION_ERROR": "Submitted input is invalid.",
     "INTERNAL_ERROR": "An internal server error occurred. Please try again."
   }

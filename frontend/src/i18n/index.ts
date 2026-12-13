@@ -8,6 +8,7 @@ import { initReactI18next } from "react-i18next";
 import type { SupportedLocale } from "./formatters";
 
 export type { SupportedLocale };
+import enAdmin from "./locales/en/admin.json";
 import enAnalysis from "./locales/en/analysis.json";
 import enAuth from "./locales/en/auth.json";
 import enCalendar from "./locales/en/calendar.json";
@@ -22,6 +23,7 @@ import enProfile from "./locales/en/profile.json";
 import enReview from "./locales/en/review.json";
 import enUpload from "./locales/en/upload.json";
 import enWorkspace from "./locales/en/workspace.json";
+import viAdmin from "./locales/vi/admin.json";
 import viAnalysis from "./locales/vi/analysis.json";
 import viAuth from "./locales/vi/auth.json";
 import viCalendar from "./locales/vi/calendar.json";
@@ -83,6 +85,7 @@ const initialLocale: SupportedLocale = readStoredLocale() ?? detectBrowserLocale
 const resources = {
   vi: {
     common: viCommon,
+    admin: viAdmin,
     auth: viAuth,
     profile: viProfile,
     analysis: viAnalysis,
@@ -99,6 +102,7 @@ const resources = {
   },
   en: {
     common: enCommon,
+    admin: enAdmin,
     auth: enAuth,
     profile: enProfile,
     analysis: enAnalysis,
@@ -122,6 +126,7 @@ void i18n.use(initReactI18next).init({
   defaultNS: "common",
   ns: [
     "common",
+    "admin",
     "auth",
     "profile",
     "analysis",
