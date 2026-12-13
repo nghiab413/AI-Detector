@@ -35,7 +35,8 @@ from app.schemas.analysis import (
     VerdictLevel,
 )
 from app.schemas.audit import AuditEventCreate
-from app.schemas.file import FileCategory
+from app.schemas.file import AiDisclosureLevel, FileCategory
+from app.services.ai_disclosure import build_disclosure_comparison, evaluate_disclosure_alignment
 from app.services.audit import AuditService
 from app.services.auth import RequestContext
 from app.services.queue import JobQueueService
@@ -189,14 +190,27 @@ class AnalysisService:
         artifacts = self._build_artifacts(
             owner_id=owner_id, raw_artifacts=analysis.derived_artifacts or []
         )
+        file_rec = await self._files.get_by_id_scoped(
+            session, file_id=analysis.file_id, owner_id=owner_id
+        )
+        ai_prob = _decimal_to_float(analysis.ai_probability)
+        conf = _decimal_to_float(analysis.confidence)
+        ai_disclosure = build_disclosure_comparison(
+            level=file_rec.ai_disclosure_level if file_rec is not None else None,
+            tools=file_rec.ai_disclosure_tools if file_rec is not None else None,
+            note=file_rec.ai_disclosure_note if file_rec is not None else None,
+            disclosed_at=file_rec.ai_disclosed_at if file_rec is not None else None,
+            ai_probability=ai_prob,
+            confidence=conf,
+        )
         return AnalysisResult(
             id=analysis.id,
             file_id=analysis.file_id,
             status=cast(AnalysisStatus, analysis.status),
             progress=int(analysis.progress),
             algorithm_version=analysis.algorithm_version,
-            ai_probability=_decimal_to_float(analysis.ai_probability),
-            confidence=_decimal_to_float(analysis.confidence),
+            ai_probability=ai_prob,
+            confidence=conf,
             verdict_level=cast(VerdictLevel | None, analysis.verdict_level),
             disclaimer=get_disclaimer(locale),
             signals=[_map_signal(row, locale=locale) for row in sig_rows],
@@ -205,6 +219,7 @@ class AnalysisService:
             limitations=list(analysis.limitations or []),
             suspicious_spans=spans,
             artifacts=artifacts,
+            ai_disclosure=ai_disclosure,
             error_code=analysis.error_code,
             created_at=analysis.created_at,
             completed_at=analysis.completed_at,
@@ -336,24 +351,34 @@ class AnalysisService:
             limit=limit,
             offset=offset,
         )
-        items = [
-            AnalysisListItem(
-                id=analysis.id,
-                file_id=analysis.file_id,
-                file_category=cast(FileCategory, cat),
-                original_filename=fname,
-                status=cast(AnalysisStatus, analysis.status),
-                progress=int(analysis.progress),
-                algorithm_version=analysis.algorithm_version,
-                ai_probability=_decimal_to_float(analysis.ai_probability),
-                confidence=_decimal_to_float(analysis.confidence),
-                verdict_level=cast(VerdictLevel | None, analysis.verdict_level),
-                error_code=analysis.error_code,
-                created_at=analysis.created_at,
-                completed_at=analysis.completed_at,
+        items: list[AnalysisListItem] = []
+        for analysis, cat, fname, disc_level in rows:
+            ai_prob = _decimal_to_float(analysis.ai_probability)
+            conf = _decimal_to_float(analysis.confidence)
+            typed_level = cast(AiDisclosureLevel | None, disc_level)
+            items.append(
+                AnalysisListItem(
+                    id=analysis.id,
+                    file_id=analysis.file_id,
+                    file_category=cast(FileCategory, cat),
+                    original_filename=fname,
+                    status=cast(AnalysisStatus, analysis.status),
+                    progress=int(analysis.progress),
+                    algorithm_version=analysis.algorithm_version,
+                    ai_probability=ai_prob,
+                    confidence=conf,
+                    verdict_level=cast(VerdictLevel | None, analysis.verdict_level),
+                    ai_disclosure_level=typed_level,
+                    disclosure_alignment=evaluate_disclosure_alignment(
+                        level=typed_level,
+                        ai_probability=ai_prob,
+                        confidence=conf,
+                    ),
+                    error_code=analysis.error_code,
+                    created_at=analysis.created_at,
+                    completed_at=analysis.completed_at,
+                )
             )
-            for analysis, cat, fname in rows
-        ]
         return PaginatedAnalyses(items=items, total=total, limit=limit, offset=offset)
 
     async def delete_analysis(

@@ -58,6 +58,7 @@
       "allowResubmission": "Allow authors to resubmit new versions",
       "maxResubmissions": "Max resubmissions",
       "autoScan": "Automatically enqueue AI & similarity scans on upload",
+      "requireAiDisclosure": "Require authors to declare AI usage transparency upon submission",
       "aiThreshold": "AI flag threshold (%)",
       "similarityThreshold": "Similarity flag threshold (%)",
       "appealWindow": "Appeal window after review publication",
@@ -92,6 +93,8 @@
     "deadlineCountdown": "Deadline: {{date}}",
     "lateAllowed": "Late submissions accepted until {{date}}",
     "lateDisallowed": "Strict cutoff at deadline",
+    "aiDisclosureRequired": "AI usage transparency disclosure is required on submission",
+    "aiDisclosureOptional": "AI usage disclosure is optional",
     "tabs": {
       "policy": "Settings & Policy",
       "submissions": "Submissions & Stats"

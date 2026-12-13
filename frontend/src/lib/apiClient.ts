@@ -13,6 +13,7 @@ import {
   AcceptedMessageResponseSchema,
   type ActiveSessionsResponse,
   ActiveSessionsResponseSchema,
+  type AiDisclosureLevel,
   type AnalysisResult,
   AnalysisResultSchema,
   type AuthTokenResponse,
@@ -561,11 +562,29 @@ export async function presignUpload(params: {
   filename: string;
   content_type: string;
   size_bytes: number;
+  ai_disclosure_level?: AiDisclosureLevel;
+  ai_disclosure_tools?: string;
+  ai_disclosure_note?: string;
 }): Promise<PresignUploadResponse> {
   return apiRequest(
     "/files/presign-upload",
     { method: "POST", body: params },
     PresignUploadResponseSchema,
+  );
+}
+
+export async function updateFileDisclosure(
+  fileId: string,
+  payload: {
+    ai_disclosure_level: AiDisclosureLevel;
+    ai_disclosure_tools?: string | null;
+    ai_disclosure_note?: string | null;
+  },
+): Promise<FileOut> {
+  return apiRequest(
+    `/files/${encodeURIComponent(fileId)}/disclosure`,
+    { method: "PATCH", body: payload },
+    FileOutSchema,
   );
 }
 
@@ -865,6 +884,7 @@ export interface CampaignCreatePayload {
   allow_resubmission: boolean;
   max_resubmissions: number;
   auto_scan: boolean;
+  require_ai_disclosure?: boolean;
   ai_flag_threshold: number;
   similarity_flag_threshold: number;
   appeal_window_days: 0 | 7 | 14;
@@ -885,6 +905,7 @@ export interface CampaignUpdatePayload {
   allow_resubmission?: boolean;
   max_resubmissions?: number;
   auto_scan?: boolean;
+  require_ai_disclosure?: boolean;
   ai_flag_threshold?: number;
   similarity_flag_threshold?: number;
   appeal_window_days?: 0 | 7 | 14;

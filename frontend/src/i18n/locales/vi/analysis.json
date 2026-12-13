@@ -128,5 +128,50 @@
     "low": "Thấp",
     "medium": "Trung bình",
     "high": "Cao"
+  },
+  "disclosure": {
+    "sectionAria": "Đối chiếu khai báo sử dụng AI",
+    "title": "Khai báo minh bạch AI vs Ước lượng hệ thống",
+    "subtitle": "So sánh khai báo của tác giả với xác suất ước lượng (mang tính hỗ trợ, không phải bằng chứng tuyệt đối).",
+    "declareButton": "Khai báo sử dụng AI",
+    "editButton": "Cập nhật khai báo",
+    "cancelButton": "Hủy",
+    "saveButton": "Lưu khai báo",
+    "saving": "Đang lưu...",
+    "saveError": "Không thể lưu khai báo sử dụng AI.",
+    "selectLevelRequired": "Vui lòng chọn mức độ sử dụng AI.",
+    "authorDeclarationHeading": "Khai báo của tác giả",
+    "systemEstimateHeading": "Ước lượng tự động",
+    "toolsPrefix": "Công cụ đã dùng:",
+    "notePrefix": "Ghi chú:",
+    "disclosedAt": "Cập nhật lúc {{time}}",
+    "emptyNotice": "Tác giả chưa gửi khai báo mức độ sử dụng AI cho tệp này.",
+    "confidenceInline": "Độ tin cậy: {{value}}%",
+    "alignment": {
+      "not_disclosed": {
+        "label": "Chưa khai báo",
+        "desc": "Chưa có khai báo từ tác giả để đối chiếu với kết quả ước lượng."
+      },
+      "pending_analysis": {
+        "label": "Chờ kết quả quét",
+        "desc": "Hệ thống sẽ đối chiếu sau khi hoàn tất phân tích."
+      },
+      "low_confidence": {
+        "label": "Độ tin cậy thấp",
+        "desc": "Độ tin cậy tín hiệu dưới 40%, không đủ cơ sở gắn cờ chênh lệch giữa khai báo và ước lượng."
+      },
+      "consistent": {
+        "label": "Phù hợp với khai báo",
+        "desc": "Kết quả ước lượng AI không mâu thuẫn đáng kể với mức độ sử dụng AI mà tác giả đã khai báo."
+      },
+      "mismatch_moderate": {
+        "label": "Chênh lệch mức trung bình",
+        "desc": "Ước lượng AI cao hơn mức tác giả khai báo. Khuyến nghị xem xét thêm các tín hiệu chi tiết và bản nháp quá trình."
+      },
+      "mismatch_high": {
+        "label": "Chênh lệch cao — cần xem xét",
+        "desc": "Ước lượng AI ở mức cao trong khi tác giả khai báo không dùng hoặc chỉ sửa ngữ pháp. Cần người kiểm duyệt đánh giá trực tiếp."
+      }
+    }
   }
 }

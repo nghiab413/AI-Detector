@@ -114,8 +114,8 @@ class AnalysisRepository(ScopedRepository):
         sort_order: SortOrder = "desc",
         limit: int = 20,
         offset: int = 0,
-    ) -> tuple[list[tuple[Analysis, str, str]], int]:
-        """List owner-scoped analyses joined with file category/filename plus total count."""
+    ) -> tuple[list[tuple[Analysis, str, str, str | None]], int]:
+        """List owner-scoped analyses joined with file category/filename/disclosure + total."""
         filters: list[Any] = [Analysis.owner_id == owner_id, FileRecord.owner_id == owner_id]
         if analysis_status is not None:
             filters.append(Analysis.status == analysis_status)
@@ -135,14 +135,22 @@ class AnalysisRepository(ScopedRepository):
             asc(sort_col).nullslast() if sort_order == "asc" else desc(sort_col).nullslast()
         )
         items_stmt = (
-            select(Analysis, FileRecord.file_category, FileRecord.original_filename)
+            select(
+                Analysis,
+                FileRecord.file_category,
+                FileRecord.original_filename,
+                FileRecord.ai_disclosure_level,
+            )
             .join(FileRecord, Analysis.file_id == FileRecord.id)
             .where(*filters)
             .order_by(order_expr, Analysis.id.desc())
             .limit(limit)
             .offset(offset)
         )
-        rows = [(row[0], str(row[1]), str(row[2])) for row in (await session.execute(items_stmt))]
+        rows = [
+            (row[0], str(row[1]), str(row[2]), str(row[3]) if row[3] is not None else None)
+            for row in (await session.execute(items_stmt))
+        ]
         return rows, total
 
     async def list_signals_scoped(

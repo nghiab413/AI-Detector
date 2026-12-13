@@ -255,6 +255,11 @@ export function CampaignDetailPage(): ReactNode {
               {t("table.maxMb", { ns: "campaign", mb: campaign.max_file_size_mb })} ·{" "}
               {t("table.maxFiles", { ns: "campaign", count: campaign.max_files_per_submission })}
             </p>
+            <p>
+              {campaign.require_ai_disclosure
+                ? t("detail.aiDisclosureRequired", { ns: "campaign" })
+                : t("detail.aiDisclosureOptional", { ns: "campaign" })}
+            </p>
             <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
               MIME: {campaign.allowed_mime_types.join(", ")}
             </p>

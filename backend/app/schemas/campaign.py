@@ -88,6 +88,7 @@ class CampaignCreateRequest(BaseModel):
     allow_resubmission: bool = True
     max_resubmissions: int = Field(default=3, ge=0, le=50)
     auto_scan: bool = True
+    require_ai_disclosure: bool = False
     ai_flag_threshold: int = Field(default=70, ge=0, le=100)
     similarity_flag_threshold: int = Field(default=40, ge=0, le=100)
     appeal_window_days: AppealWindowDaysLiteral = 7
@@ -150,6 +151,7 @@ class CampaignUpdateRequest(BaseModel):
     allow_resubmission: bool | None = None
     max_resubmissions: int | None = Field(default=None, ge=0, le=50)
     auto_scan: bool | None = None
+    require_ai_disclosure: bool | None = None
     ai_flag_threshold: int | None = Field(default=None, ge=0, le=100)
     similarity_flag_threshold: int | None = Field(default=None, ge=0, le=100)
     appeal_window_days: AppealWindowDaysLiteral | None = None
@@ -205,6 +207,7 @@ class CampaignOut(BaseModel):
     allow_resubmission: bool
     max_resubmissions: int
     auto_scan: bool
+    require_ai_disclosure: bool
     ai_flag_threshold: int
     similarity_flag_threshold: int
     appeal_window_days: int

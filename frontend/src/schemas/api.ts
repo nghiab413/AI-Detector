@@ -58,6 +58,21 @@ export const AuthTokenResponseSchema = z.object({
 
 export const FileCategorySchema = z.enum(["image", "pdf", "docx"]);
 export const FileStatusSchema = z.enum(["pending", "uploaded", "validating", "ready", "rejected"]);
+export const AiDisclosureLevelSchema = z.enum([
+  "none",
+  "grammar_only",
+  "outline_brainstorm",
+  "assisted_draft",
+  "co_authored",
+]);
+export const DisclosureAlignmentStatusSchema = z.enum([
+  "not_disclosed",
+  "pending_analysis",
+  "low_confidence",
+  "consistent",
+  "mismatch_moderate",
+  "mismatch_high",
+]);
 
 export const PresignUploadResponseSchema = z.object({
   file_id: z.string().min(1),
@@ -75,6 +90,10 @@ export const FileOutSchema = z.object({
   actual_size: z.number().int().nullable(),
   status: FileStatusSchema,
   reject_reason: z.string().nullable(),
+  ai_disclosure_level: AiDisclosureLevelSchema.nullable().optional(),
+  ai_disclosure_tools: z.string().nullable().optional(),
+  ai_disclosure_note: z.string().nullable().optional(),
+  ai_disclosed_at: z.string().nullable().optional(),
   expires_at: z.string(),
   created_at: z.string(),
 });
@@ -128,6 +147,14 @@ export const DerivedArtifactSchema = z.object({
   expires_at: z.string(),
 });
 
+export const AiDisclosureComparisonSchema = z.object({
+  level: AiDisclosureLevelSchema.nullable().default(null),
+  tools: z.string().nullable().default(null),
+  note: z.string().nullable().default(null),
+  disclosed_at: z.string().nullable().default(null),
+  alignment_status: DisclosureAlignmentStatusSchema.default("not_disclosed"),
+});
+
 export const AnalysisResultSchema = z.object({
   id: z.string().min(1),
   file_id: z.string().min(1),
@@ -144,6 +171,7 @@ export const AnalysisResultSchema = z.object({
   limitations: z.array(z.string()).default([]),
   suspicious_spans: z.array(SuspiciousSpanSchema).default([]),
   artifacts: z.array(DerivedArtifactSchema).default([]),
+  ai_disclosure: AiDisclosureComparisonSchema.nullable().optional(),
   error_code: z.string().nullable(),
   created_at: z.string(),
   completed_at: z.string().nullable(),
@@ -160,6 +188,8 @@ export const AnalysisListItemSchema = z.object({
   ai_probability: z.number().min(0).max(100).nullable(),
   confidence: z.number().min(0).max(100).nullable(),
   verdict_level: VerdictLevelSchema.nullable(),
+  ai_disclosure_level: AiDisclosureLevelSchema.nullable().optional(),
+  disclosure_alignment: DisclosureAlignmentStatusSchema.optional().default("not_disclosed"),
   error_code: z.string().nullable(),
   created_at: z.string(),
   completed_at: z.string().nullable(),
@@ -408,6 +438,7 @@ export const CampaignOutSchema = z.object({
   allow_resubmission: z.boolean(),
   max_resubmissions: z.number().int(),
   auto_scan: z.boolean(),
+  require_ai_disclosure: z.boolean().optional().default(false),
   ai_flag_threshold: z.number().int(),
   similarity_flag_threshold: z.number().int(),
   appeal_window_days: z.number().int(),
@@ -464,6 +495,9 @@ export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
 export type AuthTokenResponse = z.infer<typeof AuthTokenResponseSchema>;
 export type FileCategory = z.infer<typeof FileCategorySchema>;
 export type FileStatus = z.infer<typeof FileStatusSchema>;
+export type AiDisclosureLevel = z.infer<typeof AiDisclosureLevelSchema>;
+export type DisclosureAlignmentStatus = z.infer<typeof DisclosureAlignmentStatusSchema>;
+export type AiDisclosureComparison = z.infer<typeof AiDisclosureComparisonSchema>;
 export type PresignUploadResponse = z.infer<typeof PresignUploadResponseSchema>;
 export type FileOut = z.infer<typeof FileOutSchema>;
 export type FileDownloadUrlResponse = z.infer<typeof FileDownloadUrlResponseSchema>;

@@ -58,6 +58,7 @@
       "allowResubmission": "Cho phép tác giả nộp lại phiên bản mới",
       "maxResubmissions": "Số lần nộp lại tối đa",
       "autoScan": "Tự động quét AI & tương đồng ngay khi tải lên",
+      "requireAiDisclosure": "Yêu cầu tác giả khai báo minh bạch mức độ sử dụng AI khi nộp bài",
       "aiThreshold": "Ngưỡng gắn cờ AI (%)",
       "similarityThreshold": "Ngưỡng gắn cờ tương đồng (%)",
       "appealWindow": "Thời hạn khiếu nại sau khi có kết quả",
@@ -92,6 +93,8 @@
     "deadlineCountdown": "Hạn chót: {{date}}",
     "lateAllowed": "Cho phép nộp muộn đến {{date}}",
     "lateDisallowed": "Đóng nhận bài đúng hạn chót",
+    "aiDisclosureRequired": "Bắt buộc khai báo minh bạch sử dụng AI khi nộp bài",
+    "aiDisclosureOptional": "Khai báo sử dụng AI là tùy chọn",
     "tabs": {
       "policy": "Cài đặt & Chính sách",
       "submissions": "Bài nộp & Thống kê"

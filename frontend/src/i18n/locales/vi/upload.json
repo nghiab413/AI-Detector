@@ -14,6 +14,37 @@
     "vi": "Tiếng Việt",
     "en": "English"
   },
+  "disclosure": {
+    "title": "Khai báo minh bạch sử dụng AI",
+    "subtitle": "Ghi nhận mức độ sử dụng công cụ AI để đối chiếu khách quan cùng kết quả phân tích.",
+    "levelGroupAria": "Mức độ sử dụng AI",
+    "toolsLabel": "Công cụ AI đã sử dụng (tùy chọn)",
+    "toolsPlaceholder": "Ví dụ: ChatGPT, Grammarly, GitHub Copilot...",
+    "noteLabel": "Mô tả phạm vi sử dụng / minh chứng quá trình (tùy chọn)",
+    "notePlaceholder": "Ví dụ: Chỉ dùng AI để kiểm tra lỗi chính tả và sắp xếp lại ý mục 2...",
+    "levels": {
+      "none": {
+        "label": "Không sử dụng AI",
+        "desc": "Nội dung do tác giả tự thực hiện hoàn toàn."
+      },
+      "grammar_only": {
+        "label": "Chỉ sửa ngữ pháp / chính tả",
+        "desc": "Chỉ dùng công cụ kiểm tra chính tả, câu từ hoặc dịch thuật cơ bản."
+      },
+      "outline_brainstorm": {
+        "label": "Lập dàn ý / tham khảo ý tưởng",
+        "desc": "Dùng AI gợi ý cấu trúc hoặc ý tưởng, phần nội dung tự viết."
+      },
+      "assisted_draft": {
+        "label": "Hỗ trợ viết nháp & biên tập",
+        "desc": "Có sử dụng AI tạo một phần bản nháp rồi biên tập lại."
+      },
+      "co_authored": {
+        "label": "Đồng sáng tác với AI",
+        "desc": "Nội dung được tạo sinh đáng kể hoặc đồng sáng tác cùng công cụ AI."
+      }
+    }
+  },
   "stages": {
     "idle": "",
     "presigning": "Đang xin liên kết tải lên an toàn...",

@@ -3,7 +3,17 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, String, desc, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    desc,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,6 +33,11 @@ class FileRecord(Base):
         CheckConstraint(
             "status IN ('pending', 'uploaded', 'validating', 'ready', 'rejected')",
             name="status_valid",
+        ),
+        CheckConstraint(
+            "ai_disclosure_level IS NULL OR ai_disclosure_level IN "
+            "('none', 'grammar_only', 'outline_brainstorm', 'assisted_draft', 'co_authored')",
+            name="ai_disclosure_level_valid",
         ),
         Index("idx_files_owner_created", "owner_id", desc("created_at")),
         Index("idx_files_owner_status", "owner_id", "status"),
@@ -46,6 +61,10 @@ class FileRecord(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
     reject_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     extracted_meta: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    ai_disclosure_level: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ai_disclosure_tools: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    ai_disclosure_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_disclosed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

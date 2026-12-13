@@ -31,6 +31,19 @@ function statusPillClass(status: AnalysisListItem["status"]): string {
   }
 }
 
+function disclosurePillClass(alignment: AnalysisListItem["disclosure_alignment"]): string {
+  switch (alignment) {
+    case "consistent":
+      return "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200";
+    case "mismatch_high":
+      return "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200";
+    case "mismatch_moderate":
+      return "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200";
+    default:
+      return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+  }
+}
+
 export function DashboardPage(): ReactNode {
   const { t } = useTranslation("dashboard");
   const { t: tc } = useTranslation("common");
@@ -206,6 +219,7 @@ export function DashboardPage(): ReactNode {
                   <th scope="col" className="px-4 py-3">{t("table.file")}</th>
                   <th scope="col" className="px-4 py-3">{t("table.status")}</th>
                   <th scope="col" className="px-4 py-3">{t("table.aiPercent")}</th>
+                  <th scope="col" className="px-4 py-3">{t("table.disclosure")}</th>
                   <th scope="col" className="px-4 py-3">{t("table.createdAt")}</th>
                   <th scope="col" className="px-4 py-3 text-right">{t("table.actions")}</th>
                 </tr>
@@ -251,6 +265,13 @@ export function DashboardPage(): ReactNode {
                     </td>
                     <td className="px-4 py-3.5 font-semibold tabular-nums text-slate-900 dark:text-white">
                       {item.ai_probability !== null ? `${item.ai_probability.toFixed(1)}%` : "—"}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${disclosurePillClass(item.disclosure_alignment)}`}
+                      >
+                        {t(`disclosureAlignment.${item.disclosure_alignment}`)}
+                      </span>
                     </td>
                     <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400">
                       {formatDateTime(item.created_at)}

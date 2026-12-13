@@ -26,6 +26,7 @@ from app.schemas.file import (
     PaginatedFiles,
     PresignUploadRequest,
     PresignUploadResponse,
+    UpdateFileDisclosureRequest,
     category_for_mime,
 )
 from app.services.audit import AuditService
@@ -158,6 +159,7 @@ class FileService:
 
         now = datetime.now(UTC)
         object_key = f"users/{user.id}/{uuid.uuid4()}"
+        disclosed_at = now if payload.ai_disclosure_level is not None else None
         record = FileRecord(
             owner_id=user.id,
             object_key=object_key,
@@ -166,6 +168,10 @@ class FileService:
             file_category=category_for_mime(payload.content_type),
             declared_size=payload.size_bytes,
             status="pending",
+            ai_disclosure_level=payload.ai_disclosure_level,
+            ai_disclosure_tools=payload.ai_disclosure_tools,
+            ai_disclosure_note=payload.ai_disclosure_note,
+            ai_disclosed_at=disclosed_at,
             expires_at=now + timedelta(days=self._settings.file_ttl_days),
         )
         await self._files.add(session, record)
@@ -294,6 +300,43 @@ class FileService:
             content_type=record.detected_mime or record.declared_mime,
         )
         return FileDownloadUrlResponse(download_url=presigned.url, expires_at=presigned.expires_at)
+
+    async def update_disclosure(
+        self,
+        session: AsyncSession,
+        *,
+        user: User,
+        file_id: uuid.UUID,
+        payload: UpdateFileDisclosureRequest,
+        ctx: RequestContext,
+    ) -> FileOut:
+        """Declare or update AI usage transparency disclosure on an owned file."""
+        record = await self._get_owned_file(
+            session, file_id=file_id, owner_id=user.id, for_update=True
+        )
+        old_level = record.ai_disclosure_level
+        record.ai_disclosure_level = payload.ai_disclosure_level
+        record.ai_disclosure_tools = payload.ai_disclosure_tools
+        record.ai_disclosure_note = payload.ai_disclosure_note
+        record.ai_disclosed_at = datetime.now(UTC)
+
+        await self._audit.record(
+            session,
+            AuditEventCreate(
+                actor_user_id=user.id,
+                event_type="file.disclosure_updated",
+                resource_type="file",
+                resource_id=record.id,
+                outcome="success",
+                request_id=ctx.request_id,
+                ip_address=ctx.ip_address,
+                metadata={
+                    "old_level": old_level,
+                    "new_level": record.ai_disclosure_level,
+                },
+            ),
+        )
+        return FileOut.model_validate(record)
 
     async def delete_file(
         self,

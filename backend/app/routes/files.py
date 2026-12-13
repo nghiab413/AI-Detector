@@ -23,6 +23,7 @@ from app.schemas.file import (
     PaginatedFiles,
     PresignUploadRequest,
     PresignUploadResponse,
+    UpdateFileDisclosureRequest,
 )
 
 files_router = APIRouter(prefix="/files", tags=["files"])
@@ -112,6 +113,24 @@ async def get_download_url(
 ) -> FileDownloadUrlResponse:
     """Generate a short-lived presigned attachment download URL for an owned file."""
     return await controller.get_download_url(user=current_user, file_id=file_id)
+
+
+@files_router.patch(
+    "/{file_id}/disclosure",
+    response_model=FileOut,
+    dependencies=[Depends(require(Permission.DOCUMENT_CREATE))],
+)
+async def update_file_disclosure(
+    file_id: uuid.UUID,
+    payload: UpdateFileDisclosureRequest,
+    current_user: CurrentUserDep,
+    controller: FileControllerDep,
+    ctx: RequestCtxDep,
+) -> FileOut:
+    """Declare or update AI usage transparency disclosure on an owned file (404 on IDOR)."""
+    return await controller.update_disclosure(
+        user=current_user, file_id=file_id, payload=payload, ctx=ctx
+    )
 
 
 @files_router.delete(

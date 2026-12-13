@@ -7,6 +7,7 @@ import { FileText, Image as ImageIcon, UploadCloud, X } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { AiDisclosureForm, type AiDisclosureValue } from "../components/AiDisclosureForm";
 import { getActiveLocale, type SupportedLocale } from "../i18n";
 import { formatBytes } from "../i18n/vi";
 import {
@@ -58,6 +59,11 @@ export function UploadPage(): ReactNode {
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [outputLanguage, setOutputLanguage] = useState<SupportedLocale>(getActiveLocale());
+  const [disclosure, setDisclosure] = useState<AiDisclosureValue>({
+    level: "none",
+    tools: "",
+    note: "",
+  });
 
   // Always revoke blob URLs to prevent memory leaks.
   useEffect(() => {
@@ -138,6 +144,16 @@ export function UploadPage(): ReactNode {
         filename: selectedFile.name,
         content_type: contentType,
         size_bytes: selectedFile.size,
+        ...(disclosure.level
+          ? {
+              ai_disclosure_level: disclosure.level,
+              ai_disclosure_tools:
+                disclosure.level !== "none" && disclosure.tools.trim()
+                  ? disclosure.tools.trim()
+                  : undefined,
+              ai_disclosure_note: disclosure.note.trim() || undefined,
+            }
+          : {}),
       });
 
       setStage("uploading");
@@ -314,6 +330,10 @@ export function UploadPage(): ReactNode {
               <option value="vi">{t("outputLanguage.vi")}</option>
               <option value="en">{t("outputLanguage.en")}</option>
             </select>
+          </div>
+
+          <div className="mt-4">
+            <AiDisclosureForm value={disclosure} onChange={setDisclosure} disabled={isBusy} compact />
           </div>
 
           {isBusy && (

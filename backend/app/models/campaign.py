@@ -73,6 +73,9 @@ class Campaign(Base):
     allow_resubmission: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     max_resubmissions: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="3")
     auto_scan: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    require_ai_disclosure: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
     ai_flag_threshold: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default="70"
     )

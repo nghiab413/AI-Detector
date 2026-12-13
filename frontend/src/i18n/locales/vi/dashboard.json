@@ -18,6 +18,7 @@
     "file": "Tệp",
     "status": "Trạng thái",
     "aiPercent": "% AI",
+    "disclosure": "Khai báo AI",
     "createdAt": "Thời gian",
     "actions": "Thao tác",
     "confirmDelete": "Xác nhận xóa",
@@ -31,6 +32,14 @@
   "pagination": {
     "count_other": "Tổng cộng {{count}} phân tích",
     "pageSummary": "Trang {{page}} / {{totalPages}}"
+  },
+  "disclosureAlignment": {
+    "not_disclosed": "Chưa khai báo",
+    "pending_analysis": "Chờ quét",
+    "low_confidence": "Tin cậy thấp",
+    "consistent": "Phù hợp",
+    "mismatch_moderate": "Chênh lệch vừa",
+    "mismatch_high": "Chênh lệch cao"
   },
   "errors": {
     "loadFailed": "Không thể tải danh sách phân tích.",

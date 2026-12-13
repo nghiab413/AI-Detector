@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.file import AiDisclosureLevel, DisclosureAlignmentStatus
+
 AnalysisStatus = Literal["queued", "running", "done", "failed"]
 VerdictLevel = Literal["low", "medium", "high"]
 SignalAxis = Literal["ai"]
@@ -71,6 +73,18 @@ class DerivedArtifactOut(BaseModel):
     expires_at: datetime
 
 
+class AiDisclosureComparisonOut(BaseModel):
+    """Author AI usage declaration paired with deterministic alignment vs detection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    level: AiDisclosureLevel | None = None
+    tools: str | None = None
+    note: str | None = None
+    disclosed_at: datetime | None = None
+    alignment_status: DisclosureAlignmentStatus = "not_disclosed"
+
+
 class AnalysisResult(BaseModel):
     """Standard analysis API response with mandatory disclaimer and limitations."""
 
@@ -91,6 +105,7 @@ class AnalysisResult(BaseModel):
     limitations: list[str] = Field(default_factory=list)
     suspicious_spans: list[SuspiciousSpanOut] = Field(default_factory=list)
     artifacts: list[DerivedArtifactOut] = Field(default_factory=list)
+    ai_disclosure: AiDisclosureComparisonOut | None = None
     error_code: str | None = None
     created_at: datetime
     completed_at: datetime | None = None
@@ -111,6 +126,8 @@ class AnalysisListItem(BaseModel):
     ai_probability: float | None = Field(default=None, ge=0.0, le=100.0)
     confidence: float | None = Field(default=None, ge=0.0, le=100.0)
     verdict_level: VerdictLevel | None = None
+    ai_disclosure_level: AiDisclosureLevel | None = None
+    disclosure_alignment: DisclosureAlignmentStatus = "not_disclosed"
     error_code: str | None = None
     created_at: datetime
     completed_at: datetime | None = None

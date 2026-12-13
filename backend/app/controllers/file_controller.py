@@ -15,6 +15,7 @@ from app.schemas.file import (
     PaginatedFiles,
     PresignUploadRequest,
     PresignUploadResponse,
+    UpdateFileDisclosureRequest,
 )
 from app.services.auth import RequestContext
 from app.services.files import FileService
@@ -85,6 +86,25 @@ class FileController:
     async def get_download_url(self, *, user: User, file_id: uuid.UUID) -> FileDownloadUrlResponse:
         """Issue short-lived presigned download URL."""
         return await self._service.get_download_url(self._session, user=user, file_id=file_id)
+
+    async def update_disclosure(
+        self,
+        *,
+        user: User,
+        file_id: uuid.UUID,
+        payload: UpdateFileDisclosureRequest,
+        ctx: RequestContext,
+    ) -> FileOut:
+        """Declare or update author AI usage disclosure for an owned file."""
+        try:
+            res = await self._service.update_disclosure(
+                self._session, user=user, file_id=file_id, payload=payload, ctx=ctx
+            )
+            await self._session.commit()
+            return res
+        except Exception:
+            await self._session.rollback()
+            raise
 
     async def delete_file(self, *, user: User, file_id: uuid.UUID, ctx: RequestContext) -> Response:
         """Delete an owned file, commit DB/audit changes, and return 204."""

@@ -16,6 +16,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { AiDisclosureCard } from "../components/AiDisclosureCard";
 import { ChatPanel } from "../components/ChatPanel";
 import { DocumentSpansViewer } from "../components/DocumentSpansViewer";
 import { ImageHeatmapViewer } from "../components/ImageHeatmapViewer";
@@ -280,6 +281,16 @@ export function AnalysisDetailPage(): ReactNode {
               subtitle={t("detail.aiGaugeSubtitle")}
             />
           </div>
+
+          {fileId && (
+            <AiDisclosureCard
+              analysisId={analysis.id}
+              fileId={fileId}
+              disclosure={analysis.ai_disclosure}
+              aiProbability={analysis.ai_probability}
+              confidence={analysis.confidence}
+            />
+          )}
 
           {analysis.explanation && (
             <section

@@ -128,5 +128,50 @@
     "low": "Low",
     "medium": "Medium",
     "high": "High"
+  },
+  "disclosure": {
+    "sectionAria": "AI usage disclosure comparison",
+    "title": "AI Transparency Disclosure vs Automated Estimate",
+    "subtitle": "Compares the author's declaration with probabilistic AI estimation (advisory only, not definitive proof).",
+    "declareButton": "Declare AI usage",
+    "editButton": "Update disclosure",
+    "cancelButton": "Cancel",
+    "saveButton": "Save disclosure",
+    "saving": "Saving...",
+    "saveError": "Could not save AI disclosure.",
+    "selectLevelRequired": "Please select an AI usage level.",
+    "authorDeclarationHeading": "Author declaration",
+    "systemEstimateHeading": "Automated estimate",
+    "toolsPrefix": "Tools used:",
+    "notePrefix": "Note:",
+    "disclosedAt": "Updated at {{time}}",
+    "emptyNotice": "No AI usage disclosure has been submitted for this file yet.",
+    "confidenceInline": "Confidence: {{value}}%",
+    "alignment": {
+      "not_disclosed": {
+        "label": "Not disclosed",
+        "desc": "No author declaration is available yet to compare against the automated estimate."
+      },
+      "pending_analysis": {
+        "label": "Pending scan",
+        "desc": "Comparison will appear once the analysis completes."
+      },
+      "low_confidence": {
+        "label": "Low confidence",
+        "desc": "Signal confidence is below 40%; there is insufficient evidence to flag a discrepancy."
+      },
+      "consistent": {
+        "label": "Consistent",
+        "desc": "The automated AI estimate is broadly consistent with the author's declared AI usage level."
+      },
+      "mismatch_moderate": {
+        "label": "Moderate gap",
+        "desc": "Estimated AI likelihood is higher than declared. Consider reviewing detailed signals and draft provenance."
+      },
+      "mismatch_high": {
+        "label": "High gap — review advised",
+        "desc": "Estimated AI likelihood is high while the author declared no AI or grammar-only use. Human review is recommended."
+      }
+    }
   }
 }

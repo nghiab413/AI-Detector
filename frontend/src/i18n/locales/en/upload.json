@@ -14,6 +14,37 @@
     "vi": "Tiếng Việt",
     "en": "English"
   },
+  "disclosure": {
+    "title": "AI Usage Transparency Disclosure",
+    "subtitle": "Declare how AI tools were used so results can be reviewed fairly alongside automated estimates.",
+    "levelGroupAria": "AI usage level",
+    "toolsLabel": "AI tools used (optional)",
+    "toolsPlaceholder": "e.g., ChatGPT, Grammarly, GitHub Copilot...",
+    "noteLabel": "Scope of use / process note (optional)",
+    "notePlaceholder": "e.g., Used only for proofreading grammar and refining section 2 structure...",
+    "levels": {
+      "none": {
+        "label": "No AI used",
+        "desc": "Created entirely by the author without AI assistance."
+      },
+      "grammar_only": {
+        "label": "Grammar & spelling only",
+        "desc": "Used only for basic proofreading, grammar checks, or minor wording fixes."
+      },
+      "outline_brainstorm": {
+        "label": "Outlining & brainstorming",
+        "desc": "Used AI to brainstorm ideas or structure; body content was written manually."
+      },
+      "assisted_draft": {
+        "label": "Assisted drafting & editing",
+        "desc": "Used AI to draft parts of the work, then substantially revised it."
+      },
+      "co_authored": {
+        "label": "Co-authored with AI",
+        "desc": "Substantial portions were generated or co-authored with AI tools."
+      }
+    }
+  },
   "stages": {
     "idle": "",
     "presigning": "Requesting secure upload link...",

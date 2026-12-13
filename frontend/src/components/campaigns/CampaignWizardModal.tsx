@@ -61,6 +61,7 @@ const wizardFormSchema = z
     allow_resubmission: z.boolean(),
     max_resubmissions: z.number().int().min(0).max(50),
     auto_scan: z.boolean(),
+    require_ai_disclosure: z.boolean(),
     ai_flag_threshold: z.number().int().min(0).max(100),
     similarity_flag_threshold: z.number().int().min(0).max(100),
     appeal_window_days: z.union([z.literal(0), z.literal(7), z.literal(14)]),
@@ -118,6 +119,7 @@ export function CampaignWizardModal({
         allow_resubmission: existingCampaign.allow_resubmission,
         max_resubmissions: existingCampaign.max_resubmissions,
         auto_scan: existingCampaign.auto_scan,
+        require_ai_disclosure: existingCampaign.require_ai_disclosure ?? false,
         ai_flag_threshold: existingCampaign.ai_flag_threshold,
         similarity_flag_threshold: existingCampaign.similarity_flag_threshold,
         appeal_window_days:
@@ -143,6 +145,7 @@ export function CampaignWizardModal({
       allow_resubmission: true,
       max_resubmissions: 3,
       auto_scan: true,
+      require_ai_disclosure: false,
       ai_flag_threshold: defaultAiThreshold,
       similarity_flag_threshold: defaultSimilarityThreshold,
       appeal_window_days: 7,
@@ -242,6 +245,7 @@ export function CampaignWizardModal({
           allow_resubmission: v.allow_resubmission,
           max_resubmissions: v.allow_resubmission ? v.max_resubmissions : 0,
           auto_scan: v.auto_scan,
+          require_ai_disclosure: v.require_ai_disclosure,
           ai_flag_threshold: v.ai_flag_threshold,
           similarity_flag_threshold: v.similarity_flag_threshold,
           appeal_window_days: appealDays,
@@ -263,6 +267,7 @@ export function CampaignWizardModal({
           allow_resubmission: v.allow_resubmission,
           max_resubmissions: v.allow_resubmission ? v.max_resubmissions : 0,
           auto_scan: v.auto_scan,
+          require_ai_disclosure: v.require_ai_disclosure,
           ai_flag_threshold: v.ai_flag_threshold,
           similarity_flag_threshold: v.similarity_flag_threshold,
           appeal_window_days: appealDays,
@@ -614,6 +619,17 @@ export function CampaignWizardModal({
                   />
                   <span className="font-body text-body-md">
                     {t("wizard.fields.autoScan", { ns: "campaign" })}
+                  </span>
+                </label>
+
+                <label className="flex items-center gap-3 rounded border border-light-outline-variant p-3.5 dark:border-dark-outline-variant">
+                  <input
+                    type="checkbox"
+                    {...form.register("require_ai_disclosure")}
+                    className="h-4 w-4 accent-light-primary"
+                  />
+                  <span className="font-body text-body-md">
+                    {t("wizard.fields.requireAiDisclosure", { ns: "campaign" })}
                   </span>
                 </label>
 
