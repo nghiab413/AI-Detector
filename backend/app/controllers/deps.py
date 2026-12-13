@@ -9,6 +9,7 @@ from fastapi import Depends, Request, status
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.controllers.admin_analytics_controller import AdminAnalyticsController
 from app.controllers.analysis_controller import AnalysisController
 from app.controllers.auth_controller import (
     CSRF_COOKIE_NAME,
@@ -48,7 +49,10 @@ from app.core.rate_limit import AuthRateLimiter
 from app.core.security import PasswordService, TokenService, constant_time_equals
 from app.db.session import get_db_session, get_session_factory
 from app.models.user import User
+from app.schemas.audit import AuditEventCreate
+from app.services.admin_users import AdminUserService
 from app.services.analyses import AnalysisService
+from app.services.analytics import AnalyticsService
 from app.services.appeals import AppealService
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
@@ -71,6 +75,7 @@ from app.services.reviews import ReviewService
 from app.services.share_links import ShareLinkService
 from app.services.similarity import SimilarityService
 from app.services.storage import StorageService
+from app.services.system_settings import SystemSettingsService
 from app.services.workspace_access import WorkspaceAccessService
 from app.services.workspaces import WorkspaceService
 
@@ -81,6 +86,7 @@ __all__ = [
     "AccessScope",
     "Permission",
     "RequestContext",
+    "get_admin_analytics_controller",
     "get_analysis_controller",
     "get_auth_controller",
     "get_campaign_controller",
@@ -515,6 +521,28 @@ def get_sharing_export_controller(
     )
 
 
+def get_admin_analytics_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AdminAnalyticsController:
+    """Assemble AdminAnalyticsController for Phase 13 analytics, audit, settings & users."""
+    settings: Settings = request.app.state.settings
+    redis_client: Redis | None = getattr(request.app.state, "redis", None)
+    realtime: RealtimePublisher | None = getattr(request.app.state, "realtime_publisher", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    analytics = AnalyticsService(settings=settings, redis=redis_client)
+    sys_settings = SystemSettingsService(settings=settings, audit=audit, redis=redis_client)
+    admin_users = AdminUserService(audit=audit)
+    return AdminAnalyticsController(
+        session=session,
+        analytics=analytics,
+        audit=audit,
+        system_settings=sys_settings,
+        admin_users=admin_users,
+        realtime=realtime,
+    )
+
+
 def verify_csrf(request: Request) -> None:
     """Enforce Origin/Sec-Fetch-Site and double-submit CSRF token on cookie endpoints."""
     settings: Settings = request.app.state.settings
@@ -726,7 +754,16 @@ def require(
         actor = await access_svc.resolve_actor_context(
             session, user=current_user, workspace_id=ws_id
         )
-        decision = authorize(actor, permission, ResourceContext(workspace_id=ws_id))
+        is_sub_content = permission in (
+            Permission.DOCUMENT_READ,
+            Permission.ANALYSIS_READ,
+            Permission.SIMILARITY_READ,
+        )
+        decision = authorize(
+            actor,
+            permission,
+            ResourceContext(workspace_id=ws_id, is_submission_content=is_sub_content),
+        )
         api_key_perms: frozenset[Permission] | None = getattr(
             request.state, "api_key_permissions", None
         )
@@ -737,6 +774,28 @@ def require(
                 message="API key không có đủ phạm vi quyền (scope) cho thao tác này.",
                 message_key="API_KEY_SCOPE_INSUFFICIENT",
             )
+        if decision.audit_required:
+            settings: Settings = request.app.state.settings
+            audit_svc = AuditService(ip_hash_salt=settings.require_jwt_secret())
+            ctx = get_request_context(request)
+            await audit_svc.record(
+                session,
+                AuditEventCreate(
+                    actor_user_id=current_user.id,
+                    workspace_id=ws_id,
+                    event_type=decision.audit_action or "admin.submission_content_read",
+                    resource_type="submission",
+                    outcome="success",
+                    request_id=ctx.request_id,
+                    ip_address=ctx.ip_address,
+                    metadata={
+                        "permission": permission.value,
+                        "path": request.url.path,
+                        "method": request.method,
+                    },
+                ),
+            )
+            await session.commit()
         return decision.scope
 
     _enforce_permission._required_permission = permission  # type: ignore[attr-defined]

@@ -14,6 +14,7 @@ from app.core.middleware import register_middlewares
 from app.core.rate_limit import AuthRateLimiter, create_redis_client
 from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
+from app.routes.admin_analytics import router as admin_analytics_router
 from app.routes.analyses import analyses_router, v2_analyses_router
 from app.routes.auth import account_router, auth_router
 from app.routes.campaigns import (
@@ -145,6 +146,7 @@ def create_app(
     application.include_router(references_router, prefix="/api/v1")
     application.include_router(reviews_router, prefix="/api/v1")
     application.include_router(sharing_export_router, prefix="/api/v1")
+    application.include_router(admin_analytics_router, prefix="/api/v1")
     return application
 
 

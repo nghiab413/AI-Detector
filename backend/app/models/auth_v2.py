@@ -91,13 +91,16 @@ class LoginEvent(Base):
 
 
 class SystemSetting(Base):
-    """Dynamic runtime feature flags (e.g., registration_enabled) persisted in PostgreSQL."""
+    """Dynamic runtime feature flags & operational limits persisted in PostgreSQL."""
 
     __tablename__ = "system_settings"
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value_json: Mapped[dict[str, object]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()

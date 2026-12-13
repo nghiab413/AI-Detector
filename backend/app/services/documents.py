@@ -641,16 +641,22 @@ class DocumentService:
         global_cap_mb = await self._settings_repo.get_max_upload_size_mb(
             session, default=self._settings.default_max_upload_size_mb
         )
+        global_max_files = await self._settings_repo.get_max_files_per_upload(session, default=10)
         max_bytes = (
             min(campaign.max_file_size_mb, global_cap_mb) * 1024 * 1024
             if campaign is not None
             else min(25, global_cap_mb) * 1024 * 1024
         )
-        if campaign is not None and len(items) > campaign.max_files_per_submission:
+        effective_max_files = (
+            min(campaign.max_files_per_submission, global_max_files)
+            if campaign is not None
+            else global_max_files
+        )
+        if len(items) > effective_max_files:
             raise AppError(
                 status_code=HTTPStatus.BAD_REQUEST,
                 code="CAMPAIGN_MAX_FILES_EXCEEDED",
-                message="Số lượng tệp vượt quá giới hạn mỗi lần nộp của đợt.",
+                message="Số lượng tệp vượt quá giới hạn mỗi lần nộp cho phép.",
                 message_key="CAMPAIGN_MAX_FILES_EXCEEDED",
             )
         for mime, size_bytes in items:
@@ -728,9 +734,18 @@ class DocumentService:
             items=[(f.content_type, f.size_bytes) for f in payload.files],
         )
 
+        banned_exts = set(await self._settings_repo.get_banned_extensions(session))
         slots: list[DocumentUploadSlotOut] = []
         for item in payload.files:
             clean_name = sanitize_filename(item.filename)
+            lower_name = clean_name.lower()
+            if any(lower_name.endswith(ext) for ext in banned_exts if ext):
+                raise AppError(
+                    status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+                    code="DOCUMENT_EXTENSION_BANNED",
+                    message="Phần mở rộng tệp nằm trong danh sách bị cấm bởi quản trị hệ thống.",
+                    message_key="DOCUMENT_EXTENSION_BANNED",
+                )
             title = item.title or clean_name
             object_key = f"workspaces/{ws.id}/users/{actor.id}/{uuid.uuid4()}"
             doc = await self._docs.add_document(

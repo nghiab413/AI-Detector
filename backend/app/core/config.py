@@ -175,6 +175,10 @@ class Settings(BaseSettings):
     webhook_connect_timeout_seconds: float = Field(default=3.0, gt=0.2, le=15.0)
     webhook_read_timeout_seconds: float = Field(default=10.0, gt=0.5, le=30.0)
 
+    # Admin, Analytics, Audit & Dynamic System Settings (Phase 13)
+    analytics_cache_ttl_seconds: int = Field(default=60, ge=5, le=600)
+    settings_cache_ttl_seconds: int = Field(default=300, ge=10, le=3600)
+
     # Chatbot SSE limits (04-api-spec & 06-security-spec)
     chat_session_rate_limit: int = Field(default=20, ge=1, le=1000)
     chat_session_window_seconds: int = Field(default=600, ge=1, le=86400)
