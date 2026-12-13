@@ -1,10 +1,11 @@
-"""Alembic migration 0014: Phase 13 immutable audit_logs trigger, hash-chain, system_settings & analytics indexes."""
+"""Alembic migration 0014: Phase 13 immutable audit trigger, hash-chain & settings."""
 
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision: str = "0014_phase13_admin_audit"
 down_revision: str | None = "0013_phase12_sharing_export_api"

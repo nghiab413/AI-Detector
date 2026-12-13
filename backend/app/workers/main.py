@@ -21,6 +21,7 @@ from app.services.storage import StorageService
 from app.workers.analysis_task import process_analysis_job
 from app.workers.appeal_task import process_appeal_attachment_validation
 from app.workers.avatar_task import process_avatar_image, process_workspace_cover_image
+from app.workers.cleanup_task import run_auth_and_webhook_cleanup
 from app.workers.document_task import (
     process_document_version_validation,
     run_scheduled_trash_purge,
@@ -345,6 +346,14 @@ async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
     logger.info("worker_started", role=settings.app_role)
 
 
+async def run_auth_webhook_cleanup_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+) -> dict[str, int]:
+    """Scheduled cron job purging expired auth tokens and old webhook deliveries."""
+    return await run_auth_and_webhook_cleanup(session_factory=ctx["session_factory"])
+
+
 async def shutdown(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
     """Dispose worker DB engine and Redis client cleanly."""
     queue_svc: JobQueueService | None = ctx.get("queue")
@@ -405,10 +414,12 @@ class DefaultWorkerSettings:
         generate_pdf_export_job,
         generate_tabular_export_job,
         deliver_webhook_job,
+        run_auth_webhook_cleanup_job,
     ]  # arq expects heterogeneous fns
     cron_jobs: ClassVar[list[Any]] = [
         cron(run_storage_cleanup, minute=15),
         cron(run_trash_purge_job, hour=2, minute=30),
+        cron(run_auth_webhook_cleanup_job, hour=3, minute=15),
         cron(recover_stale_jobs_job, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
         cron(run_notification_digest_job, hour=7, minute=0),
     ]  # arq CronJob list
