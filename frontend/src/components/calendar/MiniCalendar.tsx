@@ -81,7 +81,7 @@ export function MiniCalendar({
                     ? "border border-light-primary font-semibold text-light-primary dark:border-dark-primary dark:text-dark-primary"
                     : inMonth
                       ? "text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface"
-                      : "text-light-on-surface-variant/50 dark:text-dark-on-surface-variant/50"
+                      : "text-light-on-surface-variant dark:text-dark-on-surface-variant"
               }`}
             >
               {Number.parseInt(key.slice(8, 10), 10)}

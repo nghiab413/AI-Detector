@@ -19,7 +19,8 @@ const proxy = net.createServer((clientSocket) => {
 });
 
 proxy.listen(443, "127.0.0.1", () => {
-  const child = spawn("npx", ["playwright", "test"], {
+  const extraArgs = process.argv.slice(2);
+  const child = spawn("npx", ["playwright", "test", ...extraArgs], {
     stdio: "inherit",
     env: { ...process.env, E2E_BASE_URL: "https://localhost" },
   });
