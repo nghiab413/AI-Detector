@@ -12,6 +12,7 @@ import {
   CheckSquare,
   ClipboardPaste,
   Copy,
+  FileDown,
   FileText,
   FolderInput,
   FolderOpen,
@@ -43,6 +44,7 @@ import { useToast } from "../components/ToastProvider";
 import { useRealtime } from "../components/realtime/RealtimeContext";
 import { DocumentContextMenu } from "../components/documents/DocumentContextMenu";
 import { DocumentUploadQueueModal } from "../components/documents/DocumentUploadQueueModal";
+import { ExportReportModal } from "../components/sharing/ExportReportModal";
 import { DocumentVersionsDrawer } from "../components/documents/DocumentVersionsDrawer";
 import { FolderTreeSidebar } from "../components/documents/FolderTreeSidebar";
 import { ShortcutsHelpModal } from "../components/documents/ShortcutsHelpModal";
@@ -146,6 +148,8 @@ export function DocumentsPage(): ReactNode {
   const canManageFolders = Boolean(wsId && can("folder:manage", wsId));
   const canManageTags = Boolean(wsId && can("tag:manage", wsId));
   const canPurgeTrash = Boolean(wsId && can("document:purge", wsId));
+  const canExportTabular = Boolean(wsId && can("export:create", wsId));
+  const [exportTabularOpen, setExportTabularOpen] = useState(false);
   const isReviewerOrAdmin = Boolean(
     wsId && (can("review:read", wsId) || user?.system_role === "admin"),
   );
@@ -714,6 +718,16 @@ export function DocumentsPage(): ReactNode {
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>{t("actions.undo", { ns: "documents" })}</span>
+            </button>
+          )}
+          {canExportTabular && (
+            <button
+              type="button"
+              onClick={() => setExportTabularOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded border border-light-outline-variant bg-light-surface px-3 py-1.5 font-label text-label-md hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface"
+            >
+              <FileDown className="h-4 w-4" aria-hidden="true" />
+              <span>{t("exportModal.title", { ns: "developer" })}</span>
             </button>
           )}
           <button
@@ -1692,6 +1706,14 @@ export function DocumentsPage(): ReactNode {
             </div>
           </div>
         </div>
+      )}
+      {exportTabularOpen && wsId && (
+        <ExportReportModal
+          mode="tabular"
+          workspaceId={wsId}
+          campaignId={campaignFilter || null}
+          onClose={() => setExportTabularOpen(false)}
+        />
       )}
     </section>
   );

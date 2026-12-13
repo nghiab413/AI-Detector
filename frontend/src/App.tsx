@@ -69,6 +69,15 @@ const SettingsPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import("./pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })),
 );
+const DeveloperPage = lazy(() =>
+  import("./pages/DeveloperPage").then((m) => ({ default: m.DeveloperPage })),
+);
+const PublicReportPage = lazy(() =>
+  import("./pages/PublicReportPage").then((m) => ({ default: m.PublicReportPage })),
+);
+const VerifyReportPage = lazy(() =>
+  import("./pages/VerifyReportPage").then((m) => ({ default: m.VerifyReportPage })),
+);
 
 function RouteSkeleton(): ReactNode {
   const { t } = useTranslation("common");
@@ -121,6 +130,8 @@ export function AppRoutes(): ReactNode {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
+          <Route path="/r/:token" element={<PublicReportPage />} />
+          <Route path="/verify/:code" element={<VerifyReportPage />} />
           <Route path="/forbidden" element={<ForbiddenPage />} />
           <Route
             path="/dashboard"
@@ -238,7 +249,7 @@ export function AppRoutes(): ReactNode {
             element={
               <ProtectedRoute>
                 <RoleGate permission="api_key:manage" showForbiddenPage>
-                  <PhasePlaceholder titleKey="phases.developer" phaseHint="Phase 12" />
+                  <DeveloperPage />
                 </RoleGate>
               </ProtectedRoute>
             }

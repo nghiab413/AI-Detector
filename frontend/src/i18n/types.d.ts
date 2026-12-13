@@ -4,6 +4,7 @@ import type viCalendar from "./locales/vi/calendar.json";
 import type viCampaign from "./locales/vi/campaign.json";
 import type viCommon from "./locales/vi/common.json";
 import type viDashboard from "./locales/vi/dashboard.json";
+import type viDeveloper from "./locales/vi/developer.json";
 import type viDocuments from "./locales/vi/documents.json";
 import type viErrors from "./locales/vi/errors.json";
 import type viNotifications from "./locales/vi/notifications.json";
@@ -21,6 +22,7 @@ declare module "i18next" {
       profile: typeof viProfile;
       analysis: typeof viAnalysis;
       dashboard: typeof viDashboard;
+      developer: typeof viDeveloper;
       upload: typeof viUpload;
       errors: typeof viErrors;
       workspace: typeof viWorkspace;

@@ -10,8 +10,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckSquare,
+  FileDown,
   Info,
   RefreshCw,
+  Share2,
   Square,
   Trash2,
 } from "lucide-react";
@@ -29,6 +31,8 @@ import { RevisionAdvisorTab } from "../components/analysis/RevisionAdvisorTab";
 import { SimilarityTab } from "../components/analysis/SimilarityTab";
 import { VersionCompareTab } from "../components/analysis/VersionCompareTab";
 import { ReviewWorkspacePanel } from "../components/review/ReviewWorkspacePanel";
+import { ExportReportModal } from "../components/sharing/ExportReportModal";
+import { ShareLinkModal } from "../components/sharing/ShareLinkModal";
 import {
   formatAnalysisStatus,
   formatCategory,
@@ -106,6 +110,8 @@ export function AnalysisDetailPage(): ReactNode {
   const [pendingTextAnchor, setPendingTextAnchor] = useState<TextOffsetAnchor | null>(null);
   const [pendingImageAnchor, setPendingImageAnchor] = useState<ImageBboxAnchor | null>(null);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [exportPdfOpen, setExportPdfOpen] = useState(false);
 
   const singleAnalysisQuery = useQuery({
     queryKey: ["analysis", analysisId],
@@ -429,6 +435,26 @@ export function AnalysisDetailPage(): ReactNode {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {analysis.document_id && can("share:manage", analysis.workspace_id ?? undefined) && (
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("shareModal.title", { ns: "developer" })}</span>
+            </button>
+          )}
+          {analysis.document_id && can("export:create", analysis.workspace_id ?? undefined) && (
+            <button
+              type="button"
+              onClick={() => setExportPdfOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("exportModal.exportPdfButton", { ns: "developer" })}</span>
+            </button>
+          )}
           {canRerun && (
             <button
               type="button"
@@ -877,6 +903,22 @@ export function AnalysisDetailPage(): ReactNode {
             />
           </div>
         )}
+      {shareOpen && analysis.document_id && (
+        <ShareLinkModal
+          documentId={analysis.document_id}
+          documentVersionId={analysis.document_version_id}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {exportPdfOpen && analysis.document_id && (
+        <ExportReportModal
+          mode="pdf"
+          documentId={analysis.document_id}
+          documentVersionId={analysis.document_version_id}
+          onClose={() => setExportPdfOpen(false)}
+        />
+      )}
     </div>
   );
 }
