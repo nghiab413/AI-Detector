@@ -25,6 +25,7 @@ from app.workers.document_task import (
     process_document_version_validation,
     run_scheduled_trash_purge,
 )
+from app.workers.export_task import process_pdf_export, process_tabular_export
 from app.workers.reference_task import process_reference_index
 from app.workers.scan_task import (
     process_document_scan,
@@ -33,6 +34,7 @@ from app.workers.scan_task import (
 )
 from app.workers.similarity_task import process_similarity_check
 from app.workers.tasks import process_file_validation, run_scheduled_cleanup
+from app.workers.webhook_task import process_webhook_delivery
 
 logger = structlog.get_logger(__name__)
 
@@ -271,6 +273,54 @@ async def validate_appeal_attachment_job(
     )
 
 
+async def generate_pdf_export_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    export_id: str,
+    job_id: str,
+) -> str:
+    """arq task rendering Phase 12 PDF+QR verification report on `default` queue."""
+    return await process_pdf_export(
+        export_id=uuid.UUID(export_id),
+        job_id=uuid.UUID(job_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+        redis=ctx.get("redis"),
+    )
+
+
+async def generate_tabular_export_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    export_id: str,
+    job_id: str,
+) -> str:
+    """arq task building Phase 12 formula-safe CSV/XLSX summary on `default` queue."""
+    return await process_tabular_export(
+        export_id=uuid.UUID(export_id),
+        job_id=uuid.UUID(job_id),
+        session_factory=ctx["session_factory"],
+        storage=ctx["storage"],
+        settings=ctx["settings"],
+        redis=ctx.get("redis"),
+    )
+
+
+async def deliver_webhook_job(
+    # arq context dict holds heterogeneous runtime dependencies
+    ctx: dict[str, Any],
+    delivery_id: str,
+) -> str:
+    """arq task delivering Phase 12 SSRF-safe HMAC-signed webhook on `default` queue."""
+    return await process_webhook_delivery(
+        delivery_id=uuid.UUID(delivery_id),
+        session_factory=ctx["session_factory"],
+        settings=ctx["settings"],
+        queue=ctx.get("queue"),
+    )
+
+
 async def startup(ctx: dict[str, Any]) -> None:  # arq lifecycle hook signature
     """Initialize DB engine, Redis cache/budget, StorageService, and DeepSeek client."""
     settings = get_settings()
@@ -352,6 +402,9 @@ class DefaultWorkerSettings:
         run_notification_digest_job,
         send_email_job,
         validate_appeal_attachment_job,
+        generate_pdf_export_job,
+        generate_tabular_export_job,
+        deliver_webhook_job,
     ]  # arq expects heterogeneous fns
     cron_jobs: ClassVar[list[Any]] = [
         cron(run_storage_cleanup, minute=15),

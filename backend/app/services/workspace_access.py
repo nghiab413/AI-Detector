@@ -84,3 +84,9 @@ class WorkspaceAccessService:
     ) -> uuid.UUID | None:
         """Resolve active owning workspace ID for a review note ID prior to RBAC checks."""
         return await self._access.resolve_note_workspace_id(session, note_id=note_id)
+
+    async def resolve_export_workspace_id(
+        self, session: AsyncSession, *, export_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for an export artifact ID prior to RBAC checks."""
+        return await self._access.resolve_export_workspace_id(session, export_id=export_id)

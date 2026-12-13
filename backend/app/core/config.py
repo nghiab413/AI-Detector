@@ -1,5 +1,8 @@
 """Application configuration with strict secret validation."""
 
+import base64
+import hashlib
+import hmac
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -155,6 +158,22 @@ class Settings(BaseSettings):
     appeal_max_attachments: int = Field(default=5, ge=1, le=10)
     appeal_attachment_max_bytes: int = Field(default=20_971_520, ge=1024, le=52_428_800)
     review_bulk_max_items: int = Field(default=50, ge=1, le=200)
+
+    # Sharing, Exports, API Keys & Webhooks (Phase 12)
+    pdf_qr_hmac_secret: SecretStr | None = None
+    webhook_secret_key: SecretStr | None = None
+    share_link_max_ttl_days: int = Field(default=90, ge=1, le=365)
+    share_link_max_views: int = Field(default=1000, ge=1, le=10000)
+    share_password_rate_limit: int = Field(default=5, ge=1, le=100)
+    share_password_window_seconds: int = Field(default=900, ge=60, le=86400)
+    export_ttl_hours: int = Field(default=24, ge=1, le=168)
+    export_max_rows: int = Field(default=10_000, ge=100, le=50_000)
+    api_key_max_ttl_days: int = Field(default=365, ge=1, le=730)
+    api_key_rate_limit_per_minute: int = Field(default=120, ge=10, le=1000)
+    webhook_max_per_workspace: int = Field(default=20, ge=1, le=100)
+    webhook_max_attempts: int = Field(default=5, ge=1, le=10)
+    webhook_connect_timeout_seconds: float = Field(default=3.0, gt=0.2, le=15.0)
+    webhook_read_timeout_seconds: float = Field(default=10.0, gt=0.5, le=30.0)
 
     # Chatbot SSE limits (04-api-spec & 06-security-spec)
     chat_session_rate_limit: int = Field(default=20, ge=1, le=1000)
@@ -317,6 +336,30 @@ class Settings(BaseSettings):
             raise RuntimeError("jwt_secret is not configured for this process")
         return self.jwt_secret.get_secret_value()
 
+    def effective_pdf_qr_hmac_secret(self) -> str:
+        """Return PDF QR HMAC secret (explicit in prod; deterministic dev/test derivation)."""
+        if self.pdf_qr_hmac_secret is not None:
+            raw = self.pdf_qr_hmac_secret.get_secret_value().strip()
+            if raw:
+                return raw
+        if self.app_env == "prod":
+            raise RuntimeError("pdf_qr_hmac_secret is required in production")
+        base = self.db_password.get_secret_value().encode("utf-8")
+        return hmac.new(base, b"aidetector:pdf_qr_hmac:v2", hashlib.sha256).hexdigest()
+
+    def effective_webhook_fernet_key(self) -> bytes:
+        """Return 32-byte urlsafe-base64 Fernet key for encrypting webhook signing secrets."""
+        if self.webhook_secret_key is not None:
+            raw = self.webhook_secret_key.get_secret_value().strip()
+            if raw:
+                digest = hashlib.sha256(raw.encode("utf-8")).digest()
+                return base64.urlsafe_b64encode(digest)
+        if self.app_env == "prod":
+            raise RuntimeError("webhook_secret_key is required in production")
+        base = self.db_password.get_secret_value().encode("utf-8")
+        digest = hmac.new(base, b"aidetector:webhook_secret:v2", hashlib.sha256).digest()
+        return base64.urlsafe_b64encode(digest)
+
     def build_database_url(self, *, database_override: str | None = None) -> str:
         """Assemble asyncpg SQLAlchemy DSN without storing raw credentials on self."""
         user = quote_plus(self.postgres_user)
@@ -350,6 +393,10 @@ class Settings(BaseSettings):
             raw = self.oauth_facebook_app_secret.get_secret_value().strip()
             if "unconfigured" not in raw.lower():
                 values.append(raw)
+        if self.pdf_qr_hmac_secret is not None:
+            values.append(self.pdf_qr_hmac_secret.get_secret_value())
+        if self.webhook_secret_key is not None:
+            values.append(self.webhook_secret_key.get_secret_value())
         return tuple(values)
 
 

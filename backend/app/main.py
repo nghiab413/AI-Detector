@@ -31,6 +31,7 @@ from app.routes.notifications import me_notifications_router, notifications_rout
 from app.routes.oauth import oauth_auth_router, oauth_me_router
 from app.routes.profile import me_router
 from app.routes.reviews import reviews_router
+from app.routes.sharing_export import router as sharing_export_router
 from app.routes.similarity import references_router, similarity_router
 from app.routes.workspaces import invites_router, workspaces_router
 from app.services.chat import ConcurrentStreamLimiter
@@ -143,6 +144,7 @@ def create_app(
     application.include_router(similarity_router, prefix="/api/v1")
     application.include_router(references_router, prefix="/api/v1")
     application.include_router(reviews_router, prefix="/api/v1")
+    application.include_router(sharing_export_router, prefix="/api/v1")
     return application
 
 

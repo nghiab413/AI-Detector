@@ -23,6 +23,14 @@ from app.models.review import (
     ReviewNoteRevision,
     ReviewNoteTemplate,
 )
+from app.models.sharing_export_api import (
+    ApiKey,
+    ExportArtifact,
+    ShareLink,
+    ShareLinkView,
+    Webhook,
+    WebhookDelivery,
+)
 from app.models.similarity import (
     DocumentFingerprint,
     ReferenceDocument,
@@ -35,6 +43,7 @@ from app.models.workspace import Workspace, WorkspaceInvite, WorkspaceMember
 __all__ = [
     "Analysis",
     "AnalysisSignal",
+    "ApiKey",
     "Appeal",
     "AppealAttachment",
     "AuditLog",
@@ -46,6 +55,7 @@ __all__ = [
     "DocumentTag",
     "DocumentVersion",
     "EmailVerificationToken",
+    "ExportArtifact",
     "FileRecord",
     "Folder",
     "Job",
@@ -60,11 +70,15 @@ __all__ = [
     "ReviewNoteRevision",
     "ReviewNoteTemplate",
     "RevisionSuggestion",
+    "ShareLink",
+    "ShareLinkView",
     "SimilarityMatch",
     "SimilarityResult",
     "SystemSetting",
     "Tag",
     "User",
+    "Webhook",
+    "WebhookDelivery",
     "Workspace",
     "WorkspaceInvite",
     "WorkspaceMember",

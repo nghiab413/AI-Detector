@@ -37,6 +37,7 @@ from app.schemas.review import (
 )
 from app.services.appeals import AppealService
 from app.services.auth import RequestContext
+from app.services.developer import DeveloperService
 from app.services.notifications import NotificationService
 from app.services.queue import JobQueueService, QueueName
 from app.services.realtime import RealtimePublisher
@@ -57,6 +58,7 @@ class ReviewController:
         notifications: NotificationService,
         realtime: RealtimePublisher | None = None,
         queue: JobQueueService | None = None,
+        developer: DeveloperService | None = None,
     ) -> None:
         self._session = session
         self._reviews = reviews
@@ -64,6 +66,37 @@ class ReviewController:
         self._notifications = notifications
         self._realtime = realtime
         self._queue = queue
+        self._developer = developer
+
+    async def _stage_webhooks(
+        self,
+        *,
+        workspace_id: uuid.UUID | None,
+        event_type: str,
+        payload: dict[str, object],
+    ) -> list[uuid.UUID]:
+        if self._developer is None or workspace_id is None:
+            return []
+        return await self._developer.stage_workspace_event_deliveries(
+            self._session,
+            workspace_id=workspace_id,
+            event_type=event_type,
+            data=payload,
+        )
+
+    async def _enqueue_webhooks(self, delivery_ids: list[uuid.UUID]) -> None:
+        if self._queue is None:
+            return
+        for delivery_id in delivery_ids:
+            try:
+                await self._queue.enqueue(
+                    "deliver_webhook_job",
+                    str(delivery_id),
+                    queue="default",
+                    job_id=f"whdel:{delivery_id}",
+                )
+            except Exception:
+                logger.warning("review_webhook_enqueue_failed", delivery_id=str(delivery_id))
 
     async def _dispatch_after_commit(self, effects: ReviewPostCommitEffects) -> None:
         for plan in effects.notifications:
@@ -216,8 +249,19 @@ class ReviewController:
         review_out, effects = await self._reviews.decide_review(
             self._session, scope=scope, document_id=document_id, payload=payload, ctx=ctx
         )
+        wh_tasks = await self._stage_webhooks(
+            workspace_id=scope.workspace_id,
+            event_type="review.decided",
+            payload={
+                "review_id": str(review_out.id),
+                "document_id": str(document_id),
+                "decision": review_out.decision,
+                "reviewer_id": str(review_out.reviewer_id),
+            },
+        )
         await self._session.commit()
         await self._dispatch_after_commit(effects)
+        await self._enqueue_webhooks(wh_tasks)
         return review_out
 
     async def list_notes(
@@ -313,8 +357,19 @@ class ReviewController:
         appeal_out, effects = await self._appeals.create_appeal(
             self._session, scope=scope, document_id=document_id, payload=payload, ctx=ctx
         )
+        wh_tasks = await self._stage_webhooks(
+            workspace_id=scope.workspace_id,
+            event_type="appeal.created",
+            payload={
+                "appeal_id": str(appeal_out.id),
+                "document_id": str(document_id),
+                "author_id": str(appeal_out.author_id),
+                "status": appeal_out.status,
+            },
+        )
         await self._session.commit()
         await self._dispatch_after_commit(effects)
+        await self._enqueue_webhooks(wh_tasks)
         return appeal_out
 
     async def presign_appeal_attachment(
@@ -370,8 +425,19 @@ class ReviewController:
         appeal_out, effects = await self._appeals.resolve_appeal(
             self._session, scope=scope, appeal_id=appeal_id, payload=payload, ctx=ctx
         )
+        wh_tasks = await self._stage_webhooks(
+            workspace_id=scope.workspace_id,
+            event_type="appeal.resolved",
+            payload={
+                "appeal_id": str(appeal_out.id),
+                "document_id": str(appeal_out.document_id),
+                "status": appeal_out.status,
+                "resolved_by": str(appeal_out.resolved_by) if appeal_out.resolved_by else None,
+            },
+        )
         await self._session.commit()
         await self._dispatch_after_commit(effects)
+        await self._enqueue_webhooks(wh_tasks)
         return appeal_out
 
     async def admin_override_submission(

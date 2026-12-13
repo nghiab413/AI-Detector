@@ -10,6 +10,7 @@ from app.core.policy import AccessScope, WorkspaceRole
 from app.models.campaign import Campaign
 from app.models.document import Document
 from app.models.review import Appeal, ReviewNote
+from app.models.sharing_export_api import ExportArtifact
 from app.models.workspace import Workspace, WorkspaceMember
 from app.repositories.base import ScopedRepository
 from app.schemas.user import WorkspaceMembershipSummary
@@ -137,6 +138,23 @@ class WorkspaceAccessRepository(ScopedRepository):
             .where(
                 ReviewNote.id == note_id,
                 Document.deleted_at.is_(None),
+                Workspace.archived_at.is_(None),
+            )
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    async def resolve_export_workspace_id(
+        self,
+        session: AsyncSession,
+        *,
+        export_id: uuid.UUID,
+    ) -> uuid.UUID | None:
+        """Resolve active non-archived workspace ID owning `export_id` for fail-closed RBAC."""
+        stmt = (
+            select(ExportArtifact.workspace_id)
+            .join(Workspace, Workspace.id == ExportArtifact.workspace_id)
+            .where(
+                ExportArtifact.id == export_id,
                 Workspace.archived_at.is_(None),
             )
         )

@@ -27,6 +27,7 @@ from app.controllers.notification_controller import NotificationController
 from app.controllers.oauth_controller import OAuthController
 from app.controllers.profile_controller import ProfileController
 from app.controllers.review_controller import ReviewController
+from app.controllers.sharing_export_controller import SharingExportController
 from app.controllers.similarity_controller import ReferenceController, SimilarityController
 from app.controllers.workspace_controller import WorkspaceController
 from app.core.config import Settings
@@ -54,7 +55,9 @@ from app.services.auth import AuthService, RequestContext
 from app.services.campaigns import CampaignService
 from app.services.chat import ChatService, ConcurrentStreamLimiter
 from app.services.deepseek import DeepSeekClient, TokenBudgetTracker
+from app.services.developer import API_KEY_PREFIX_TAG, DeveloperService
 from app.services.documents import DocumentService
+from app.services.exports import ExportService
 from app.services.files import FileService
 from app.services.jobs import JobService
 from app.services.notifications import NotificationService
@@ -65,6 +68,7 @@ from app.services.queue import JobQueueService
 from app.services.realtime import RealtimePublisher, SseConnectionLimiter
 from app.services.references import ReferenceService
 from app.services.reviews import ReviewService
+from app.services.share_links import ShareLinkService
 from app.services.similarity import SimilarityService
 from app.services.storage import StorageService
 from app.services.workspace_access import WorkspaceAccessService
@@ -93,6 +97,7 @@ __all__ = [
     "get_reference_controller",
     "get_request_context",
     "get_review_controller",
+    "get_sharing_export_controller",
     "get_similarity_controller",
     "get_workspace_controller",
     "require",
@@ -447,6 +452,7 @@ def get_review_controller(
         notifications=notifications,
         realtime=realtime,
         queue=queue,
+        developer=_build_developer_service(request),
     )
 
 
@@ -462,6 +468,51 @@ def get_health_controller(request: Request) -> HealthController:
     """Assemble HealthController from app state."""
     settings: Settings | None = getattr(request.app.state, "settings", None)
     return HealthController(settings=settings)
+
+
+def _build_developer_service(request: Request) -> DeveloperService:
+    settings: Settings = request.app.state.settings
+    redis_client: Redis | None = getattr(request.app.state, "redis", None)
+    dns_resolver = getattr(request.app.state, "webhook_dns_resolver", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    return DeveloperService(
+        settings=settings,
+        audit=audit,
+        redis=redis_client,
+        dns_resolver=dns_resolver,
+    )
+
+
+def get_sharing_export_controller(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> SharingExportController:
+    """Assemble SharingExportController for Phase 12 sharing, export, API keys & webhooks."""
+    settings: Settings = request.app.state.settings
+    passwords: PasswordService = request.app.state.password_service
+    storage: StorageService = request.app.state.storage_service
+    redis_client: Redis | None = getattr(request.app.state, "redis", None)
+    queue: JobQueueService | None = getattr(request.app.state, "job_queue_service", None)
+    audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+    share_links = ShareLinkService(
+        settings=settings,
+        passwords=passwords,
+        audit=audit,
+        redis=redis_client,
+    )
+    exports = ExportService(
+        settings=settings,
+        storage=storage,
+        audit=audit,
+    )
+    developer = _build_developer_service(request)
+    return SharingExportController(
+        session=session,
+        share_links=share_links,
+        exports=exports,
+        developer=developer,
+        queue=queue,
+    )
 
 
 def verify_csrf(request: Request) -> None:
@@ -498,30 +549,43 @@ async def get_current_user(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> User:
-    """Authenticate Bearer JWT and load active user strictly via AuthService."""
+    """Authenticate Bearer JWT or Personal API Key (`ak_...`) and load active user."""
     auth_header = request.headers.get("Authorization", "")
     scheme, _, token = auth_header.partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
+    raw_token = token.strip()
+    if scheme.lower() != "bearer" or not raw_token:
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="AUTH_TOKEN_INVALID",
             message="Thiếu hoặc sai thông tin xác thực.",
         )
 
-    token_service: TokenService = request.app.state.token_service
-    try:
-        claims = token_service.verify_access_token(token.strip())
-    except ValueError as exc:
-        code = "AUTH_TOKEN_EXPIRED" if str(exc) == "TOKEN_EXPIRED" else "AUTH_TOKEN_INVALID"
-        raise AppError(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            code=code,
-            message="Token xác thực không hợp lệ hoặc đã hết hạn.",
-        ) from exc
+    if raw_token.startswith(API_KEY_PREFIX_TAG):
+        dev_service = _build_developer_service(request)
+        auth_key = await dev_service.authenticate_api_key(session, raw_key=raw_token)
+        await session.commit()
+        user = auth_key.user
+        request.state.api_key_permissions = auth_key.allowed_permissions
+        request.state.api_key_id = auth_key.api_key_id
+        request.state.token_expires_at = None
+    else:
+        token_service: TokenService = request.app.state.token_service
+        try:
+            claims = token_service.verify_access_token(raw_token)
+        except ValueError as exc:
+            code = "AUTH_TOKEN_EXPIRED" if str(exc) == "TOKEN_EXPIRED" else "AUTH_TOKEN_INVALID"
+            raise AppError(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                code=code,
+                message="Token xác thực không hợp lệ hoặc đã hết hạn.",
+            ) from exc
 
-    auth_service = _build_auth_service(request)
-    user = await auth_service.get_active_user(session, user_id=claims.user_id)
-    request.state.token_expires_at = claims.expires_at
+        auth_service = _build_auth_service(request)
+        user = await auth_service.get_active_user(session, user_id=claims.user_id)
+        request.state.api_key_permissions = None
+        request.state.api_key_id = None
+        request.state.token_expires_at = claims.expires_at
+
     if not request.headers.get("Accept-Language"):
         resolved = normalize_locale(user.locale)
         request.state.locale = resolved
@@ -544,6 +608,7 @@ def require(
     document_id_param: str | None = None,
     appeal_id_param: str | None = None,
     note_id_param: str | None = None,
+    export_id_param: str | None = None,
 ) -> Callable[..., Awaitable[AccessScope]]:
     """Build a FastAPI RBAC dependency enforcing `permission` (deny-by-default)."""
 
@@ -640,10 +705,38 @@ def require(
                     message="Không tìm thấy tài nguyên.",
                 )
 
+        if ws_id is None and export_id_param is not None:
+            raw_eid = request.path_params.get(export_id_param)
+            try:
+                eid = uuid.UUID(str(raw_eid))
+            except (TypeError, ValueError) as exc:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                ) from exc
+            ws_id = await access_svc.resolve_export_workspace_id(session, export_id=eid)
+            if ws_id is None:
+                raise AppError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    code="RESOURCE_NOT_FOUND",
+                    message="Không tìm thấy tài nguyên.",
+                )
+
         actor = await access_svc.resolve_actor_context(
             session, user=current_user, workspace_id=ws_id
         )
         decision = authorize(actor, permission, ResourceContext(workspace_id=ws_id))
+        api_key_perms: frozenset[Permission] | None = getattr(
+            request.state, "api_key_permissions", None
+        )
+        if api_key_perms is not None and permission not in api_key_perms:
+            raise AppError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="API_KEY_SCOPE_INSUFFICIENT",
+                message="API key không có đủ phạm vi quyền (scope) cho thao tác này.",
+                message_key="API_KEY_SCOPE_INSUFFICIENT",
+            )
         return decision.scope
 
     _enforce_permission._required_permission = permission  # type: ignore[attr-defined]

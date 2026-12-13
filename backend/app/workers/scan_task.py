@@ -26,6 +26,7 @@ from app.schemas.file import FileCategory
 from app.services.analysis_cache import AnalysisCache
 from app.services.audit import AuditService
 from app.services.deepseek import DeepSeekBudgetExceededError, DeepSeekClient
+from app.services.developer import DeveloperService
 from app.services.document_scoring import DocumentScoringReport
 from app.services.jobs import JobService, StagedDispatch
 from app.services.mailer import MailerService
@@ -458,6 +459,23 @@ async def process_document_scan(
                 "ai_probability": round(outcome.ai_probability, 2),
                 "verdict_level": outcome.verdict_level,
             }
+            dev_audit = AuditService(ip_hash_salt=settings.require_jwt_secret())
+            dev_svc = DeveloperService(settings=settings, audit=dev_audit, redis=redis)
+            webhook_delivery_ids: list[uuid.UUID] = await dev_svc.stage_workspace_event_deliveries(
+                session,
+                workspace_id=doc.workspace_id,
+                event_type="analysis.completed",
+                data=analysis_payload,
+            )
+            if is_flagged:
+                webhook_delivery_ids.extend(
+                    await dev_svc.stage_workspace_event_deliveries(
+                        session,
+                        workspace_id=doc.workspace_id,
+                        event_type="submission.flagged",
+                        data=doc_payload,
+                    )
+                )
             await session.commit()
 
         await advance_job_progress(
@@ -475,6 +493,14 @@ async def process_document_scan(
             result_json=doc_payload,
         )
         await job_svc.dispatch_ticket(sim_ticket)
+        if queue is not None:
+            for delivery_id in webhook_delivery_ids:
+                await queue.enqueue(
+                    "deliver_webhook_job",
+                    str(delivery_id),
+                    queue="default",
+                    job_id=f"whdel:{delivery_id}",
+                )
         for plan in plans:
             await notif_svc.emit_post_commit(plan)
         if publisher is not None:
