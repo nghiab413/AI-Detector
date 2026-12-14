@@ -169,6 +169,8 @@ function makeCampaign(): CampaignOut {
     similarity_exclude_quotes: false,
     similarity_exclude_references: false,
     similarity_author_visible: true,
+    require_ai_disclosure: false,
+    blind_grading: false,
     appeal_window_days: 7,
     color: "indigo",
     version: 1,

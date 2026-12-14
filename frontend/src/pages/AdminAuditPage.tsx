@@ -1,31 +1,72 @@
 /** Stitch S14 Immutable Audit Log Viewer (`/admin/audit`): Filters, Before/After Diff & Hash-Chain Verify. */
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Download, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Download, ShieldAlert, ShieldCheck } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchAdminAuditLogs, verifyAdminAuditChain } from "../lib/adminApi";
+import {
+  downloadAdminAuditLogsCsv,
+  fetchAdminAuditLogs,
+  verifyAdminAuditChain,
+} from "../lib/adminApi";
+import { ApiError } from "../lib/apiClient";
+
+const PAGE_SIZE = 50;
 
 export function AdminAuditPage(): ReactNode {
-  const { t } = useTranslation("admin");
+  const { t } = useTranslation(["admin", "common", "errors"]);
 
   const [eventFilter, setEventFilter] = useState("");
   const [outcomeFilter, setOutcomeFilter] = useState("");
+  const [page, setPage] = useState(0);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const logsQuery = useQuery({
-    queryKey: ["admin-audit-logs", eventFilter, outcomeFilter],
+    queryKey: ["admin-audit-logs", eventFilter, outcomeFilter, page],
     queryFn: () =>
       fetchAdminAuditLogs({
         event_type: eventFilter.trim() || undefined,
         outcome: outcomeFilter || undefined,
-        limit: 50,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
       }),
   });
 
   const verifyMut = useMutation({
     mutationFn: verifyAdminAuditChain,
+    onMutate: () => setActionError(null),
+    onError: (err: unknown) => {
+      setActionError(err instanceof ApiError ? err.message : t("unknown", { ns: "errors" }));
+    },
   });
+
+  const handleExportCsv = async (): Promise<void> => {
+    setExportingCsv(true);
+    setActionError(null);
+    try {
+      const blob = await downloadAdminAuditLogsCsv({
+        event_type: eventFilter.trim() || undefined,
+        outcome: outcomeFilter || undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "aidetector-audit-logs.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setActionError(err instanceof ApiError ? err.message : t("unknown", { ns: "errors" }));
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  const total = logsQuery.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <section className="mx-auto max-w-6xl space-y-6">
@@ -47,15 +88,29 @@ export function AdminAuditPage(): ReactNode {
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             {t("audit.verifyChain")}
           </button>
-          <a
-            href="/api/v1/admin/audit-logs/export"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          <button
+            type="button"
+            disabled={exportingCsv}
+            onClick={() => void handleExportCsv()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             {t("audit.exportCsv")}
-          </a>
+          </button>
         </div>
       </header>
+
+      {(actionError || logsQuery.isError) && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          {actionError ??
+            (logsQuery.error instanceof ApiError
+              ? logsQuery.error.message
+              : t("unknown", { ns: "errors" }))}
+        </div>
+      )}
 
       {verifyMut.data && (
         <div
@@ -85,13 +140,19 @@ export function AdminAuditPage(): ReactNode {
           aria-label={t("audit.filterEvent")}
           placeholder={t("audit.filterEvent")}
           value={eventFilter}
-          onChange={(e) => setEventFilter(e.target.value)}
+          onChange={(e) => {
+            setEventFilter(e.target.value);
+            setPage(0);
+          }}
           className="min-w-64 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
         />
         <select
           aria-label={t("audit.outcomeCol")}
           value={outcomeFilter}
-          onChange={(e) => setOutcomeFilter(e.target.value)}
+          onChange={(e) => {
+            setOutcomeFilter(e.target.value);
+            setPage(0);
+          }}
           className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
         >
           <option value="">{t("audit.outcomeAll")}</option>
@@ -102,7 +163,12 @@ export function AdminAuditPage(): ReactNode {
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {!logsQuery.data?.items.length ? (
+        {logsQuery.isLoading ? (
+          <div role="status" className="space-y-2 p-4">
+            <div className="h-8 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+            <div className="h-8 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          </div>
+        ) : !logsQuery.data?.items.length ? (
           <p className="p-6 text-sm text-slate-500 dark:text-slate-400">{t("audit.empty")}</p>
         ) : (
           <table className="w-full text-left text-xs">
@@ -159,6 +225,34 @@ export function AdminAuditPage(): ReactNode {
           </table>
         )}
       </div>
+
+      {total > PAGE_SIZE && (
+        <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+          <span className="tabular-nums">
+            {page + 1} / {totalPages} ({total})
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold disabled:opacity-40 dark:border-slate-700"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("actions.prev", { ns: "common" })}
+            </button>
+            <button
+              type="button"
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold disabled:opacity-40 dark:border-slate-700"
+            >
+              {t("actions.next", { ns: "common" })}
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Save } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { translateErrorCode } from "../i18n/vi";
 import { fetchSystemSettings, updateSystemSetting } from "../lib/adminApi";
+import { ApiError } from "../lib/apiClient";
 import type { SystemSettingItemOut } from "../schemas/admin";
 
 const DANGEROUS_KEYS = new Set([
@@ -21,12 +23,13 @@ const CATEGORIES = [
 ] as const;
 
 export function AdminSettingsPage(): ReactNode {
-  const { t } = useTranslation("admin");
+  const { t } = useTranslation(["admin", "errors"]);
   const qc = useQueryClient();
 
   const [drafts, setDrafts] = useState<Record<string, unknown>>({});
   const [confirmItem, setConfirmItem] = useState<{ key: string; value: unknown } | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const settingsQuery = useQuery({
     queryKey: ["admin-system-settings"],
@@ -38,9 +41,18 @@ export function AdminSettingsPage(): ReactNode {
       updateSystemSetting(key, value),
     onSuccess: (updated) => {
       setConfirmItem(null);
+      setErrorMsg(null);
       setSavedNotice(updated.key);
       void qc.invalidateQueries({ queryKey: ["admin-system-settings"] });
       window.setTimeout(() => setSavedNotice(null), 2500);
+    },
+    onError: (err: unknown) => {
+      setConfirmItem(null);
+      setErrorMsg(
+        err instanceof ApiError
+          ? translateErrorCode(err.code, err.message)
+          : t("unknown", { ns: "errors" }),
+      );
     },
   });
 
@@ -81,6 +93,18 @@ export function AdminSettingsPage(): ReactNode {
           {t("settings.subtitle", { max: settingsQuery.data?.nginx_max_body_mb ?? 50 })}
         </p>
       </header>
+
+      {(errorMsg || settingsQuery.isError) && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          {errorMsg ??
+            (settingsQuery.error instanceof ApiError
+              ? settingsQuery.error.message
+              : t("unknown", { ns: "errors" }))}
+        </div>
+      )}
 
       {savedNotice && (
         <div

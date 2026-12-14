@@ -1,6 +1,8 @@
 /** Typed API client for Phase 13 Analytics, Immutable Audit Logs, Dynamic Settings & Admin Users. */
 
-import { apiRequest } from "./apiClient";
+import { ApiError, apiRequest, silentRefresh } from "./apiClient";
+import { getAccessToken } from "./authStore";
+import { getActiveLocale } from "../i18n";
 import {
   type AdminForceLogoutResponse,
   AdminForceLogoutResponseSchema,
@@ -94,6 +96,37 @@ export async function verifyAdminAuditChain(): Promise<AuditChainVerifyResponse>
     { method: "GET" },
     AuditChainVerifyResponseSchema,
   );
+}
+
+export async function downloadAdminAuditLogsCsv(params?: {
+  workspace_id?: string;
+  event_type?: string;
+  outcome?: string;
+}): Promise<Blob> {
+  const url = `/api/v1/admin/audit-logs/export${buildQuery(params ?? {})}`;
+  const doFetch = (): Promise<Response> => {
+    const headers: Record<string, string> = { "Accept-Language": getActiveLocale() };
+    const token = getAccessToken();
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    return fetch(url, { method: "GET", credentials: "include", headers });
+  };
+  let response = await doFetch();
+  if (response.status === 401) {
+    const refreshed = await silentRefresh();
+    if (refreshed) {
+      response = await doFetch();
+    }
+  }
+  if (!response.ok) {
+    throw new ApiError({
+      status: response.status,
+      code: "EXPORT_FAILED",
+      message: `Export failed (${response.status})`,
+    });
+  }
+  return response.blob();
 }
 
 // ── Dynamic System Settings ─────────────────────────────────────────────────

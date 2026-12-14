@@ -5,7 +5,8 @@ import { BarChart3, Database, ShieldAlert, TrendingUp } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchAdminOverviewAnalytics, fetchWorkspaceAnalytics } from "../lib/adminApi";
-import { listWorkspaces } from "../lib/apiClient";
+import { ApiError, listWorkspaces } from "../lib/apiClient";
+import { useCan } from "../lib/permissions";
 import { useAuth } from "../lib/useAuth";
 
 function formatBytes(bytes: number): string {
@@ -27,12 +28,13 @@ function heightClassForRatio(ratio: number): string {
 }
 
 export function AnalyticsPage(): ReactNode {
-  const { t } = useTranslation("admin");
+  const { t } = useTranslation(["admin", "errors"]);
   const { user } = useAuth();
+  const { activeWorkspaceId } = useCan();
   const isAdmin = user?.system_role === "admin";
 
   const [scope, setScope] = useState<"workspace" | "system">(isAdmin ? "system" : "workspace");
-  const [selectedWsId, setSelectedWsId] = useState("");
+  const [selectedWsId, setSelectedWsId] = useState(activeWorkspaceId ?? "");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -42,11 +44,15 @@ export function AnalyticsPage(): ReactNode {
   });
 
   useEffect(() => {
+    if (activeWorkspaceId) {
+      setSelectedWsId(activeWorkspaceId);
+      return;
+    }
     const first = workspacesQuery.data?.items[0];
     if (!selectedWsId && first) {
       setSelectedWsId(first.id);
     }
-  }, [workspacesQuery.data, selectedWsId]);
+  }, [activeWorkspaceId, workspacesQuery.data, selectedWsId]);
 
   const wsQuery = useQuery({
     queryKey: ["analytics-workspace", selectedWsId, dateFrom, dateTo],
@@ -68,7 +74,8 @@ export function AnalyticsPage(): ReactNode {
     enabled: scope === "system" && isAdmin,
   });
 
-  const activeData = scope === "system" ? adminQuery.data : wsQuery.data;
+  const activeQuery = scope === "system" ? adminQuery : wsQuery;
+  const activeData = activeQuery.data;
   const daily = activeData?.daily_series ?? [];
   const maxDayTotal = Math.max(1, ...daily.map((d) => d.total));
   const cls = activeData?.ai_classification;
@@ -169,6 +176,28 @@ export function AnalyticsPage(): ReactNode {
           />
         </div>
       </div>
+
+      {activeQuery.isError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          {activeQuery.error instanceof ApiError
+            ? activeQuery.error.message
+            : t("unknown", { ns: "errors" })}
+        </div>
+      )}
+
+      {activeQuery.isLoading && (
+        <div role="status" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60"
+            />
+          ))}
+        </div>
+      )}
 
       {activeData && cls && (
         <>

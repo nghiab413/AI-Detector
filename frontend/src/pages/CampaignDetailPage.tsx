@@ -59,7 +59,7 @@ export function CampaignDetailPage(): ReactNode {
 
   const packPollQuery = useQuery({
     queryKey: ["export-artifact", activePackExport?.id],
-    queryFn: () => getExportStatus(activePackExport!.id),
+    queryFn: () => getExportStatus(activePackExport?.id ?? ""),
     enabled: Boolean(
       activePackExport &&
         (activePackExport.status === "queued" || activePackExport.status === "running"),
