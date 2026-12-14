@@ -9,11 +9,13 @@ import { bootstrapAuthSession } from "./lib/apiClient";
 import { ThemeProvider } from "./lib/theme";
 import { useAuth } from "./lib/useAuth";
 import { AnalysisDetailPage } from "./pages/AnalysisDetailPage";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { ComparisonPage } from "./pages/ComparisonPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { UploadPage } from "./pages/UploadPage";
+import { MultiUploadPage } from "./pages/MultiUploadPage";
 
 function HomeRedirect(): ReactNode {
   const { isAuthenticated, initialized } = useAuth();
@@ -67,7 +69,7 @@ export function AppRoutes(): ReactNode {
           path="/upload"
           element={
             <ProtectedRoute>
-              <UploadPage />
+              <MultiUploadPage />
             </ProtectedRoute>
           }
         />
@@ -84,6 +86,22 @@ export function AppRoutes(): ReactNode {
           element={
             <ProtectedRoute>
               <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/compare/:firstId/:secondId"
+          element={
+            <ProtectedRoute>
+              <ComparisonPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute requiredRole="admin">
+              <AdminDashboardPage />
             </ProtectedRoute>
           }
         />

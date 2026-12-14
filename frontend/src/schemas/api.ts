@@ -154,6 +154,43 @@ export const PaginatedAnalysesSchema = z.object({
   offset: z.number().int().nonnegative(),
 });
 
+export const AdminCategoryCountSchema = z.object({
+  category: z.enum(["image", "pdf", "docx"]),
+  count: z.number().int().nonnegative(),
+});
+
+export const AdminTimePointSchema = z.object({
+  date: z.string(),
+  count: z.number().int().nonnegative(),
+  image_count: z.number().int().nonnegative(),
+  pdf_count: z.number().int().nonnegative(),
+  docx_count: z.number().int().nonnegative(),
+});
+
+export const AdminDashboardSummarySchema = z.object({
+  total_checks: z.number().int().nonnegative(),
+  checks_by_category: z.array(AdminCategoryCountSchema),
+  total_accounts: z.number().int().nonnegative(),
+  new_accounts_7_days: z.number().int().nonnegative(),
+  checks_over_time: z.array(AdminTimePointSchema),
+});
+
+export const AdminAccountOutSchema = z.object({
+  id: z.string().min(1),
+  email: z.string().email(),
+  role: z.enum(["user", "admin"]),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  analysis_count: z.number().int().nonnegative(),
+});
+
+export const PaginatedAdminAccountsSchema = z.object({
+  items: z.array(AdminAccountOutSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
 export const ChatSessionOutSchema = z.object({
   id: z.string().min(1),
   analysis_id: z.string().min(1),
@@ -209,6 +246,9 @@ export type DerivedArtifact = z.infer<typeof DerivedArtifactSchema>;
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 export type AnalysisListItem = z.infer<typeof AnalysisListItemSchema>;
 export type PaginatedAnalyses = z.infer<typeof PaginatedAnalysesSchema>;
+export type AdminDashboardSummary = z.infer<typeof AdminDashboardSummarySchema>;
+export type AdminAccountOut = z.infer<typeof AdminAccountOutSchema>;
+export type PaginatedAdminAccounts = z.infer<typeof PaginatedAdminAccountsSchema>;
 export type ChatSessionOut = z.infer<typeof ChatSessionOutSchema>;
 export type ChatMessageOut = z.infer<typeof ChatMessageOutSchema>;
 export type ChatSessionDetail = z.infer<typeof ChatSessionDetailSchema>;

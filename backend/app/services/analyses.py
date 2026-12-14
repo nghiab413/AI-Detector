@@ -1,11 +1,11 @@
 """Owner-scoped analysis lifecycle service (create, list, get, delete, quotas, idempotency)."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import asc, desc, func, select
+from sqlalchemy import asc, delete, desc, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,7 @@ from app.schemas.file import FileCategory
 from app.services.audit import AuditService
 from app.services.auth import RequestContext
 from app.services.queue import JobQueueService
+from app.services.report_pdf import build_analysis_report_pdf
 from app.services.storage import StorageService
 
 _NOT_FOUND_MSG = "Không tìm thấy tài nguyên."
@@ -321,6 +322,31 @@ class AnalysisService:
             )
         return await self._serialize_analysis(session, analysis=analysis, owner_id=user.id)
 
+    async def export_analysis_report(
+        self,
+        session: AsyncSession,
+        *,
+        user: User,
+        analysis_id: uuid.UUID,
+    ) -> tuple[bytes, str]:
+        """Build a PDF report for an owned analysis and return its source filename."""
+        result = await self.get_analysis(session, user=user, analysis_id=analysis_id)
+        file_stmt = select(FileRecord).where(
+            FileRecord.id == result.file_id,
+            FileRecord.owner_id == user.id,
+        )
+        file_record = (await session.execute(file_stmt)).scalar_one_or_none()
+        if file_record is None:
+            raise AppError(
+                status_code=status.HTTP_404_NOT_FOUND,
+                code="RESOURCE_NOT_FOUND",
+                message=_NOT_FOUND_MSG,
+            )
+        return (
+            build_analysis_report_pdf(analysis=result, filename=file_record.original_filename),
+            file_record.original_filename,
+        )
+
     async def list_analyses(
         self,
         session: AsyncSession,
@@ -330,6 +356,11 @@ class AnalysisService:
         file_category: FileCategory | None = None,
         sort_by: AnalysisSortBy = "created_at",
         sort_order: SortOrder = "desc",
+        search: str | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        confidence_min: float | None = None,
+        confidence_max: float | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> PaginatedAnalyses:
@@ -345,6 +376,21 @@ class AnalysisService:
             filters.append(Analysis.status == analysis_status)
         if file_category is not None:
             filters.append(FileRecord.file_category == file_category)
+        if search:
+            escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            filters.append(FileRecord.original_filename.ilike(f"%{escaped}%", escape="\\"))
+        if date_from is not None:
+            filters.append(
+                Analysis.created_at >= datetime.combine(date_from, time.min, tzinfo=UTC)
+            )
+        if date_to is not None:
+            filters.append(
+                Analysis.created_at <= datetime.combine(date_to, time.max, tzinfo=UTC)
+            )
+        if confidence_min is not None:
+            filters.append(Analysis.confidence >= confidence_min)
+        if confidence_max is not None:
+            filters.append(Analysis.confidence <= confidence_max)
 
         count_stmt = (
             select(func.count(Analysis.id))
@@ -387,6 +433,35 @@ class AnalysisService:
             for analysis, cat, fname in rows
         ]
         return PaginatedAnalyses(items=items, total=total, limit=limit, offset=offset)
+
+    async def delete_all_analyses(
+        self,
+        session: AsyncSession,
+        *,
+        user: User,
+        ctx: RequestContext,
+    ) -> None:
+        """Delete all owned analyses and derived overlays without changing schema."""
+        count_stmt = select(func.count(Analysis.id)).where(Analysis.owner_id == user.id)
+        count = int((await session.execute(count_stmt)).scalar_one())
+        if count == 0:
+            return
+
+        await self._storage.delete_prefix(f"users/{user.id}/derived/")
+        await self._audit.record(
+            session,
+            AuditEventCreate(
+                actor_user_id=user.id,
+                event_type="analysis.deleted_all",
+                resource_type="analysis",
+                outcome="success",
+                request_id=ctx.request_id,
+                ip_address=ctx.ip_address,
+                metadata={"deleted_count": count},
+            ),
+        )
+        await session.execute(delete(Analysis).where(Analysis.owner_id == user.id))
+        await session.commit()
 
     async def delete_analysis(
         self,

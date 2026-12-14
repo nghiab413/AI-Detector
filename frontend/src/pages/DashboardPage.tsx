@@ -6,14 +6,21 @@ import {
   ChevronRight,
   ExternalLink,
   FileText,
+  GitCompareArrows,
   Image as ImageIcon,
   Plus,
+  Search,
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { formatAnalysisStatus, formatCategory, formatDateTime } from "../i18n/vi";
-import { ApiError, deleteAnalysis, listAnalyses } from "../lib/apiClient";
+import {
+  ApiError,
+  deleteAllAnalyses,
+  deleteAnalysis,
+  listAnalyses,
+} from "../lib/apiClient";
 import type { AnalysisListItem } from "../schemas/api";
 
 const PAGE_SIZE = 10;
@@ -32,6 +39,7 @@ function statusPillClass(status: AnalysisListItem["status"]): string {
 
 export function DashboardPage(): ReactNode {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [sortBy, setSortBy] = useState<"created_at" | "ai_probability" | "manipulation_probability">(
@@ -40,9 +48,29 @@ export function DashboardPage(): ReactNode {
   const [page, setPage] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [confidenceMin, setConfidenceMin] = useState("");
+  const [confidenceMax, setConfidenceMax] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const query = useQuery({
-    queryKey: ["analyses", { categoryFilter, statusFilter, sortBy, page }],
+    queryKey: [
+      "analyses",
+      {
+        categoryFilter,
+        statusFilter,
+        sortBy,
+        page,
+        search,
+        dateFrom,
+        dateTo,
+        confidenceMin,
+        confidenceMax,
+      },
+    ],
     queryFn: () =>
       listAnalyses({
         file_category: categoryFilter || undefined,
@@ -51,6 +79,11 @@ export function DashboardPage(): ReactNode {
         sort_order: "desc",
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
+        search: search.trim() || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        confidence_min: confidenceMin === "" ? undefined : Number(confidenceMin),
+        confidence_max: confidenceMax === "" ? undefined : Number(confidenceMax),
       }),
     refetchInterval: (q) => {
       const hasActive = q.state.data?.items.some(
@@ -71,6 +104,33 @@ export function DashboardPage(): ReactNode {
       setActionError(err instanceof ApiError ? err.message : "Không thể xóa phân tích.");
     },
   });
+
+  const clearAllMut = useMutation({
+    mutationFn: deleteAllAnalyses,
+    onSuccess: () => {
+      setConfirmClearAll(false);
+      setSelectedIds([]);
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ["analyses"] });
+    },
+    onError: (err: unknown) => {
+      setActionError(err instanceof ApiError ? err.message : "Không thể xóa lịch sử.");
+    },
+  });
+
+  const toggleSelected = (id: string): void => {
+    setActionError(null);
+    setSelectedIds((current) => {
+      if (current.includes(id)) {
+        return current.filter((value) => value !== id);
+      }
+      if (current.length >= 2) {
+        setActionError("Chỉ được chọn tối đa 2 kết quả để so sánh.");
+        return current;
+      }
+      return [...current, id];
+    });
+  };
 
   const total = query.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -98,6 +158,77 @@ export function DashboardPage(): ReactNode {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <label className="flex min-w-64 flex-1 items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <Search className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only">Tìm theo tên tệp</span>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
+            placeholder="Tìm theo tên tệp..."
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span>Từ ngày:</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(0);
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span>Đến ngày:</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(0);
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span>Độ tin cậy từ:</span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={confidenceMin}
+            onChange={(e) => {
+              setConfidenceMin(e.target.value);
+              setPage(0);
+            }}
+            className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span>Đến:</span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={confidenceMax}
+            onChange={(e) => {
+              setConfidenceMax(e.target.value);
+              setPage(0);
+            }}
+            className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          />
+        </label>
+
         <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
           <span>Loại tệp:</span>
           <select
@@ -152,6 +283,53 @@ export function DashboardPage(): ReactNode {
         </label>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={selectedIds.length !== 2}
+            onClick={() => {
+              navigate(`/compare/${selectedIds[0]}/${selectedIds[1]}`);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          >
+            <GitCompareArrows className="h-4 w-4" aria-hidden="true" />
+            <span>So sánh 2 kết quả</span>
+          </button>
+          <span className="text-xs text-slate-600 dark:text-slate-400">
+            Đã chọn {selectedIds.length}/2
+          </span>
+        </div>
+
+        {confirmClearAll ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={clearAllMut.isPending}
+              onClick={() => clearAllMut.mutate()}
+              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              Xác nhận xóa toàn bộ
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmClearAll(false)}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+            >
+              Hủy
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmClearAll(true)}
+            className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-700"
+          >
+            Xóa toàn bộ lịch sử
+          </button>
+        )}
+      </div>
+
       {actionError && (
         <div
           role="alert"
@@ -201,6 +379,7 @@ export function DashboardPage(): ReactNode {
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
               <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:bg-slate-950 dark:text-slate-400">
                 <tr>
+                  <th scope="col" className="px-4 py-3">So sánh</th>
                   <th scope="col" className="px-4 py-3">Tệp</th>
                   <th scope="col" className="px-4 py-3">Trạng thái</th>
                   <th scope="col" className="px-4 py-3">% AI</th>
@@ -215,6 +394,16 @@ export function DashboardPage(): ReactNode {
                     key={item.id}
                     className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                   >
+                    <td className="px-4 py-3.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(item.id)}
+                        disabled={item.status !== "done"}
+                        aria-label={`Chọn ${item.original_filename} để so sánh`}
+                        onChange={() => toggleSelected(item.id)}
+                        className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                      />
+                    </td>
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-2.5">
                         {item.file_category === "image" ? (

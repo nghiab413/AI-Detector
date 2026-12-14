@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.admin import admin_router
 from app.api.analyses import analyses_router
 from app.api.auth import account_router, auth_router
 from app.api.chat import chat_router
@@ -101,6 +102,7 @@ def create_app(
     application.include_router(files_router, prefix="/api/v1")
     application.include_router(analyses_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
+    application.include_router(admin_router, prefix="/api/v1")
     return application
 
 

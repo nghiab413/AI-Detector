@@ -19,6 +19,7 @@ from app.db.session import get_db_session
 from app.models.user import User
 from app.schemas.user import (
     AuthTokenResponse,
+    ChangePasswordRequest,
     DeleteAccountRequest,
     LoginRequest,
     RegisterRequest,
@@ -178,6 +179,31 @@ async def logout_all(
 ) -> Response:
     """Revoke every active session of the authenticated user."""
     await auth_service.logout_all(session, user=current_user, ctx=ctx)
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _clear_auth_cookies(resp)
+    return resp
+
+
+@auth_router.post(
+    "/change-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_csrf)],
+)
+async def change_password(
+    payload: ChangePasswordRequest,
+    current_user: CurrentUserDep,
+    session: DbSessionDep,
+    auth_service: AuthServiceDep,
+    ctx: RequestCtxDep,
+) -> Response:
+    """Change password, revoke all refresh sessions, and clear auth cookies."""
+    await auth_service.change_password(
+        session,
+        user=current_user,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+        ctx=ctx,
+    )
     resp = Response(status_code=status.HTTP_204_NO_CONTENT)
     _clear_auth_cookies(resp)
     return resp

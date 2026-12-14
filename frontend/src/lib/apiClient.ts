@@ -6,6 +6,12 @@
 import type { ZodType } from "zod";
 import { translateErrorCode } from "../i18n/vi";
 import {
+  type AdminDashboardSummary,
+  AdminDashboardSummarySchema,
+  type AdminAccountOut,
+  AdminAccountOutSchema,
+  type PaginatedAdminAccounts,
+  PaginatedAdminAccountsSchema,
   type AnalysisResult,
   AnalysisResultSchema,
   type AuthTokenResponse,
@@ -170,7 +176,7 @@ export async function bootstrapAuthSession(): Promise<boolean> {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   auth?: boolean;
   csrf?: boolean;
@@ -242,6 +248,20 @@ async function apiRequest<T>(
   return parsed.data;
 }
 
+async function downloadApiRequest(path: string): Promise<Blob> {
+  let response = await rawApiFetch(path, { method: "GET" });
+  if (response.status === 401) {
+    const refreshed = await silentRefresh();
+    if (refreshed) {
+      response = await rawApiFetch(path, { method: "GET" });
+    }
+  }
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  return response.blob();
+}
+
 // --- Auth & Account ---
 
 export async function registerUser(email: string, password: string): Promise<RegisterResponse> {
@@ -288,6 +308,26 @@ export async function fetchCurrentUser(): Promise<UserPublic> {
 
 export async function deleteAccount(password: string): Promise<void> {
   await apiRequest("/account", { method: "DELETE", body: { password } }, null);
+  clearAuthSession();
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await apiRequest(
+    "/auth/change-password",
+    {
+      method: "POST",
+      body: {
+        current_password: currentPassword,
+        new_password: newPassword,
+      },
+      csrf: true,
+      allowRefreshRetry: false,
+    },
+    null,
+  );
   clearAuthSession();
 }
 
@@ -353,6 +393,11 @@ export async function listAnalyses(params: {
   sort_order?: "asc" | "desc";
   limit?: number;
   offset?: number;
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+  confidence_min?: number;
+  confidence_max?: number;
 }): Promise<PaginatedAnalyses> {
   const search = new URLSearchParams();
   if (params.status) search.set("status", params.status);
@@ -361,6 +406,15 @@ export async function listAnalyses(params: {
   if (params.sort_order) search.set("sort_order", params.sort_order);
   if (params.limit !== undefined) search.set("limit", String(params.limit));
   if (params.offset !== undefined) search.set("offset", String(params.offset));
+  if (params.search) search.set("search", params.search);
+  if (params.date_from) search.set("date_from", params.date_from);
+  if (params.date_to) search.set("date_to", params.date_to);
+  if (params.confidence_min !== undefined) {
+    search.set("confidence_min", String(params.confidence_min));
+  }
+  if (params.confidence_max !== undefined) {
+    search.set("confidence_max", String(params.confidence_max));
+  }
   const qs = search.toString();
   return apiRequest(`/analyses${qs ? `?${qs}` : ""}`, { method: "GET" }, PaginatedAnalysesSchema);
 }
@@ -375,6 +429,50 @@ export async function getAnalysis(analysisId: string): Promise<AnalysisResult> {
 
 export async function deleteAnalysis(analysisId: string): Promise<void> {
   return apiRequest(`/analyses/${encodeURIComponent(analysisId)}`, { method: "DELETE" }, null);
+}
+
+export async function deleteAllAnalyses(): Promise<void> {
+  return apiRequest("/analyses", { method: "DELETE" }, null);
+}
+
+// --- Admin ---
+
+export async function getAdminDashboard(): Promise<AdminDashboardSummary> {
+  return apiRequest("/admin/dashboard", { method: "GET" }, AdminDashboardSummarySchema);
+}
+
+export async function listAdminAccounts(params: {
+  search?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PaginatedAdminAccounts> {
+  const search = new URLSearchParams();
+  if (params.search) search.set("search", params.search);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  const qs = search.toString();
+  return apiRequest(
+    `/admin/accounts${qs ? `?${qs}` : ""}`,
+    { method: "GET" },
+    PaginatedAdminAccountsSchema,
+  );
+}
+
+export async function setAdminAccountActive(
+  userId: string,
+  isActive: boolean,
+): Promise<AdminAccountOut> {
+  return apiRequest(
+    `/admin/accounts/${encodeURIComponent(userId)}`,
+    { method: "PATCH", body: { is_active: isActive } },
+    AdminAccountOutSchema,
+  );
+}
+
+export async function downloadAnalysisReport(analysisId: string): Promise<Blob> {
+  return downloadApiRequest(
+    `/analyses/${encodeURIComponent(analysisId)}/report.pdf`,
+  );
 }
 
 // --- Chat ---

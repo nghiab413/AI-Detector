@@ -31,6 +31,7 @@ RUN_DB_INTEGRATION = os.getenv("RUN_DB_INTEGRATION", "0") == "1"
 AUTH_TEST_DB = "aidetector_auth_test"
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 STRONG_PW = "SecurePassphrase!2026#VN"
+NEW_STRONG_PW = "NewSecurePassphrase!2026#VN"
 UNICODE_PW = "MậtKhẩuAnToàn🔐TiếngViệt2026!"
 
 
@@ -430,6 +431,78 @@ async def test_refresh_rotation_reuse_detection_csrf_and_race_condition(
         client.post("/api/v1/auth/refresh", headers=race_headers),
     )
     assert sorted([r1.status_code, r2.status_code]) == [200, 401]
+
+
+@pytest.mark.asyncio
+async def test_change_password_verifies_old_password_and_revokes_sessions(
+    auth_env: tuple[httpx.AsyncClient, AsyncEngine, async_sessionmaker[AsyncSession]],
+) -> None:
+    """Change password, reject wrong/same password, and revoke every refresh session."""
+    client, _, _ = auth_env
+    email = f"change_password_{uuid.uuid4().hex[:8]}@example.com"
+    await client.post("/api/v1/auth/register", json={"email": email, "password": STRONG_PW})
+
+    session_1 = await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": STRONG_PW}
+    )
+    session_2 = await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": STRONG_PW}
+    )
+    access = session_2.json()["access_token"]
+    csrf = session_2.cookies["csrf_token"]
+    headers = {
+        "Authorization": f"Bearer {access}",
+        "X-CSRF-Token": csrf,
+        "Origin": "https://localhost",
+        **_cookie_header(csrf_token=csrf),
+    }
+
+    wrong = await client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json={
+            "current_password": "WrongCurrentPassword!2026",
+            "new_password": NEW_STRONG_PW,
+        },
+    )
+    assert wrong.status_code == 401
+
+    same = await client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json={"current_password": STRONG_PW, "new_password": STRONG_PW},
+    )
+    assert same.status_code == 400
+
+    changed = await client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json={"current_password": STRONG_PW, "new_password": NEW_STRONG_PW},
+    )
+    assert changed.status_code == 204
+
+    old_login = await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": STRONG_PW}
+    )
+    assert old_login.status_code == 401
+
+    new_login = await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": NEW_STRONG_PW}
+    )
+    assert new_login.status_code == 200
+
+    old_refresh = await client.post(
+        "/api/v1/auth/refresh",
+        headers={
+            "X-CSRF-Token": session_1.cookies["csrf_token"],
+            "Origin": "https://localhost",
+            **_cookie_header(
+                refresh_token=session_1.cookies["refresh_token"],
+                csrf_token=session_1.cookies["csrf_token"],
+            ),
+        },
+    )
+    assert old_refresh.status_code == 401
 
 
 @pytest.mark.asyncio

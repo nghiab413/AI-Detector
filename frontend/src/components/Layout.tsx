@@ -1,6 +1,14 @@
 /** Responsive accessible shell layout with dark/light toggle and navigation. */
 
-import { LayoutDashboard, LogOut, Moon, Settings, ShieldCheck, Sun, Upload } from "lucide-react";
+import {
+  LayoutDashboard,
+  LogOut,
+  Moon,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Upload,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -68,6 +76,12 @@ export function Layout({ children }: { children: ReactNode }): ReactNode {
                 <Settings className="h-4 w-4" aria-hidden="true" />
                 <span>Tài khoản</span>
               </NavLink>
+              {user?.role === "admin" && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  <span>Quản trị</span>
+                </NavLink>
+              )}
             </nav>
           )}
 

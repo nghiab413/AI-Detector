@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckSquare,
+  Download,
   Info,
   Square,
   Trash2,
@@ -32,6 +33,7 @@ import {
   ApiError,
   deleteAnalysis,
   deleteFile,
+  downloadAnalysisReport,
   getAnalysis,
   getFile,
   getFileDownloadUrl,
@@ -53,6 +55,7 @@ export function AnalysisDetailPage(): ReactNode {
   const queryClient = useQueryClient();
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const analysisQuery = useQuery({
     queryKey: ["analysis", analysisId],
@@ -101,6 +104,26 @@ export function AnalysisDetailPage(): ReactNode {
     },
     onError: (err: unknown) => {
       setDeleteError(err instanceof ApiError ? err.message : "Không thể xóa tệp gốc.");
+    },
+  });
+
+  const exportReportMut = useMutation({
+    mutationFn: () => downloadAnalysisReport(analysisId),
+    onSuccess: (blob) => {
+      setExportError(null);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `aidetector-report-${analysisId}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    },
+    onError: (err: unknown) => {
+      setExportError(
+        err instanceof ApiError ? err.message : "Không thể tải báo cáo PDF.",
+      );
     },
   });
 
@@ -163,6 +186,17 @@ export function AnalysisDetailPage(): ReactNode {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isDone && (
+            <button
+              type="button"
+              disabled={exportReportMut.isPending}
+              onClick={() => exportReportMut.mutate()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{exportReportMut.isPending ? "Đang tạo PDF..." : "Xuất báo cáo PDF"}</span>
+            </button>
+          )}
           <button
             type="button"
             disabled={deleteAnalysisMut.isPending}
@@ -192,6 +226,15 @@ export function AnalysisDetailPage(): ReactNode {
           className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/70 dark:text-rose-200"
         >
           {deleteError}
+        </div>
+      )}
+
+      {exportError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/70 dark:text-rose-200"
+        >
+          {exportError}
         </div>
       )}
 

@@ -76,6 +76,31 @@ class DeleteAccountRequest(BaseModel):
         return _reject_null_byte(value)
 
 
+class ChangePasswordRequest(BaseModel):
+    """Current-password verification plus strong replacement password."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("current_password", "new_password", mode="after")
+    @classmethod
+    def validate_password_no_null(cls, value: str) -> str:
+        """Reject null bytes in either password field."""
+        return _reject_null_byte(value)
+
+    @field_validator("new_password", mode="after")
+    @classmethod
+    def validate_new_password_strength(cls, value: str) -> str:
+        """Apply the same strength policy used for registration."""
+        if is_common_password(value):
+            raise ValueError(
+                "Mật khẩu quá phổ biến hoặc quá đơn giản, vui lòng chọn mật khẩu mạnh hơn."
+            )
+        return value
+
+
 class UserPublic(BaseModel):
     """Public user DTO — never exposes password_hash or internal fields."""
 

@@ -10,7 +10,7 @@ from app.schemas.analysis import AnalysisResult, SignalOut
 from app.schemas.chat import SendChatMessageRequest
 from app.schemas.common import PaginationParams
 from app.schemas.file import FileOut, PresignUploadRequest
-from app.schemas.user import RegisterRequest, UserPublic
+from app.schemas.user import ChangePasswordRequest, RegisterRequest, UserPublic
 
 
 def test_register_request_normalizes_email_and_rejects_bad_inputs() -> None:
@@ -36,6 +36,36 @@ def test_register_request_normalizes_email_and_rejects_bad_inputs() -> None:
             {
                 "email": "user@example.com",
                 "password": "StrongPassword!123",
+                "role": "admin",
+            }
+        )
+
+
+def test_change_password_request_enforces_strength_and_no_null_bytes() -> None:
+    """ChangePasswordRequest validates both password fields and extra=forbid."""
+    valid = ChangePasswordRequest(
+        current_password="OldStrongPassword!123",
+        new_password="NewStrongPassword!456",
+    )
+    assert valid.new_password == "NewStrongPassword!456"
+
+    with pytest.raises(ValidationError):
+        ChangePasswordRequest(
+            current_password="OldStrongPassword!123",
+            new_password="short",
+        )
+
+    with pytest.raises(ValidationError):
+        ChangePasswordRequest(
+            current_password="OldStrongPassword\x00123",
+            new_password="NewStrongPassword!456",
+        )
+
+    with pytest.raises(ValidationError):
+        ChangePasswordRequest.model_validate(
+            {
+                "current_password": "OldStrongPassword!123",
+                "new_password": "NewStrongPassword!456",
                 "role": "admin",
             }
         )

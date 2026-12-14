@@ -13,6 +13,7 @@ from app.core.rate_limit import AuthRateLimiter
 from app.core.security import PasswordService, TokenService, constant_time_equals
 from app.db.session import get_db_session, get_session_factory
 from app.models.user import User
+from app.services.admin import AdminService
 from app.services.analyses import AnalysisService
 from app.services.audit import AuditService
 from app.services.auth import AuthService, RequestContext
@@ -113,6 +114,11 @@ def get_chat_service(request: Request) -> ChatService:
     )
 
 
+def get_admin_service(_request: Request) -> AdminService:
+    """Create a stateless admin aggregate service."""
+    return AdminService()
+
+
 def get_db_session_factory(
     request: Request,
 ) -> Callable[[], AbstractAsyncContextManager[AsyncSession]]:
@@ -188,3 +194,16 @@ async def get_current_user(
             message="Tài khoản không khả dụng.",
         )
     return user
+
+
+def require_admin(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Require the authenticated account to have the admin role."""
+    if current_user.role != "admin":
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="FORBIDDEN",
+            message="Bạn không có quyền truy cập chức năng quản trị.",
+        )
+    return current_user
