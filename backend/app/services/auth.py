@@ -813,6 +813,54 @@ class AuthService:
             await self._storage.delete_prefix(f"users/{user.id}/")
         await self._users.delete(session, user)
 
+    async def change_password(
+        self,
+        session: AsyncSession,
+        *,
+        user: User,
+        current_password: str,
+        new_password: str,
+        ctx: RequestContext,
+    ) -> None:
+        """Verify the current password, replace its Argon2 hash, and revoke sessions."""
+        if not self._passwords.verify_password(current_password, user.password_hash):
+            await self._record_event(
+                session,
+                event_type="account.password_change.failed",
+                outcome="failure",
+                ctx=ctx,
+                user_id=user.id,
+            )
+            await session.commit()
+            raise AppError(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                code="AUTH_INVALID_CREDENTIALS",
+                message=_INVALID_CREDENTIALS_MSG,
+            )
+
+        if current_password == new_password:
+            raise AppError(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                code="PASSWORD_UNCHANGED",
+                message="Mật khẩu mới phải khác mật khẩu hiện tại.",
+            )
+
+        user.password_hash = self._passwords.hash_password(new_password)
+        revoke_stmt = (
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=datetime.now(UTC))
+        )
+        await session.execute(revoke_stmt)
+        await self._record_event(
+            session,
+            event_type="account.password_changed",
+            outcome="success",
+            ctx=ctx,
+            user_id=user.id,
+        )
+        await session.commit()
+
     async def _record_event(
         self,
         session: AsyncSession,
