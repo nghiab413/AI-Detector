@@ -53,7 +53,10 @@
     "initializing": "Initializing...",
     "loadingPage": "Loading page",
     "checkingSession": "Verifying your session...",
-    "ownerBadge": "Owner"
+    "ownerBadge": "Owner",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "mobileNavAria": "Mobile navigation menu"
   },
   "toast": {
     "regionAria": "System notifications",

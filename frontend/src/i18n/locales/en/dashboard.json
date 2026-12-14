@@ -2,6 +2,20 @@
   "title": "Your Analysis History",
   "subtitle": "Track processing status, estimated AI likelihood, and inspect full reports.",
   "uploadButton": "Upload New File",
+  "kpi": {
+    "sectionAria": "Quick overview KPIs",
+    "totalAnalyses": "Total analyses",
+    "inProgress": "In progress",
+    "highAiPage": "AI estimate ≥ 70%",
+    "disclosureGaps": "Disclosure gaps"
+  },
+  "shortcuts": {
+    "sectionAria": "Quick shortcuts",
+    "documents": "Document Library",
+    "campaigns": "Campaigns",
+    "calendar": "Calendar",
+    "reviewQueue": "Review Queue"
+  },
   "filters": {
     "categoryLabel": "File type:",
     "all": "All",

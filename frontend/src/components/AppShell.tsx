@@ -16,6 +16,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
   Search,
   Settings,
@@ -25,6 +26,7 @@ import {
   Sun,
   Upload,
   Users,
+  X,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -106,9 +108,14 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [globalQuery, setGlobalQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -117,6 +124,8 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
         e.preventDefault();
         searchInputRef.current?.focus();
         searchInputRef.current?.select();
+      } else if (e.key === "Escape") {
+        setMobileNavOpen(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -352,8 +361,17 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
       {/* Main Column: Topbar + Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-light-outline-variant bg-light-surface/95 px-4 backdrop-blur sm:px-6 dark:border-dark-outline-variant dark:bg-dark-surface/95">
-          {/* Global Search */}
+          {/* Global Search & Mobile Menu Trigger */}
           <div className="flex flex-1 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label={t("shell.openMenu")}
+              aria-expanded={mobileNavOpen}
+              className="inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container-low md:hidden dark:border-dark-outline-variant dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            </button>
             <Link to="/dashboard" className="flex items-center gap-2 md:hidden">
               <div className="flex h-7 w-7 items-center justify-center rounded bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
@@ -450,6 +468,146 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
           {children}
         </main>
       </div>
+
+      {/* Mobile Navigation Drawer (< md) */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <button
+            type="button"
+            aria-label={t("shell.closeMenu")}
+            onClick={() => setMobileNavOpen(false)}
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("shell.mobileNavAria")}
+            className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-light-outline-variant bg-light-surface shadow-2xl dark:border-dark-outline-variant dark:bg-dark-surface"
+          >
+            <div className="flex h-16 items-center justify-between border-b border-light-outline-variant px-4 dark:border-dark-outline-variant">
+              <Link
+                to="/dashboard"
+                onClick={() => setMobileNavOpen(false)}
+                className="flex items-center gap-2"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                  {t("brand.name")}
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label={t("shell.closeMenu")}
+                className="rounded p-1.5 text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-3 border-b border-light-outline-variant p-3 dark:border-dark-outline-variant">
+              <form onSubmit={handleGlobalSearch} role="search" className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={globalQuery}
+                  onChange={(e) => setGlobalQuery(e.target.value)}
+                  aria-label={t("shell.searchAria")}
+                  placeholder={t("shell.searchPlaceholder")}
+                  className="w-full rounded border border-light-outline-variant bg-light-surface-container-low py-1.5 pr-3 pl-9 font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface"
+                />
+              </form>
+
+              <div>
+                <label
+                  htmlFor="mobile-workspace-switcher"
+                  className="mb-1 block font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                >
+                  {t("shell.workspaceLabel")}
+                </label>
+                <select
+                  id="mobile-workspace-switcher"
+                  value={activeWorkspaceId ?? ""}
+                  onChange={(e) => setActiveWorkspaceId(e.target.value || null)}
+                  className="w-full rounded border border-light-outline-variant bg-light-surface-container-low px-2.5 py-1.5 font-label text-label-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface"
+                >
+                  {memberships.length === 0 ? (
+                    <option value="">{t("shell.personalWorkspace")}</option>
+                  ) : (
+                    memberships.map((m) => (
+                      <option key={m.workspace_id} value={m.workspace_id}>
+                        {m.workspace_name} ({m.is_owner ? t("shell.ownerBadge") : m.role})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <nav aria-label={t("nav.primaryLabel")} className="flex-1 space-y-1 overflow-y-auto p-3">
+              {PRIMARY_NAV.map((item) => {
+                if (item.permission && !can(item.permission)) {
+                  return null;
+                }
+                const Icon = item.icon;
+                const active =
+                  location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileNavOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded px-3 py-2 transition-colors ${
+                      active
+                        ? "bg-light-primary-container font-label text-label-lg text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"
+                        : "font-body text-body-md text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t(item.labelKey)}</span>
+                  </Link>
+                );
+              })}
+
+              <RoleGate permission="admin:analytics:read">
+                <div className="mt-3 border-t border-light-outline-variant pt-3 dark:border-dark-outline-variant">
+                  <p className="px-3 pb-1 font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {t("nav.adminSection")}
+                  </p>
+                  <div className="space-y-1">
+                    {ADMIN_NAV.map((item) => {
+                      const Icon = item.icon;
+                      const active = location.pathname.startsWith(item.to);
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setMobileNavOpen(false)}
+                          aria-current={active ? "page" : undefined}
+                          className={`flex items-center gap-2.5 rounded px-3 py-2 transition-colors ${
+                            active
+                              ? "bg-light-secondary-container font-label text-label-lg text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container"
+                              : "font-body text-body-md text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t(item.labelKey)}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              </RoleGate>
+            </nav>
+          </aside>
+        </div>
+      )}
       <JobsDrawer />
     </div>
   );

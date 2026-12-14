@@ -2,6 +2,20 @@
   "title": "Lịch sử phân tích của bạn",
   "subtitle": "Theo dõi trạng thái, phần trăm ước lượng AI và xem báo cáo chi tiết.",
   "uploadButton": "Tải tệp phân tích mới",
+  "kpi": {
+    "sectionAria": "Chỉ số tổng quan nhanh",
+    "totalAnalyses": "Tổng lượt phân tích",
+    "inProgress": "Đang xử lý",
+    "highAiPage": "Ước lượng AI ≥ 70%",
+    "disclosureGaps": "Chênh lệch khai báo AI"
+  },
+  "shortcuts": {
+    "sectionAria": "Lối tắt nhanh",
+    "documents": "Kho tài liệu",
+    "campaigns": "Đợt thu nhận",
+    "calendar": "Lịch nộp bài",
+    "reviewQueue": "Hàng đợi kiểm duyệt"
+  },
   "filters": {
     "categoryLabel": "Loại tệp:",
     "all": "Tất cả",

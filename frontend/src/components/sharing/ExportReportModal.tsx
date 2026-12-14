@@ -1,7 +1,7 @@
 /** Modal for exporting PDF+QR verification reports or formula-safe CSV/XLSX tables. */
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, FileText, Loader2, QrCode, X } from "lucide-react";
+import { Download, FileArchive, FileSpreadsheet, FileText, Loader2, QrCode, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getActiveLocale } from "../../i18n";
@@ -65,7 +65,7 @@ export function ExportReportModal({
   });
 
   const tabularMutation = useMutation({
-    mutationFn: (format: "csv" | "xlsx") => {
+    mutationFn: (format: "csv" | "xlsx" | "evidence_zip") => {
       if (!workspaceId) throw new Error("Missing workspaceId");
       return requestTabularExport(workspaceId, {
         format,
@@ -156,7 +156,7 @@ export function ExportReportModal({
               </button>
             </>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <button
                 type="button"
                 disabled={tabularMutation.isPending}
@@ -174,6 +174,15 @@ export function ExportReportModal({
               >
                 <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
                 {t("exportModal.xlsxButton")}
+              </button>
+              <button
+                type="button"
+                disabled={tabularMutation.isPending}
+                onClick={() => tabularMutation.mutate("evidence_zip")}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-900 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200 dark:hover:bg-indigo-950"
+              >
+                <FileArchive className="h-4 w-4" aria-hidden="true" />
+                {t("exportModal.evidenceZipButton")}
               </button>
             </div>
           )}

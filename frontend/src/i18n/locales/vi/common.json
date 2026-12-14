@@ -53,7 +53,10 @@
     "initializing": "Đang khởi tạo...",
     "loadingPage": "Đang tải trang",
     "checkingSession": "Đang kiểm tra phiên đăng nhập...",
-    "ownerBadge": "Owner"
+    "ownerBadge": "Owner",
+    "openMenu": "Mở menu điều hướng",
+    "closeMenu": "Đóng menu điều hướng",
+    "mobileNavAria": "Menu điều hướng di động"
   },
   "toast": {
     "regionAria": "Thông báo hệ thống",

@@ -20,6 +20,7 @@ import {
 } from "../../lib/apiClient";
 import { assertSafePresignedUrl, putFileWithProgress, validateFileClientSide } from "../../lib/uploadClient";
 import type { DocumentOut, DocumentVersionOut } from "../../schemas/api";
+import { AiDisclosureForm, type AiDisclosureValue } from "../AiDisclosureForm";
 import { useToast } from "../ToastProvider";
 
 interface DocumentVersionsDrawerProps {
@@ -37,7 +38,7 @@ export function DocumentVersionsDrawer({
   onClose,
   onVersionAdded,
 }: DocumentVersionsDrawerProps): ReactNode {
-  const { t } = useTranslation(["documents", "common", "errors"]);
+  const { t } = useTranslation(["documents", "common", "errors", "upload"]);
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -45,6 +46,11 @@ export function DocumentVersionsDrawer({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [copiedSha, setCopiedSha] = useState<string | null>(null);
+  const [disclosure, setDisclosure] = useState<AiDisclosureValue>({
+    level: "none",
+    tools: "",
+    note: "",
+  });
 
   const versionsQuery = useQuery({
     queryKey: ["documents", "versions", workspaceId, document?.id],
@@ -107,6 +113,16 @@ export function DocumentVersionsDrawer({
         filename: file.name,
         content_type: check.contentType,
         size_bytes: file.size,
+        ...(disclosure.level
+          ? {
+              ai_disclosure_level: disclosure.level,
+              ai_disclosure_tools:
+                disclosure.level !== "none" && disclosure.tools.trim()
+                  ? disclosure.tools.trim()
+                  : undefined,
+              ai_disclosure_note: disclosure.note.trim() || undefined,
+            }
+          : {}),
       });
       await putFileWithProgress({
         uploadUrl: slot.upload_url,
@@ -173,7 +189,13 @@ export function DocumentVersionsDrawer({
               <span>{t("versions.finalLocked", { ns: "documents" })}</span>
             </div>
           ) : canUploadVersion ? (
-            <div className="space-y-2">
+            <div className="space-y-3">
+              <AiDisclosureForm
+                value={disclosure}
+                onChange={setDisclosure}
+                disabled={uploading}
+                compact
+              />
               <input
                 ref={inputRef}
                 type="file"
@@ -284,6 +306,13 @@ export function DocumentVersionsDrawer({
                     </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {ver.ai_disclosure_level && (
+                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
+                          {t(`disclosure.levels.${ver.ai_disclosure_level}.label`, {
+                            ns: "upload",
+                          })}
+                        </span>
+                      )}
                       {ver.word_count !== null && (
                         <span className="rounded bg-neutral-container px-2 py-0.5 font-mono text-mono-sm text-on-neutral-container">
                           {t("badges.words", { ns: "documents", count: ver.word_count })}

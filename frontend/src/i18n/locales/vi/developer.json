@@ -111,6 +111,7 @@
     "tabularDesc": "Mọi ô dữ liệu đều được vô hiệu hóa công thức (chống CSV/Excel Formula Injection) và dùng UTF-8 BOM.",
     "csvButton": "Xuất CSV (UTF-8 BOM)",
     "xlsxButton": "Xuất Excel (.xlsx)",
+    "evidenceZipButton": "Hồ sơ Minh chứng (.zip)",
     "processing": "Đang tạo tệp báo cáo trong hàng đợi nền...",
     "ready": "Báo cáo đã sẵn sàng tải xuống",
     "downloadButton": "Tải tệp xuống",

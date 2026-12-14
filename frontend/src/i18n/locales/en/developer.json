@@ -111,6 +111,7 @@
     "tabularDesc": "All cells are neutralized against spreadsheet formula injection with UTF-8 BOM support.",
     "csvButton": "Export CSV (UTF-8 BOM)",
     "xlsxButton": "Export Excel (.xlsx)",
+    "evidenceZipButton": "Evidence Pack (.zip)",
     "processing": "Generating export file in background queue...",
     "ready": "Your export file is ready",
     "downloadButton": "Download File",

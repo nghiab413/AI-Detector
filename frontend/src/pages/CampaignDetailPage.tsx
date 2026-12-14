@@ -5,7 +5,18 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, CalendarDays, Edit3, FileArchive, Lock, Play, Square } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  CalendarDays,
+  Download,
+  Edit3,
+  FileArchive,
+  Loader2,
+  Lock,
+  Play,
+  Square,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -22,9 +33,10 @@ import {
 } from "../lib/apiClient";
 import { getCampaignColorClasses } from "../lib/calendarTz";
 import { setActiveWorkspaceId, useCan } from "../lib/permissions";
-import { requestTabularExport } from "../lib/sharingApi";
+import { getExportDownloadUrl, getExportStatus, requestTabularExport } from "../lib/sharingApi";
 import { useAuth } from "../lib/useAuth";
 import type { CampaignStatus } from "../schemas/api";
+import type { ExportArtifactOut } from "../schemas/sharing";
 
 export function CampaignDetailPage(): ReactNode {
   const { wsId = "", cid = "" } = useParams<{ wsId: string; cid: string }>();
@@ -39,20 +51,38 @@ export function CampaignDetailPage(): ReactNode {
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [exportingPack, setExportingPack] = useState(false);
+  const [activePackExport, setActivePackExport] = useState<ExportArtifactOut | null>(null);
+  const [downloadingPack, setDownloadingPack] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const canExportPack = can("export:create", wsId);
+
+  const packPollQuery = useQuery({
+    queryKey: ["export-artifact", activePackExport?.id],
+    queryFn: () => getExportStatus(activePackExport!.id),
+    enabled: Boolean(
+      activePackExport &&
+        (activePackExport.status === "queued" || activePackExport.status === "running"),
+    ),
+    refetchInterval: (q) => {
+      const st = q.state.data?.status ?? activePackExport?.status;
+      return st === "queued" || st === "running" ? 2000 : false;
+    },
+  });
+
+  const currentPackExport = packPollQuery.data ?? activePackExport;
 
   const handleExportEvidencePack = async (): Promise<void> => {
     if (!wsId || !cid || exportingPack) return;
     setExportingPack(true);
     setErrorMsg(null);
     try {
-      await requestTabularExport(wsId, {
+      const artifact = await requestTabularExport(wsId, {
         format: "evidence_zip",
         campaign_id: cid,
         locale: getActiveLocale(),
       });
+      setActivePackExport(artifact);
       pushToast({
         variant: "success",
         title: t("detail.evidencePackQueued", { ns: "campaign" }),
@@ -61,6 +91,19 @@ export function CampaignDetailPage(): ReactNode {
       setErrorMsg(err instanceof ApiError ? err.message : t("unknown", { ns: "errors" }));
     } finally {
       setExportingPack(false);
+    }
+  };
+
+  const handleDownloadEvidencePack = async (exportId: string): Promise<void> => {
+    setDownloadingPack(true);
+    setErrorMsg(null);
+    try {
+      const res = await getExportDownloadUrl(exportId);
+      window.open(res.download_url, "_blank", "noopener,noreferrer");
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof ApiError ? err.message : t("unknown", { ns: "errors" }));
+    } finally {
+      setDownloadingPack(false);
     }
   };
 
@@ -218,6 +261,45 @@ export function CampaignDetailPage(): ReactNode {
           className="rounded border border-error/25 bg-error-container px-4 py-3 font-body text-body-md text-on-error-container"
         >
           {errorMsg}
+        </div>
+      )}
+
+      {currentPackExport && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-indigo-200 bg-indigo-50/70 px-4 py-3 dark:border-indigo-900 dark:bg-indigo-950/40"
+        >
+          <div className="flex items-center gap-2 text-sm text-indigo-950 dark:text-indigo-100">
+            {currentPackExport.status === "queued" || currentPackExport.status === "running" ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" aria-hidden="true" />
+                <span>{t("detail.evidencePackProcessing", { ns: "campaign" })}</span>
+              </>
+            ) : currentPackExport.status === "completed" ? (
+              <>
+                <FileArchive className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                <span className="font-semibold">
+                  {t("detail.evidencePackReady", { ns: "campaign" })}
+                </span>
+              </>
+            ) : (
+              <span className="font-medium text-rose-700 dark:text-rose-300">
+                {t("detail.evidencePackFailed", { ns: "campaign" })}
+              </span>
+            )}
+          </div>
+          {currentPackExport.status === "completed" && (
+            <button
+              type="button"
+              disabled={downloadingPack}
+              onClick={() => void handleDownloadEvidencePack(currentPackExport.id)}
+              className="inline-flex items-center gap-1.5 rounded bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("detail.downloadEvidencePack", { ns: "campaign" })}</span>
+            </button>
+          )}
         </div>
       )}
 
