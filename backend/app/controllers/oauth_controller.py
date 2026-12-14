@@ -68,16 +68,25 @@ class OAuthController:
         next_path: str | None,
         redirect_uri: str | None,
         locale: str | None,
+        accept_header: str = "",
         ctx: RequestContext,
     ) -> RedirectResponse:
         """Start unauthenticated OAuth login/signup and redirect to external provider."""
-        res = await self._oauth.start_login(
-            provider=provider,
-            next_path=next_path,
-            redirect_uri=redirect_uri,
-            locale=locale,
-            ctx=ctx,
-        )
+        try:
+            res = await self._oauth.start_login(
+                provider=provider,
+                next_path=next_path,
+                redirect_uri=redirect_uri,
+                locale=locale,
+                ctx=ctx,
+            )
+        except AppError as exc:
+            if exc.code == "OAUTH_PROVIDER_DISABLED" and "text/html" in accept_header.lower():
+                fallback_url = f"/oauth/callback?provider={provider}&error=provider_disabled"
+                redirect = RedirectResponse(url=fallback_url, status_code=status.HTTP_302_FOUND)
+                redirect.headers["Cache-Control"] = "no-store"
+                return redirect
+            raise
         redirect = RedirectResponse(url=res.authorize_url, status_code=status.HTTP_302_FOUND)
         _set_oauth_tx_cookie(redirect, sealed_value=res.sealed_cookie, max_age=res.cookie_max_age)
         redirect.headers["Cache-Control"] = "no-store"

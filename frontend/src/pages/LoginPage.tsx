@@ -3,8 +3,8 @@
  * rate-limit warning, password visibility toggle, and OAuth Phase 4 entrypoints.
  */
 
-import { AlertCircle, Eye, EyeOff, Lock, LockKeyhole, LogIn, Mail } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, LockKeyhole, LogIn, Mail } from "lucide-react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout";
@@ -30,6 +30,7 @@ export function LoginPage(): ReactNode {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export function LoginPage(): ReactNode {
     setIsRateLimited(false);
     setSubmitting(true);
     try {
-      await loginUser(trimmedEmail, password);
+      await loginUser(trimmedEmail, password, rememberDevice);
       navigate(fromPath, { replace: true });
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -179,6 +180,10 @@ export function LoginPage(): ReactNode {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onKeyUp={(e: KeyboardEvent<HTMLInputElement>) =>
+                  setCapsLockOn(e.getModifierState("CapsLock"))
+                }
+                onBlur={() => setCapsLockOn(false)}
                 placeholder={t("login.passwordPlaceholder", { ns: "auth" })}
                 className="w-full rounded border border-light-outline-variant bg-light-surface py-2.5 pr-10 pl-10 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:placeholder:text-dark-on-surface-variant dark:focus:border-dark-primary dark:focus:ring-dark-primary-container"
               />
@@ -195,6 +200,11 @@ export function LoginPage(): ReactNode {
                 )}
               </button>
             </div>
+            {capsLockOn && (
+              <p className="font-body text-body-sm text-warning">
+                {t("login.capsLockWarning", { ns: "auth" })}
+              </p>
+            )}
           </div>
 
           <label className="flex cursor-pointer items-center gap-gutter-sm select-none">
@@ -214,7 +224,11 @@ export function LoginPage(): ReactNode {
             disabled={submitting}
             className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-primary px-4 py-2.5 font-label text-label-lg text-light-on-primary shadow-sm transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-dark-primary dark:text-dark-on-primary"
           >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
+            {submitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+            )}
             <span>
               {submitting ? t("login.submitting", { ns: "auth" }) : t("login.submit", { ns: "auth" })}
             </span>

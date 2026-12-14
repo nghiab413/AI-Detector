@@ -9,18 +9,24 @@ import {
   Circle,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   Mail,
   ShieldCheck,
   UserPlus,
+  X,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout";
-import { useToast } from "../components/ToastProvider";
 import { getActiveLocale } from "../i18n";
-import { ApiError, registerUser } from "../lib/apiClient";
+import {
+  ApiError,
+  buildOAuthStartUrl,
+  redirectToExternalUrl,
+  registerUser,
+} from "../lib/apiClient";
 import { useAuth } from "../lib/useAuth";
 
 const COMMON_PASSWORDS = new Set([
@@ -57,9 +63,8 @@ export function evaluatePasswordRules(password: string, confirm: string): Passwo
 }
 
 export function RegisterPage(): ReactNode {
-  const { t } = useTranslation(["auth", "common"]);
+  const { t, i18n } = useTranslation(["auth", "common"]);
   const { isAuthenticated } = useAuth();
-  const { pushToast } = useToast();
 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -67,7 +72,9 @@ export function RegisterPage(): ReactNode {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [acceptedMessage, setAcceptedMessage] = useState<string | null>(null);
@@ -152,11 +159,12 @@ export function RegisterPage(): ReactNode {
     }
   };
 
-  const handleOAuthClick = (): void => {
-    pushToast({
-      variant: "info",
-      title: t("login.oauthPhaseNote", { ns: "auth" }),
+  const handleOAuthStart = (provider: "google" | "facebook"): void => {
+    const startUrl = buildOAuthStartUrl(provider, {
+      next: "/dashboard",
+      locale: i18n.language,
     });
+    redirectToExternalUrl(startUrl);
   };
 
   const ruleItems = [
@@ -287,6 +295,10 @@ export function RegisterPage(): ReactNode {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onKeyUp={(e: KeyboardEvent<HTMLInputElement>) =>
+                      setCapsLockOn(e.getModifierState("CapsLock"))
+                    }
+                    onBlur={() => setCapsLockOn(false)}
                     placeholder={t("register.passwordPlaceholder", { ns: "auth" })}
                     className="w-full rounded border border-light-outline-variant bg-light-surface py-2.5 pr-10 pl-10 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:placeholder:text-dark-on-surface-variant"
                   />
@@ -303,6 +315,12 @@ export function RegisterPage(): ReactNode {
                     )}
                   </button>
                 </div>
+
+                {capsLockOn && (
+                  <p className="font-body text-body-sm text-warning">
+                    {t("login.capsLockWarning", { ns: "auth" })}
+                  </p>
+                )}
 
                 {/* Live Strength Meter */}
                 <div className="flex flex-col gap-1.5 pt-1">
@@ -398,19 +416,21 @@ export function RegisterPage(): ReactNode {
                 />
                 <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {t("register.termsPrefix", { ns: "auth" })}{" "}
-                  <Link
-                    to="/login"
-                    className="text-light-primary hover:underline dark:text-dark-primary"
+                  <button
+                    type="button"
+                    onClick={() => setPolicyModal("terms")}
+                    className="font-medium text-light-primary hover:underline dark:text-dark-primary"
                   >
                     {t("register.termsLink", { ns: "auth" })}
-                  </Link>{" "}
+                  </button>{" "}
                   {t("register.termsAnd", { ns: "auth" })}{" "}
-                  <Link
-                    to="/login"
-                    className="text-light-primary hover:underline dark:text-dark-primary"
+                  <button
+                    type="button"
+                    onClick={() => setPolicyModal("privacy")}
+                    className="font-medium text-light-primary hover:underline dark:text-dark-primary"
                   >
                     {t("register.privacyLink", { ns: "auth" })}
-                  </Link>{" "}
+                  </button>{" "}
                   {t("register.termsSuffix", { ns: "auth" })}
                 </span>
               </label>
@@ -420,7 +440,11 @@ export function RegisterPage(): ReactNode {
                 disabled={submitting}
                 className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-primary px-4 py-2.5 font-label text-label-lg text-light-on-primary shadow-sm transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-dark-primary dark:text-dark-on-primary"
               >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                )}
                 <span>
                   {submitting
                     ? t("register.submitting", { ns: "auth" })
@@ -439,7 +463,7 @@ export function RegisterPage(): ReactNode {
             <div className="flex flex-col gap-gutter-sm">
               <button
                 type="button"
-                onClick={handleOAuthClick}
+                onClick={() => handleOAuthStart("google")}
                 className="inline-flex w-full items-center justify-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface px-4 py-2.5 font-label text-label-lg text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low"
               >
                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -465,7 +489,7 @@ export function RegisterPage(): ReactNode {
 
               <button
                 type="button"
-                onClick={handleOAuthClick}
+                onClick={() => handleOAuthStart("facebook")}
                 className="inline-flex w-full items-center justify-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface px-4 py-2.5 font-label text-label-lg text-light-on-surface shadow-xs transition-colors hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low"
               >
                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -490,6 +514,62 @@ export function RegisterPage(): ReactNode {
           </Link>
         </footer>
       </article>
+
+      {policyModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="policy-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-lg rounded-md border border-light-outline-variant bg-light-surface p-6 shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface">
+            <div className="flex items-start justify-between gap-4">
+              <h2
+                id="policy-modal-title"
+                className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface"
+              >
+                {policyModal === "terms"
+                  ? t("register.termsModalTitle", { ns: "auth" })
+                  : t("register.privacyModalTitle", { ns: "auth" })}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPolicyModal(null)}
+                aria-label={t("actions.close", { ns: "common" })}
+                className="inline-flex h-8 w-8 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <p>
+                {policyModal === "terms"
+                  ? t("register.termsModalBody1", { ns: "auth" })
+                  : t("register.privacyModalBody1", { ns: "auth" })}
+              </p>
+              <p>
+                {policyModal === "terms"
+                  ? t("register.termsModalBody2", { ns: "auth" })
+                  : t("register.privacyModalBody2", { ns: "auth" })}
+              </p>
+              <p>
+                {policyModal === "terms"
+                  ? t("register.termsModalBody3", { ns: "auth" })
+                  : t("register.privacyModalBody3", { ns: "auth" })}
+              </p>
+            </div>
+            <div className="mt-6 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setPolicyModal(null)}
+                className="rounded bg-light-primary px-4 py-2 font-label text-label-lg text-light-on-primary hover:opacity-95 dark:bg-dark-primary dark:text-dark-on-primary"
+              >
+                {t("register.closePolicyModal", { ns: "auth" })}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AuthLayout>
   );
 }

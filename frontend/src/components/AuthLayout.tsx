@@ -19,14 +19,14 @@ interface AuthLayoutProps {
   children: ReactNode;
 }
 
-function AcademicIllustration(): ReactNode {
+function AcademicIllustration({ ariaLabel }: { ariaLabel: string }): ReactNode {
   return (
     <div className="overflow-hidden rounded-md border border-light-outline-variant bg-light-surface shadow-sm dark:border-dark-outline-variant dark:bg-dark-surface">
       <svg
         viewBox="0 0 480 240"
         className="h-56 w-full bg-light-primary-container/40 dark:bg-dark-surface-container-lowest"
         role="img"
-        aria-label="AIDetector academic verification illustration"
+        aria-label={ariaLabel}
       >
         <defs>
           <linearGradient id="authBgGrad" x1="0" y1="0" x2="1" y2="1">
@@ -125,7 +125,7 @@ export function AuthLayout({
         </div>
 
         <div className="my-auto flex flex-col gap-gutter-lg py-gutter-xl">
-          <AcademicIllustration />
+          <AcademicIllustration ariaLabel={t("brandPanel.illustrationAria", { ns: "auth" })} />
 
           <div className="flex flex-col gap-gutter-sm">
             <p className="font-headline text-headline-lg text-balance text-light-on-surface dark:text-dark-on-surface">

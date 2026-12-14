@@ -68,6 +68,7 @@ class LoginRequest(BaseModel):
 
     email: EmailStr = Field(max_length=320)
     password: str = Field(min_length=1, max_length=128)
+    remember_device: bool = True
 
     @field_validator("email", mode="after")
     @classmethod

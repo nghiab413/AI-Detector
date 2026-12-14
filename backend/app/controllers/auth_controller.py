@@ -28,10 +28,15 @@ _REFRESH_COOKIE_PATH = "/api/v1/auth"
 
 
 def set_auth_cookies(
-    response: Response, *, refresh_token: str, csrf_token: str, settings: Settings
+    response: Response,
+    *,
+    refresh_token: str,
+    csrf_token: str,
+    settings: Settings,
+    remember_device: bool = True,
 ) -> None:
     """Attach HttpOnly refresh token and SameSite=Strict CSRF cookies."""
-    max_age = settings.jwt_refresh_ttl_days * 86400
+    max_age: int | None = settings.jwt_refresh_ttl_days * 86400 if remember_device else None
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=refresh_token,
@@ -212,6 +217,7 @@ class AuthController:
             refresh_token=issued.refresh_token,
             csrf_token=issued.csrf_token,
             settings=self._settings,
+            remember_device=payload.remember_device,
         )
         return issued.response
 

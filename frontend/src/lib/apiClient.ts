@@ -436,10 +436,19 @@ export async function confirmEmailVerification(token: string): Promise<AcceptedM
   );
 }
 
-export async function loginUser(email: string, password: string): Promise<AuthTokenResponse> {
+export async function loginUser(
+  email: string,
+  password: string,
+  rememberDevice = true,
+): Promise<AuthTokenResponse> {
   const result = await apiRequest(
     "/auth/login",
-    { method: "POST", body: { email, password }, auth: false, allowRefreshRetry: false },
+    {
+      method: "POST",
+      body: { email, password, remember_device: rememberDevice },
+      auth: false,
+      allowRefreshRetry: false,
+    },
     AuthTokenResponseSchema,
   );
   setAuthSession(result);

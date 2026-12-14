@@ -36,6 +36,7 @@ _OAUTH_TX_COOKIE_NAME = "oauth_tx"
 @public_endpoint
 async def start_oauth(
     provider: OAuthProviderName,
+    request: Request,
     controller: OAuthControllerDep,
     ctx: RequestCtxDep,
     next_path: Annotated[str | None, Query(alias="next", max_length=256)] = None,
@@ -48,6 +49,7 @@ async def start_oauth(
         next_path=next_path,
         redirect_uri=redirect_uri,
         locale=locale,
+        accept_header=request.headers.get("accept", ""),
         ctx=ctx,
     )
 
