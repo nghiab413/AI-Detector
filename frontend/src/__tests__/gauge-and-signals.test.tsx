@@ -31,21 +31,21 @@ describe("SignalList, ImageHeatmapViewer & DocumentSpansViewer", () => {
   const sampleSignals: SignalOut[] = [
     {
       signal_name: "img_ela",
-      display_name: "Phân tích mức sai lệch nén ảnh (ELA)",
-      target_axis: "manipulation",
+      display_name: "Mức lỗi nén phục vụ ước lượng AI (ELA)",
+      target_axis: "ai",
       value: 0.85,
-      weight: 0.28,
+      weight: 0.2,
       effective_weight: 0.35,
       status: "ok",
-      evidence: "Vùng góc phải có sai lệch nén cao.",
+      evidence: "Phân bố mức lỗi nén hỗ trợ ước lượng AI.",
       details: { p98_zscore: 5.4, hotspot_fraction: 0.12 },
     },
     {
       signal_name: "img_c2pa",
       display_name: "Chứng thực nguồn gốc Content Credentials (C2PA)",
-      target_axis: "both",
+      target_axis: "ai",
       value: null,
-      weight: 0.2,
+      weight: 0.25,
       effective_weight: 0.0,
       status: "n/a",
       evidence: "Ảnh không có manifest C2PA.",
@@ -57,7 +57,7 @@ describe("SignalList, ImageHeatmapViewer & DocumentSpansViewer", () => {
     const user = userEvent.setup();
     render(<SignalList signals={sampleSignals} />);
 
-    expect(screen.getByText("Phân tích mức sai lệch nén ảnh (ELA)")).toBeInTheDocument();
+    expect(screen.getByText("Mức lỗi nén phục vụ ước lượng AI (ELA)")).toBeInTheDocument();
     expect(screen.getByText("85%")).toBeInTheDocument();
     expect(screen.getByText("N/A")).toBeInTheDocument();
 

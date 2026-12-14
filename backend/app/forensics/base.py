@@ -10,14 +10,23 @@ from numpy.typing import NDArray
 from PIL import Image, ImageFile
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.i18n import normalize_locale
+
 Image.MAX_IMAGE_PIXELS = 25_000_000
 ImageFile.LOAD_TRUNCATED_IMAGES = False
 
 DISCLAIMER_VI = "Kết quả chỉ mang tính ước lượng xác suất, không phải bằng chứng pháp lý."
+DISCLAIMER_EN = "Results are probabilistic estimates only, not legal proof."
 MAX_META_STR_LEN = 512
 MAX_DETAILS_ITEMS = 64
 
-SignalAxis = Literal["ai", "manipulation", "both"]
+
+def get_disclaimer(locale: str | None = None) -> str:
+    """Return localized legal/probabilistic disclaimer (`vi` or `en`)."""
+    return DISCLAIMER_EN if normalize_locale(locale) == "en" else DISCLAIMER_VI
+
+
+SignalAxis = Literal["ai"]
 SignalStatus = Literal["ok", "n/a", "error"]
 VerdictLevel = Literal["low", "medium", "high"]
 
@@ -132,29 +141,22 @@ class ForensicsThresholds(BaseModel):
     ela_quality: int = Field(default=90, ge=70, le=98)
     ela_block_size: int = Field(default=16, ge=8, le=32)
     ela_zscore_trigger: float = Field(default=3.0, ge=1.5, le=8.0)
-    noise_block_size: int = Field(default=32, ge=8, le=64)
-    noise_zscore_trigger: float = Field(default=2.6, ge=1.5, le=8.0)
-    copy_move_max_features: int = Field(default=1500, ge=200, le=4000)
-    copy_move_min_distance_ratio: float = Field(default=0.06, ge=0.02, le=0.3)
-    copy_move_min_cluster: int = Field(default=8, ge=4, le=50)
     freq_peak_zscore_trigger: float = Field(default=3.2, ge=1.5, le=8.0)
-    double_jpeg_comb_trigger: float = Field(default=0.35, ge=0.1, le=0.95)
-    missing_exif_score: float = Field(default=0.45, ge=0.0, le=0.6)
 
 
 class ImageForensicsReport(BaseModel):
-    """Full pure-local image forensics report returned by the Phase 6 pipeline."""
+    """Full pure-local AI-only image forensics report returned by the v2 pipeline."""
 
     model_config = ConfigDict(extra="forbid")
 
     signals: list[SignalResult]
     overlays: list[DerivedOverlay] = Field(default_factory=list)
     ai_probability: float = Field(ge=0.0, le=100.0)
-    manipulation_probability: float = Field(ge=0.0, le=100.0)
     confidence: float = Field(ge=5.0, le=95.0)
     verdict_level: VerdictLevel
     limitations: list[str] = Field(default_factory=list)
     disclaimer: str = DISCLAIMER_VI
+    exif_tree: dict[str, object] = Field(default_factory=dict)
     total_duration_ms: int = Field(default=0, ge=0)
 
 

@@ -23,6 +23,9 @@ const FORBIDDEN_PATTERNS = [
   { name: "REDIS_PASSWORD env name", regex: /REDIS_PASSWORD/i },
   { name: "RUSTFS_ROOT secret name", regex: /RUSTFS_ROOT/i },
   { name: "Private key PEM block", regex: /BEGIN [A-Z ]*PRIVATE KEY/ },
+  { name: "Removed v1 manipulation_probability field", regex: /manipulation_probability/i },
+  { name: "Forbidden Tailwind CDN URL", regex: /cdn\.tailwindcss\.com/i },
+  { name: "Forbidden Google Fonts CDN URL", regex: /fonts\.googleapis\.com/i },
 ];
 
 function walkFiles(dir) {

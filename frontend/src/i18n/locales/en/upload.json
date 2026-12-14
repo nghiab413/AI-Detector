@@ -1,0 +1,35 @@
+{
+  "title": "Upload File for Analysis",
+  "subtitle": "Supports images (JPEG, PNG, WebP ≤ 20 MB) and documents (PDF, DOCX ≤ 25 MB). Browser checks are preliminary only — the server re-verifies magic bytes and security.",
+  "dropzone": {
+    "prompt": "Drag and drop a file here or browse from device",
+    "hint": "JPEG, PNG, WebP (≤ 20 MB) • PDF, DOCX (≤ 25 MB)",
+    "chooseFile": "Choose file from device",
+    "previewAlt": "Preview of {{filename}}",
+    "clearAria": "Remove selected file"
+  },
+  "outputLanguage": {
+    "label": "AI report language",
+    "hint": "Language for explanation and remediation advice (independent of file text language).",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "stages": {
+    "idle": "",
+    "presigning": "Requesting secure upload link...",
+    "uploading": "Uploading file to private storage...",
+    "completing": "Confirming completed upload...",
+    "validating": "Server is verifying real file type and safety...",
+    "starting_analysis": "Queueing analysis job..."
+  },
+  "actions": {
+    "cancelUpload": "Cancel upload",
+    "startUpload": "Upload & start analysis"
+  },
+  "errors": {
+    "aborted": "File upload was canceled.",
+    "rejectedFallback": "File was rejected during format and safety verification.",
+    "validationTimeout": "Timed out waiting for file validation; please check again shortly.",
+    "uploadFailed": "File upload failed. Please try again."
+  }
+}

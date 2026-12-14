@@ -12,7 +12,7 @@ Host/endpoint architecture (Nginx `/storage/` proxy):
   strictly through `https://localhost/storage/uploads/...` without ever exposing `rustfs:9000`.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
@@ -27,6 +27,7 @@ from botocore.exceptions import ClientError
 from app.core.config import Settings
 
 _SAFE_KEY_PREFIX = "users/"
+_SAFE_KEY_PREFIXES = ("users/", "workspaces/")
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,11 +49,11 @@ class ObjectHead:
 
 
 def validate_object_key(object_key: str) -> str:
-    """Reject traversal, absolute paths, null bytes, or keys outside `users/`."""
+    """Reject traversal, absolute paths, null bytes, or keys outside `users/` or `workspaces/`."""
     if not object_key or "\x00" in object_key or "\\" in object_key:
         raise ValueError("Invalid object key")
-    if not object_key.startswith(_SAFE_KEY_PREFIX):
-        raise ValueError("Object key must reside under users/ prefix")
+    if not object_key.startswith(_SAFE_KEY_PREFIXES):
+        raise ValueError("Object key must reside under users/ or workspaces/ prefix")
     parts = PurePosixPath(object_key).parts
     if any(part in ("..", ".", "/") for part in parts) or len(parts) < 3:
         raise ValueError("Object key contains unsafe path segment")
@@ -231,10 +232,31 @@ class StorageService:
                 if code not in ("404", "NoSuchKey", "NotFound"):
                     raise
 
+    async def delete_objects(self, keys: Iterable[str]) -> int:
+        """Delete each valid non-empty object key idempotently under users/ or workspaces/."""
+        removed = 0
+        for raw_key in keys:
+            if not raw_key:
+                continue
+            await self.delete_object(raw_key)
+            removed += 1
+        return removed
+
+    async def copy_object(self, *, source_key: str, dest_key: str) -> None:
+        """Copy an existing object server-side inside the private bucket without sharing keys."""
+        safe_src = validate_object_key(source_key)
+        safe_dst = validate_object_key(dest_key)
+        async with self._internal_client() as client:
+            await client.copy_object(
+                Bucket=self._bucket,
+                CopySource={"Bucket": self._bucket, "Key": safe_src},
+                Key=safe_dst,
+            )
+
     async def list_keys(self, prefix: str = _SAFE_KEY_PREFIX) -> list[str]:
-        """List all object keys under a prefix within `users/`."""
-        if not prefix.startswith(_SAFE_KEY_PREFIX) or ".." in prefix:
-            raise ValueError("Prefix must reside under users/")
+        """List all object keys under a prefix within `users/` or `workspaces/`."""
+        if not prefix.startswith(_SAFE_KEY_PREFIXES) or ".." in prefix:
+            raise ValueError("Prefix must reside under users/ or workspaces/")
         keys: list[str] = []
         continuation: str | None = None
         async with self._internal_client() as client:
@@ -245,7 +267,7 @@ class StorageService:
                 resp = await client.list_objects_v2(**kwargs)
                 for item in resp.get("Contents", []):
                     key = str(item["Key"])
-                    if key.startswith(_SAFE_KEY_PREFIX):
+                    if key.startswith(_SAFE_KEY_PREFIXES):
                         keys.append(key)
                 if not resp.get("IsTruncated"):
                     break
@@ -272,6 +294,15 @@ class StorageService:
                 if not chunk:
                     break
                 yield bytes(chunk)
+
+    async def get_bytes(self, object_key: str, *, max_bytes: int = 20_000_000) -> bytes:
+        """Read an internal bucket object cleanly up to `max_bytes`."""
+        buf = bytearray()
+        async for chunk in self.get_object_stream(object_key):
+            if len(buf) + len(chunk) > max_bytes:
+                raise ValueError("Object exceeds configured in-memory read limit.")
+            buf.extend(chunk)
+        return bytes(buf)
 
     async def put_bytes(
         self,

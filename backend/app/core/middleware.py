@@ -13,6 +13,13 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.types import ASGIApp
 
 from app.core.config import Settings
+from app.core.i18n import (
+    DEFAULT_LOCALE,
+    parse_accept_language,
+    reset_current_locale,
+    set_current_locale,
+    translate_error_message,
+)
 from app.schemas.common import ErrorBody, ErrorResponse
 
 logger = structlog.get_logger(__name__)
@@ -26,38 +33,53 @@ def _build_middleware_error(
     status_code: int,
     code: str,
     message: str,
+    message_key: str | None = None,
 ) -> JSONResponse:
     rid = str(getattr(request.state, "request_id", "unknown"))
-    body = ErrorResponse(error=ErrorBody(code=code, message=message, request_id=rid))
+    locale = str(getattr(request.state, "locale", DEFAULT_LOCALE))
+    localized = translate_error_message(
+        code=code,
+        locale=locale,
+        message_key=message_key,
+        fallback=message,
+    )
+    body = ErrorResponse(error=ErrorBody(code=code, message=localized, request_id=rid))
     return JSONResponse(
         status_code=status_code,
         content=body.model_dump(exclude_none=True),
-        headers={"X-Request-ID": rid},
+        headers={"X-Request-ID": rid, "Content-Language": locale},
     )
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
-    """Attach a correlation X-Request-ID and emit privacy-safe request logs."""
+    """Attach X-Request-ID, resolve request locale (`vi`/`en`), and emit access logs."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         incoming = request.headers.get("X-Request-ID", "")
         request_id = incoming if _SAFE_REQUEST_ID_RE.match(incoming) else f"req_{uuid.uuid4().hex}"
+        locale = parse_accept_language(request.headers.get("Accept-Language"))
         request.state.request_id = request_id
+        request.state.locale = locale
 
+        locale_token = set_current_locale(locale)
         structlog.contextvars.clear_contextvars()
-        structlog.contextvars.bind_contextvars(request_id=request_id)
+        structlog.contextvars.bind_contextvars(request_id=request_id, locale=locale)
         started = time.perf_counter()
 
         try:
             response = await call_next(request)
         finally:
             structlog.contextvars.clear_contextvars()
+            reset_current_locale(locale_token)
 
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        effective_locale = str(getattr(request.state, "locale", locale))
         response.headers["X-Request-ID"] = request_id
+        response.headers.setdefault("Content-Language", effective_locale)
         logger.info(
             "http_request",
             request_id=request_id,
+            locale=effective_locale,
             method=request.method,
             path=request.url.path,
             status_code=response.status_code,
@@ -84,6 +106,7 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
                     status_code=status.HTTP_400_BAD_REQUEST,
                     code="BAD_REQUEST",
                     message="Header Content-Length không hợp lệ.",
+                    message_key="MIDDLEWARE.INVALID_CONTENT_LENGTH",
                 )
             if parsed_len > self._max_body_bytes:
                 return _build_middleware_error(
@@ -131,8 +154,14 @@ def register_middlewares(app: FastAPI, settings: Settings) -> None:
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Request-ID"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-CSRF-Token",
+            "X-Request-ID",
+            "Accept-Language",
+        ],
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(RequestTimeoutMiddleware, timeout_seconds=settings.request_timeout_seconds)

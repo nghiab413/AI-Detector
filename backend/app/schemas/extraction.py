@@ -44,6 +44,8 @@ class PdfMetadata(BaseModel):
     creator: str | None = None
     author: str | None = None
     title: str | None = None
+    keywords: str | None = None
+    subject: str | None = None
     creation_date: str | None = None
     mod_date: str | None = None
     revision_count: int = Field(default=1, ge=1)
@@ -72,6 +74,8 @@ class DocxCoreProperties(BaseModel):
     author: str | None = None
     last_modified_by: str | None = None
     title: str | None = None
+    keywords: str | None = None
+    subject: str | None = None
     created: str | None = None
     modified: str | None = None
     revision: int | None = None

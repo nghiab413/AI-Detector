@@ -32,5 +32,7 @@ Write-SecretIfMissing "rustfs_root_password" (New-RandomHex 32)
 Write-SecretIfMissing "rustfs_app_access_key" "aidetectorappdev"
 Write-SecretIfMissing "rustfs_app_secret_key" (New-RandomHex 32)
 Write-SecretIfMissing "deepseek_api_key" "replace-with-deepseek-api-key"
+Write-SecretIfMissing "oauth_google_client_secret" "dev-oauth-google-unconfigured"
+Write-SecretIfMissing "oauth_facebook_app_secret" "dev-oauth-facebook-unconfigured"
 
 Write-Host "[secrets] Local dev secrets ready in $secretDir (gitignored)"

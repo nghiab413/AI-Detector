@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="{{ lang | default('en') }}">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:24px;background-color:#f8fafc;font-family:Inter,Arial,sans-serif;color:#0f172a;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+    <div style="background:#00629e;color:#ffffff;padding:20px 24px;">
+      <strong style="font-size:18px;">AIDetector</strong>
+    </div>
+    <div style="padding:24px;line-height:1.6;font-size:14px;">
+      {% block content %}{% endblock %}
+    </div>
+    <div style="padding:16px 24px;background:#f1f5f9;color:#475569;font-size:12px;">
+      Automated email from AIDetector. Please do not reply directly to this message.
+    </div>
+  </div>
+</body>
+</html>

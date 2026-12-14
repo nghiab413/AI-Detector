@@ -1,0 +1,39 @@
+{
+  "title": "Lịch sử phân tích của bạn",
+  "subtitle": "Theo dõi trạng thái, phần trăm ước lượng AI và xem báo cáo chi tiết.",
+  "uploadButton": "Tải tệp phân tích mới",
+  "filters": {
+    "categoryLabel": "Loại tệp:",
+    "all": "Tất cả",
+    "image": "Hình ảnh",
+    "pdf": "PDF",
+    "docx": "Word (DOCX)",
+    "statusLabel": "Trạng thái:",
+    "sortLabel": "Sắp xếp:",
+    "sortNewest": "Mới nhất",
+    "sortHighestAi": "% AI cao nhất"
+  },
+  "table": {
+    "loadingAria": "Đang tải danh sách phân tích",
+    "file": "Tệp",
+    "status": "Trạng thái",
+    "aiPercent": "% AI",
+    "createdAt": "Thời gian",
+    "actions": "Thao tác",
+    "confirmDelete": "Xác nhận xóa",
+    "deleteAria": "Xóa phân tích {{filename}}"
+  },
+  "empty": {
+    "title": "Chưa có phân tích nào",
+    "description": "Tải lên một hình ảnh (JPEG, PNG, WebP) hoặc tài liệu (PDF, DOCX) để nhận báo cáo ước lượng khả năng tạo sinh bởi AI.",
+    "cta": "Bắt đầu phân tích đầu tiên"
+  },
+  "pagination": {
+    "count_other": "Tổng cộng {{count}} phân tích",
+    "pageSummary": "Trang {{page}} / {{totalPages}}"
+  },
+  "errors": {
+    "loadFailed": "Không thể tải danh sách phân tích.",
+    "deleteFailed": "Không thể xóa phân tích."
+  }
+}

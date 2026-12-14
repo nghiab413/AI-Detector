@@ -1,0 +1,80 @@
+{
+  "jobs": {
+    "title": "Tiến trình xử lý nền",
+    "subtitle": "Theo dõi thời gian thực các tác vụ kiểm tra tệp, quét và dọn dẹp.",
+    "empty": "Hiện chưa có tác vụ nền nào.",
+    "connectionSse": "Realtime SSE đang hoạt động",
+    "connectionPolling": "Đang đồng bộ dự phòng (Polling)",
+    "connectionReconnecting": "Đang kết nối lại SSE…",
+    "activeCountBadge": "{{count}} tác vụ đang chạy",
+    "tabs": {
+      "all": "Tất cả",
+      "active": "Đang xử lý",
+      "completed": "Hoàn tất",
+      "failed": "Lỗi / Đã hủy"
+    },
+    "status": {
+      "queued": "Đang chờ",
+      "running": "Đang xử lý",
+      "completed": "Hoàn tất",
+      "failed": "Thất bại",
+      "cancelled": "Đã hủy"
+    },
+    "types": {
+      "validate": "Kiểm chứng tệp",
+      "scan": "Quét bài nộp",
+      "rescan": "Quét lại",
+      "similarity": "So sánh tương đồng",
+      "export": "Xuất báo cáo",
+      "webhook": "Gửi webhook",
+      "purge": "Dọn thùng rác",
+      "digest": "Tổng hợp email"
+    },
+    "actions": {
+      "cancel": "Hủy",
+      "retry": "Thử lại",
+      "refresh": "Làm mới",
+      "scanNow": "Quét ngay"
+    },
+    "toasts": {
+      "completed": "Hoàn tất tác vụ: {{label}}",
+      "failed": "Tác vụ thất bại: {{label}}",
+      "cancelled": "Đã cập nhật trạng thái hủy tác vụ.",
+      "retried": "Đã đưa tác vụ vào hàng đợi chạy lại.",
+      "scanQueued": "Đã đưa bài nộp vào hàng đợi quét."
+    }
+  },
+  "inbox": {
+    "title": "Thông báo & Cài đặt Email",
+    "subtitle": "Theo dõi kết quả xử lý, cập nhật đợt thu nhận và quản lý email tổng hợp.",
+    "dropdownTitle": "Thông báo",
+    "unreadBadge": "{{count}} chưa đọc",
+    "markAllRead": "Đánh dấu tất cả đã đọc",
+    "viewAll": "Xem tất cả thông báo",
+    "empty": "Không có thông báo nào.",
+    "filterAll": "Tất cả",
+    "filterUnread": "Chưa đọc",
+    "unreadDot": "Chưa đọc",
+    "markReadAria": "Đánh dấu đã đọc",
+    "allMarkedToast": "Đã đánh dấu tất cả thông báo là đã đọc."
+  },
+  "prefs": {
+    "title": "Tùy chọn Email & Daily Digest",
+    "subtitle": "Kiểm soát cách hệ thống gửi email khi có kết quả xử lý hoặc thay đổi lịch.",
+    "modeLabel": "Chế độ gửi Email",
+    "modes": {
+      "immediate": "Gửi email ngay khi phát sinh sự kiện",
+      "daily_digest": "Gom tổng hợp một email mỗi ngày (Daily Digest)",
+      "off": "Chỉ thông báo trong ứng dụng (tắt email thông thường)"
+    },
+    "categoriesTitle": "Nhóm thông báo qua Email",
+    "analysisCompleted": "Hoàn tất kiểm chứng & quét bài nộp",
+    "reviewDecided": "Kết quả kiểm duyệt & giải quyết kháng cáo",
+    "submissionFlagged": "Cảnh báo bài nộp vượt ngưỡng cần kiểm duyệt",
+    "campaignSchedule": "Thay đổi lịch / hạn chót đợt thu nhận",
+    "invites": "Lời mời tham gia Workspace",
+    "largeDocument": "Hoàn tất đọc & xử lý tệp kích thước lớn",
+    "securityAlerts": "Cảnh báo bảo mật & đăng nhập (Bắt buộc luôn bật)",
+    "savedToast": "Đã lưu tùy chọn thông báo."
+  }
+}

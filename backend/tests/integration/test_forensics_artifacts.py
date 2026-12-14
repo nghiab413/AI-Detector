@@ -1,4 +1,4 @@
-"""Live RustFS + Nginx integration tests for Phase 6 derived forensics overlays."""
+"""Live RustFS + Nginx integration tests for v2 derived AI ELA overlay artifacts."""
 
 import os
 import uuid
@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.forensics.artifacts import persist_derived_overlays, sign_derived_artifacts
 from app.forensics.pipeline import run_image_forensics
 from app.services.storage import StorageService
-from tests.fixtures.forensics_images import make_copy_move_jpeg, make_spliced_jpeg
+from tests.fixtures.forensics_images import make_spliced_jpeg
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_DB_INTEGRATION") != "1",
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(
 
 
 async def test_derived_heatmaps_persist_to_rustfs_and_download_via_presigned_get() -> None:
-    """ELA & copy-move overlays persist under users/{id}/derived/ and serve via presigned GET."""
+    """ELA overlay persists under users/{id}/derived/ and serves via presigned GET."""
     settings = get_settings()
     storage = StorageService(settings)
     owner_id = uuid.uuid4()
@@ -28,13 +28,9 @@ async def test_derived_heatmaps_persist_to_rustfs_and_download_via_presigned_get
     uploaded_keys: list[str] = []
 
     try:
-        splice_report = await run_image_forensics(make_spliced_jpeg(384, 384))
-        cm_report = await run_image_forensics(make_copy_move_jpeg(384, 384))
-        overlays = [
-            *[ov for ov in splice_report.overlays if ov.kind == "ela_heatmap"],
-            *[ov for ov in cm_report.overlays if ov.kind == "copy_move_overlay"],
-        ]
-        assert {ov.kind for ov in overlays} == {"ela_heatmap", "copy_move_overlay"}
+        report = await run_image_forensics(make_spliced_jpeg(384, 384))
+        overlays = [ov for ov in report.overlays if ov.kind == "ela_heatmap"]
+        assert {ov.kind for ov in overlays} == {"ela_heatmap"}
 
         stored = await persist_derived_overlays(
             storage=storage,
@@ -43,13 +39,12 @@ async def test_derived_heatmaps_persist_to_rustfs_and_download_via_presigned_get
             overlays=overlays,
         )
         uploaded_keys.extend(item.object_key for item in stored)
-        assert len(stored) == 2
+        assert len(stored) == 1
         for item in stored:
             assert item.object_key.startswith(f"users/{owner_id}/derived/{analysis_id}/")
             head = await storage.head_object(item.object_key)
             assert head is not None and head.size > 100
 
-        # Cross-owner signing must be rejected immediately (IDOR defense-in-depth)
         with pytest.raises(ValueError, match="owner scope"):
             sign_derived_artifacts(
                 storage=storage,
@@ -57,21 +52,19 @@ async def test_derived_heatmaps_persist_to_rustfs_and_download_via_presigned_get
                 artifacts=stored,
             )
 
-        # Valid owner receives short-lived presigned GET URL routed through Nginx /storage/
         signed = sign_derived_artifacts(
             storage=storage,
             owner_id=owner_id,
             artifacts=stored,
             expires_in=60,
         )
-        assert len(signed) == 2
+        assert len(signed) == 1
 
         edge_https = os.environ.get("EDGE_HTTPS_URL", "https://nginx:8443")
         async with httpx.AsyncClient(verify=False, timeout=15.0) as client:  # noqa: S501 — local dev self-signed TLS
             for artifact in signed:
                 assert "/storage/" in artifact.url
                 assert "rustfs" not in artifact.url
-                # Rewrite host to internal nginx container address while preserving Host: localhost
                 path_and_query = artifact.url.split("https://localhost", maxsplit=1)[1]
                 resp = await client.get(
                     f"{edge_https}{path_and_query}",

@@ -4,7 +4,8 @@
 
 import { Bot, RefreshCw, Send, Square, Sparkles, User as UserIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { SUGGESTED_CHAT_QUESTIONS, translateErrorCode } from "../i18n/vi";
+import { useTranslation } from "react-i18next";
+import { getSuggestedChatQuestions, translateErrorCode } from "../i18n/vi";
 import { ApiError, createChatSession } from "../lib/apiClient";
 import { streamChatMessage } from "../lib/sseClient";
 import { SafeMarkdown } from "./SafeMarkdown";
@@ -20,6 +21,8 @@ interface LocalMessage {
 const MAX_MESSAGE_LEN = 2000;
 
 export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
+  const { t } = useTranslation("analysis");
+  const { t: tc } = useTranslation("common");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [input, setInput] = useState("");
@@ -45,7 +48,7 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
     const trimmed = rawQuestion.trim();
     if (!trimmed || isStreaming) return;
     if (trimmed.length > MAX_MESSAGE_LEN) {
-      setErrorText(`Câu hỏi tối đa ${MAX_MESSAGE_LEN} ký tự.`);
+      setErrorText(t("chat.tooLong", { max: MAX_MESSAGE_LEN }));
       return;
     }
 
@@ -57,7 +60,7 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
     let activeSessionId = sessionId;
     if (!activeSessionId) {
       try {
-        const created = await createChatSession(analysisId, "Giải thích kết quả phân tích");
+        const created = await createChatSession(analysisId, t("chat.defaultSessionTitle"));
         activeSessionId = created.id;
         setSessionId(created.id);
       } catch (err: unknown) {
@@ -141,7 +144,7 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
 
   return (
     <section
-      aria-label="Trợ lý giải thích kết quả phân tích"
+      aria-label={t("chat.sectionAria")}
       className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -149,10 +152,10 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
           <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              Hỏi trợ lý giải thích kết quả
+              {t("chat.title")}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Trả lời dựa trên các tín hiệu kỹ thuật của riêng kết quả phân tích này (ước lượng, không phải bằng chứng pháp lý).
+              {t("chat.subtitle")}
             </p>
           </div>
         </div>
@@ -167,10 +170,10 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
         {messages.length === 0 ? (
           <div className="space-y-3">
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Chọn một câu hỏi gợi ý bên dưới hoặc đặt câu hỏi của bạn:
+              {t("chat.suggestedPromptHeading")}
             </p>
             <div className="flex flex-wrap gap-2">
-              {SUGGESTED_CHAT_QUESTIONS.map((q) => (
+              {getSuggestedChatQuestions().map((q) => (
                 <button
                   key={q}
                   type="button"
@@ -211,17 +214,17 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
                       <SafeMarkdown content={msg.content} />
                     ) : (
                       <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Đang tổng hợp giải thích...
+                        {t("chat.synthesizing")}
                       </span>
                     )}
                     {msg.streaming && (
                       <span className="mt-1 inline-block text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                        Đang trả lời...
+                        {t("chat.streaming")}
                       </span>
                     )}
                     {msg.truncated && !msg.streaming && (
                       <span className="mt-1.5 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                        Phản hồi đã dừng giữa chừng
+                        {t("chat.truncatedBadge")}
                       </span>
                     )}
                   </>
@@ -253,7 +256,7 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
               className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-2.5 py-1 font-semibold text-white hover:bg-rose-800"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Thử lại</span>
+              <span>{tc("actions.retry")}</span>
             </button>
           )}
         </div>
@@ -266,7 +269,7 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
         <div className="flex items-end gap-2">
           <div className="flex-1">
             <label htmlFor="chat-question-input" className="sr-only">
-              Nhập câu hỏi về kết quả phân tích
+              {t("chat.inputLabel")}
             </label>
             <textarea
               id="chat-question-input"
@@ -281,11 +284,11 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
                   void sendQuestion(input);
                 }
               }}
-              placeholder="Đặt câu hỏi về các tín hiệu, mức độ tin cậy hoặc cách kiểm chứng..."
+              placeholder={t("chat.inputPlaceholder")}
               className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             <div className="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Enter để gửi, Shift+Enter xuống dòng</span>
+              <span>{t("chat.enterHint")}</span>
               <span>
                 {input.length}/{MAX_MESSAGE_LEN}
               </span>
@@ -299,7 +302,7 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700"
             >
               <Square className="h-4 w-4" aria-hidden="true" />
-              <span>Dừng</span>
+              <span>{t("chat.stop")}</span>
             </button>
           ) : (
             <button
@@ -308,7 +311,7 @@ export function ChatPanel({ analysisId }: { analysisId: string }): ReactNode {
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
-              <span>Gửi</span>
+              <span>{t("chat.send")}</span>
             </button>
           )}
         </div>

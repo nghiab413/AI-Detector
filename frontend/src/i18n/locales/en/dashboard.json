@@ -1,0 +1,40 @@
+{
+  "title": "Your Analysis History",
+  "subtitle": "Track processing status, estimated AI likelihood, and inspect full reports.",
+  "uploadButton": "Upload New File",
+  "filters": {
+    "categoryLabel": "File type:",
+    "all": "All",
+    "image": "Image",
+    "pdf": "PDF",
+    "docx": "Word (DOCX)",
+    "statusLabel": "Status:",
+    "sortLabel": "Sort by:",
+    "sortNewest": "Newest first",
+    "sortHighestAi": "Highest AI % first"
+  },
+  "table": {
+    "loadingAria": "Loading analysis list",
+    "file": "File",
+    "status": "Status",
+    "aiPercent": "AI %",
+    "createdAt": "Created",
+    "actions": "Actions",
+    "confirmDelete": "Confirm delete",
+    "deleteAria": "Delete analysis {{filename}}"
+  },
+  "empty": {
+    "title": "No analyses yet",
+    "description": "Upload an image (JPEG, PNG, WebP) or document (PDF, DOCX) to receive a probabilistic AI-generation estimate report.",
+    "cta": "Start your first analysis"
+  },
+  "pagination": {
+    "count_one": "Total {{count}} analysis",
+    "count_other": "Total {{count}} analyses",
+    "pageSummary": "Page {{page}} of {{totalPages}}"
+  },
+  "errors": {
+    "loadFailed": "Failed to load analysis history.",
+    "deleteFailed": "Failed to delete analysis."
+  }
+}

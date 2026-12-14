@@ -202,11 +202,10 @@ async def test_cascade_deletes_and_audit_service_sanitization(db_session: AsyncS
     analysis = Analysis(
         owner_id=user.id,
         file_id=file_rec.id,
-        algorithm_version="v1.0.0",
+        algorithm_version="2.0",
         status="done",
         progress=100,
         ai_probability=Decimal("42.50"),
-        manipulation_probability=Decimal("15.00"),
         confidence=Decimal("75.00"),
         verdict_level="medium",
     )
@@ -217,7 +216,7 @@ async def test_cascade_deletes_and_audit_service_sanitization(db_session: AsyncS
     dup_analysis = Analysis(
         owner_id=user.id,
         file_id=file_rec.id,
-        algorithm_version="v1.0.0",
+        algorithm_version="2.0",
         status="queued",
     )
     db_session.add(dup_analysis)
@@ -317,3 +316,134 @@ async def test_cascade_deletes_and_audit_service_sanitization(db_session: AsyncS
         await db_session.execute(select(AuditLog).where(AuditLog.id == audit_id))
     ).scalar_one()
     assert persisted_audit.actor_user_id is None
+
+
+@pytest.mark.asyncio
+async def test_migration_0002_upgrade_downgrade_with_existing_v1_data(
+    migrated_test_db: str,
+) -> None:
+    """Verify migration 0002 cleanly migrates pre-existing v1 analyses & signals up and down."""
+    settings = get_settings()
+    _run_alembic("downgrade", "0001_initial_schema")
+
+    conn = await asyncpg.connect(
+        host=settings.postgres_host,
+        port=settings.postgres_port,
+        user=settings.postgres_user,
+        password=settings.db_password.get_secret_value(),
+        database=migrated_test_db,
+    )
+    uid = uuid.uuid4()
+    fid = uuid.uuid4()
+    aid = uuid.uuid4()
+    try:
+        await conn.execute(
+            "INSERT INTO users (id, email, password_hash) VALUES ($1, $2, $3)",
+            uid,
+            f"v1mig_{uid.hex[:8]}@example.com",
+            "$argon2id$hash",
+        )
+        await conn.execute(
+            """
+            INSERT INTO files (
+                id, owner_id, object_key, original_filename, declared_mime,
+                file_category, declared_size, status, expires_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW() + INTERVAL '30 days')
+            """,
+            fid,
+            uid,
+            f"users/{uid}/{fid}",
+            "legacy.jpg",
+            "image/jpeg",
+            "image",
+            4096,
+            "ready",
+        )
+        await conn.execute(
+            """
+            INSERT INTO analyses (
+                id, owner_id, file_id, algorithm_version, status, progress,
+                ai_probability, manipulation_probability, confidence, verdict_level
+            ) VALUES ($1, $2, $3, 'v1.0.0', 'done', 100, 40.00, 72.50, 68.00, 'high')
+            """,
+            aid,
+            uid,
+            fid,
+        )
+        await conn.execute(
+            """
+            INSERT INTO analysis_signals (
+                id, owner_id, analysis_id, signal_name, target_axis, value, weight, status, evidence
+            ) VALUES
+                ($1, $4, $5, 'img_copy_move', 'manipulation', 0.85, 0.25, 'ok', 'legacy manip'),
+                ($2, $4, $5, 'img_c2pa', 'both', 0.15, 0.20, 'ok', 'legacy c2pa'),
+                ($3, $4, $5, 'img_ai_metadata_sig', 'ai', 0.00, 0.30, 'ok', 'legacy ai')
+            """,
+            uuid.uuid4(),
+            uuid.uuid4(),
+            uuid.uuid4(),
+            uid,
+            aid,
+        )
+    finally:
+        await conn.close()
+
+    # Upgrade to 0002 with live v1 rows present
+    _run_alembic("upgrade", "0002_remove_manipulation_axis")
+
+    conn = await asyncpg.connect(
+        host=settings.postgres_host,
+        port=settings.postgres_port,
+        user=settings.postgres_user,
+        password=settings.db_password.get_secret_value(),
+        database=migrated_test_db,
+    )
+    try:
+        cols = await conn.fetch(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'analyses'"
+        )
+        col_names = {r["column_name"] for r in cols}
+        assert "manipulation_probability" not in col_names
+
+        sigs = await conn.fetch(
+            "SELECT signal_name, target_axis FROM analysis_signals WHERE analysis_id = $1",
+            aid,
+        )
+        sig_map = {r["signal_name"]: r["target_axis"] for r in sigs}
+        assert "img_copy_move" not in sig_map
+        assert sig_map == {"img_c2pa": "ai", "img_ai_metadata_sig": "ai"}
+
+        # CHECK constraint rejects non-'ai' target_axis after migration 0002
+        with pytest.raises(asyncpg.CheckViolationError):
+            await conn.execute(
+                """
+                INSERT INTO analysis_signals (
+                    id, owner_id, analysis_id, signal_name, target_axis,
+                    value, weight, status, evidence
+                ) VALUES ($1, $2, $3, 'bad_axis', 'manipulation', 0.5, 0.2, 'ok', 'forbidden')
+                """,
+                uuid.uuid4(),
+                uid,
+                aid,
+            )
+    finally:
+        await conn.close()
+
+    # Downgrade to 0001 and re-upgrade to head cleanly
+    _run_alembic("downgrade", "0001_initial_schema")
+    conn = await asyncpg.connect(
+        host=settings.postgres_host,
+        port=settings.postgres_port,
+        user=settings.postgres_user,
+        password=settings.db_password.get_secret_value(),
+        database=migrated_test_db,
+    )
+    try:
+        cols = await conn.fetch(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'analyses'"
+        )
+        assert "manipulation_probability" in {r["column_name"] for r in cols}
+    finally:
+        await conn.close()
+
+    _run_alembic("upgrade", "head")

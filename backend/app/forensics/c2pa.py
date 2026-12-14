@@ -17,7 +17,6 @@ _C2PA_AI_RE = re.compile(
     r"(?i)(trainedalgorithmicmedia|compositewithtrainedalgorithmicmedia|"
     r"algorithmicmedia|firefly|dall[\s\-]?e|midjourney|stable\s*diffusion)"
 )
-_C2PA_EDIT_RE = re.compile(r"(?i)(c2pa\.edited|c2pa\.drawing|c2pa\.placed|photoshop|lightroom)")
 _C2PA_CAPTURE_RE = re.compile(r"(?i)(digitalcapture|c2pa\.created)")
 _MAX_JUMBF_SCAN = 1_048_576
 
@@ -70,8 +69,8 @@ class C2paSignal:
 
     signal_name = "img_c2pa"
     display_name = "Chứng thực nguồn gốc Content Credentials (C2PA)"
-    target_axis: SignalAxis = "both"
-    default_weight = 0.20
+    target_axis: SignalAxis = "ai"
+    default_weight = 0.25
 
     def analyze(self, ctx: ImageForensicsContext, thresholds: ForensicsThresholds) -> SignalOutcome:
         del thresholds
@@ -125,12 +124,6 @@ class C2paSignal:
                 )
             )
             claim = "ai_generated"
-        elif _C2PA_EDIT_RE.search(manifest_text):
-            val = 0.78 if verified else 0.68
-            evidence = "Ảnh chứa lịch sử Content Credentials (C2PA) ghi nhận đã qua chỉnh sửa" + (
-                "." if verified else " (chữ ký chưa xác minh chuỗi tin cậy)."
-            )
-            claim = "edited"
         elif _C2PA_CAPTURE_RE.search(manifest_text):
             val = 0.05 if verified else 0.18
             evidence = (
@@ -146,7 +139,7 @@ class C2paSignal:
             val = 0.25
             evidence = (
                 "Ảnh có chứa dữ liệu Content Credentials (C2PA) nhưng "
-                "không nêu rõ công cụ tạo hay chỉnh sửa."
+                "không nêu rõ nguồn gốc AI hay máy ảnh."
             )
             claim = "unknown"
 

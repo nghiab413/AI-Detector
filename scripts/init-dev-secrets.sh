@@ -29,5 +29,7 @@ gen_secret "rustfs_root_password" "$(gen_hex)"
 gen_secret "rustfs_app_access_key" "aidetectorappdev"
 gen_secret "rustfs_app_secret_key" "$(gen_hex)"
 gen_secret "deepseek_api_key" "replace-with-deepseek-api-key"
+gen_secret "oauth_google_client_secret" "dev-oauth-google-unconfigured"
+gen_secret "oauth_facebook_app_secret" "dev-oauth-facebook-unconfigured"
 
 echo "[secrets] Local dev secrets ready in $SECRET_DIR/ (gitignored)"

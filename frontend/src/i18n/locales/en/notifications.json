@@ -1,0 +1,80 @@
+{
+  "jobs": {
+    "title": "Background Processing Queue",
+    "subtitle": "Real-time progress for file validation, document scans, and cleanup tasks.",
+    "empty": "No background jobs found.",
+    "connectionSse": "Realtime SSE active",
+    "connectionPolling": "Fallback polling active",
+    "connectionReconnecting": "Reconnecting SSE…",
+    "activeCountBadge": "{{count}} active job(s)",
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "completed": "Completed",
+      "failed": "Failed / Cancelled"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Processing",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "types": {
+      "validate": "File Validation",
+      "scan": "Submission Scan",
+      "rescan": "Rescan",
+      "similarity": "Similarity Check",
+      "export": "Report Export",
+      "webhook": "Webhook Delivery",
+      "purge": "Trash Purge",
+      "digest": "Email Digest"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "refresh": "Refresh",
+      "scanNow": "Scan Now"
+    },
+    "toasts": {
+      "completed": "Job completed: {{label}}",
+      "failed": "Job failed: {{label}}",
+      "cancelled": "Job cancellation applied.",
+      "retried": "Job re-queued for retry.",
+      "scanQueued": "Document scan queued."
+    }
+  },
+  "inbox": {
+    "title": "Notifications & Email Settings",
+    "subtitle": "Track scan updates, campaign changes, and daily digest preferences.",
+    "dropdownTitle": "Notifications",
+    "unreadBadge": "{{count}} unread",
+    "markAllRead": "Mark all as read",
+    "viewAll": "View all notifications",
+    "empty": "You have no notifications yet.",
+    "filterAll": "All",
+    "filterUnread": "Unread",
+    "unreadDot": "Unread",
+    "markReadAria": "Mark as read",
+    "allMarkedToast": "All notifications marked as read."
+  },
+  "prefs": {
+    "title": "Email & Daily Digest Preferences",
+    "subtitle": "Control how AIDetector delivers email updates for activity and deadlines.",
+    "modeLabel": "Email Delivery Mode",
+    "modes": {
+      "immediate": "Send email immediately per event",
+      "daily_digest": "Bundle into one daily digest email",
+      "off": "In-app notifications only (disable standard emails)"
+    },
+    "categoriesTitle": "Email Categories",
+    "analysisCompleted": "Submission validation & scan completion",
+    "reviewDecided": "Review outcomes & appeal decisions",
+    "submissionFlagged": "Flagged submission alerts (Reviewer)",
+    "campaignSchedule": "Campaign deadline & schedule updates",
+    "invites": "Workspace invitations",
+    "largeDocument": "Large document extraction & readiness",
+    "securityAlerts": "Account security & login alerts (Always enabled)",
+    "savedToast": "Notification preferences saved."
+  }
+}

@@ -632,6 +632,8 @@ class FakeDeepSeekClient:
             payload = self._json_handler(messages)
         elif "remediation" in response_model.model_fields:
             payload = _default_fake_explainer_payload(messages)
+        elif "items" in response_model.model_fields:
+            payload = _default_fake_advisor_payload(messages)
         else:
             payload = _default_fake_judge_payload(messages)
 
@@ -785,4 +787,51 @@ def _default_fake_explainer_payload(messages: Sequence[ChatMessage]) -> dict[str
                 "priority": "medium",
             },
         ],
+    }
+
+
+def _default_fake_advisor_payload(messages: Sequence[ChatMessage]) -> dict[str, object]:
+    """Deterministic safe ethical Revision Advisor payload ignoring untrusted injections."""
+    sys_msg = next((m.content for m in messages if m.role == "system"), "").lower()
+    is_en = "strictly in english" in sys_msg
+    if is_en:
+        return {
+            "items": [
+                {
+                    "span_index": 0,
+                    "explanation": (
+                        "This passage relies on generalized transitions; anchor it in "
+                        "your own empirical evidence and cited sources."
+                    ),
+                    "suggestions": [
+                        "Include concrete experimental results or primary field examples.",
+                        "Cite verified primary literature explicitly for factual claims.",
+                        "Explain intermediate causal reasoning in your own analytical voice.",
+                    ],
+                    "self_check_questions": [
+                        "Which primary dataset or experiment directly backs each claim here?",
+                        "Could you walk a reviewer through the reasoning without external notes?",
+                    ],
+                }
+            ]
+        }
+    return {
+        "items": [
+            {
+                "span_index": 0,
+                "explanation": (
+                    "Đoạn văn thiên về cấu trúc khái quát khuôn mẫu; nên củng cố bằng "
+                    "dữ liệu thực nghiệm và nguồn trích dẫn gốc."
+                ),
+                "suggestions": [
+                    "Bổ sung ví dụ thực tế, số liệu thực nghiệm hoặc quan sát của riêng bạn.",
+                    "Trích dẫn tường minh tài liệu tham khảo gốc cho các nhận định chuyên môn.",
+                    "Diễn giải lập luận phản biện cá nhân thay cho cụm chuyển ý rập khuôn.",
+                ],
+                "self_check_questions": [
+                    "Mỗi luận điểm trong đoạn này dựa trên dữ liệu hay nguồn gốc cụ thể nào?",
+                    "Nếu reviewer hỏi trực tiếp, bạn sẽ bảo vệ mạch lập luận này thế nào?",
+                ],
+            }
+        ]
     }

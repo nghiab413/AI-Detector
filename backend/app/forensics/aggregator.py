@@ -1,11 +1,11 @@
-"""Pure, deterministic weighted signal aggregation and confidence calibration."""
+"""Pure, deterministic weighted AI-only signal aggregation and confidence calibration (v2)."""
 
 import math
 from dataclasses import dataclass
 
+from app.core.i18n import normalize_locale
 from app.forensics.base import (
     ForensicsThresholds,
-    SignalAxis,
     SignalResult,
     VerdictLevel,
 )
@@ -13,11 +13,10 @@ from app.forensics.base import (
 
 @dataclass(frozen=True, slots=True)
 class AggregatedResult:
-    """Aggregated probabilities, calibrated confidence, normalized signals, and limitations."""
+    """Aggregated AI probability, calibrated confidence, normalized signals, and limitations."""
 
     signals: list[SignalResult]
     ai_probability: float
-    manipulation_probability: float
     confidence: float
     verdict_level: VerdictLevel
     limitations: list[str]
@@ -27,17 +26,15 @@ def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
 
-def _compute_axis_score(
-    signals: list[SignalResult], axis: SignalAxis
-) -> tuple[float, dict[str, float], bool]:
-    """Normalize weights across ok signals contributing to `axis` and compute 0..100 score."""
+def _compute_ai_score(signals: list[SignalResult]) -> tuple[float, dict[str, float], bool]:
+    """Normalize weights across ok AI signals and compute deterministic 0..100 score."""
     active = [
         sig
         for sig in signals
         if sig.status == "ok"
         and sig.value is not None
         and sig.weight > 0.0
-        and sig.target_axis in (axis, "both")
+        and sig.target_axis == "ai"
     ]
     if not active:
         return 0.0, {}, False
@@ -83,24 +80,23 @@ def aggregate_image_signals(
     is_animated: bool,
     format_name: str,
     thresholds: ForensicsThresholds,
+    output_language: str = "vi",
 ) -> AggregatedResult:
-    """Deterministically combine forensics signals into AI & manipulation scores + confidence."""
-    ai_prob, ai_eff, has_ai = _compute_axis_score(signals, "ai")
-    manip_prob, manip_eff, has_manip = _compute_axis_score(signals, "manipulation")
+    """Deterministically combine AI-only image forensics signals into AI score and confidence."""
+    lang = normalize_locale(output_language)
+    ai_prob, ai_eff, has_ai = _compute_ai_score(signals)
 
     normalized_signals: list[SignalResult] = []
     limitations: list[str] = []
     for sig in signals:
-        eff_w = max(ai_eff.get(sig.signal_name, 0.0), manip_eff.get(sig.signal_name, 0.0))
+        eff_w = ai_eff.get(sig.signal_name, 0.0)
         normalized_signals.append(sig.model_copy(update={"effective_weight": eff_w}))
         limitations.extend(sig.limitations)
 
     expected_w = sum(
         s.weight
         for s in signals
-        if s.signal_name != "img_c2pa"
-        and not (format_name == "PNG" and s.signal_name in ("img_ela", "img_double_jpeg"))
-        and not (format_name != "JPEG" and s.signal_name == "img_double_jpeg")
+        if s.signal_name != "img_c2pa" and not (format_name == "PNG" and s.signal_name == "img_ela")
     )
     ok_w = sum(s.weight for s in signals if s.status == "ok")
     coverage_ratio = min(1.0, (ok_w / expected_w)) if expected_w > 0 else 0.0
@@ -111,73 +107,87 @@ def aggregate_image_signals(
     if min(orig_width, orig_height) < thresholds.min_signal_dim:
         penalty += 35.0
         limitations.append(
-            f"Kích thước ảnh quá nhỏ ({orig_width}x{orig_height} px) nên không chạy được "
-            "các tín hiệu phân tích điểm ảnh."
+            (
+                f"Image dimensions are too small ({orig_width}x{orig_height} px) to run "
+                "pixel-level signals."
+            )
+            if lang == "en"
+            else (
+                f"Kích thước ảnh quá nhỏ ({orig_width}x{orig_height} px) nên không chạy được "
+                "các tín hiệu phân tích điểm ảnh."
+            )
         )
     elif min(orig_width, orig_height) < thresholds.low_res_confidence_dim:
         penalty += 15.0
         limitations.append(
-            f"Độ phân giải ảnh thấp ({orig_width}x{orig_height} px) "
-            "làm giảm độ tin cậy của phân tích pháp y."
+            f"Low image resolution ({orig_width}x{orig_height} px) reduces AI analysis confidence."
+            if lang == "en"
+            else (
+                f"Độ phân giải ảnh thấp ({orig_width}x{orig_height} px) "
+                "làm giảm độ tin cậy của phân tích AI."
+            )
         )
     if is_animated:
         penalty += 5.0
-        limitations.append("Ảnh động nhiều khung hình; hệ thống chỉ phân tích khung hình đầu tiên.")
+        limitations.append(
+            "Animated multi-frame image; only the first frame was analyzed."
+            if lang == "en"
+            else "Ảnh động nhiều khung hình; hệ thống chỉ phân tích khung hình đầu tiên."
+        )
 
     error_count = sum(1 for s in signals if s.status == "error")
     if error_count > 0:
         penalty += 10.0 * error_count
         limitations.append(
-            f"Có {error_count} tín hiệu gặp lỗi kỹ thuật hoặc quá thời gian xử lý; "
-            "trọng số đã được chuẩn hóa lại."
+            f"{error_count} signal(s) failed or timed out; remaining weights were normalized."
+            if lang == "en"
+            else (
+                f"Có {error_count} tín hiệu gặp lỗi kỹ thuật hoặc quá thời gian xử lý; "
+                "trọng số đã được chuẩn hóa lại."
+            )
         )
 
     by_name = {s.signal_name: s for s in signals}
-    meta_edit = by_name.get("img_metadata_edit")
-    if meta_edit and meta_edit.details.get("has_exif") is False:
+    ai_meta_sig = by_name.get("img_ai_metadata_sig")
+    if ai_meta_sig and ai_meta_sig.details.get("has_exif") is False:
         penalty += 10.0
 
-    double_jpg = by_name.get("img_double_jpeg")
-    if (
-        double_jpg
-        and double_jpg.status == "ok"
-        and double_jpg.value is not None
-        and double_jpg.value >= thresholds.double_jpeg_comb_trigger
-    ):
-        penalty += 8.0
-
     confidence = _clamp(base_conf - penalty, 5.0, 95.0)
-    if not has_ai or not has_manip:
+    if not has_ai:
         confidence = min(confidence, 20.0)
         limitations.append(
-            "Không đủ tín hiệu hợp lệ trên một trong hai trục đánh giá nên độ tin cậy bị hạ thấp."
+            "Insufficient valid signals to estimate AI generation likelihood."
+            if lang == "en"
+            else "Không đủ tín hiệu hợp lệ để ước lượng khả năng tạo sinh bởi AI."
         )
 
-    # Pure-local AI detection cap when neither C2PA nor AI metadata signature is present
     c2pa_sig = by_name.get("img_c2pa")
-    ai_meta_sig = by_name.get("img_ai_metadata_sig")
     no_c2pa = c2pa_sig is None or c2pa_sig.status != "ok"
     no_ai_meta = (
         ai_meta_sig is None or ai_meta_sig.status != "ok" or (ai_meta_sig.value or 0.0) < 0.5
     )
     if no_c2pa and no_ai_meta:
-        if ai_prob >= manip_prob or not has_manip:
-            confidence = min(confidence, 65.0)
+        confidence = min(confidence, 65.0)
         limitations.append(
-            "Phân tích ảnh thuần cục bộ không có chữ ký C2PA hoặc chữ ký AI trong metadata "
-            "nên khả năng nhận diện ảnh AI chỉ mang tính tham khảo."
+            "Local pixel analysis lacks C2PA or AI metadata signatures; results are advisory only."
+            if lang == "en"
+            else (
+                "Phân tích ảnh thuần cục bộ không có chữ ký C2PA hoặc chữ ký AI trong metadata "
+                "nên khả năng nhận diện ảnh AI chỉ mang tính tham khảo."
+            )
         )
 
     if format_name == "PNG" and not any("PNG" in item for item in limitations):
         limitations.append(
-            "Ảnh PNG không nén mất dữ liệu nên một số tín hiệu đặc thù JPEG không áp dụng."
+            "Lossless PNG images do not support JPEG Error Level Analysis (ELA)."
+            if lang == "en"
+            else "Ảnh PNG không nén mất dữ liệu nên tín hiệu mức lỗi nén (ELA) không áp dụng."
         )
 
-    max_prob = max(ai_prob, manip_prob)
     verdict: VerdictLevel
-    if max_prob < 35.0:
+    if ai_prob < 35.0:
         verdict = "low"
-    elif max_prob < 70.0:
+    elif ai_prob < 70.0:
         verdict = "medium"
     else:
         verdict = "high"
@@ -185,7 +195,6 @@ def aggregate_image_signals(
     return AggregatedResult(
         signals=normalized_signals,
         ai_probability=ai_prob,
-        manipulation_probability=manip_prob,
         confidence=round(confidence, 2),
         verdict_level=verdict,
         limitations=_dedupe_limitations(limitations),

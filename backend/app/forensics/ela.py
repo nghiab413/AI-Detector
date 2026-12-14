@@ -45,7 +45,7 @@ def _build_ela_overlay(rgb: NDArray[np.uint8], ela_map: NDArray[np.float32]) -> 
     out_img.save(buf, format="PNG", optimize=True)
     return DerivedOverlay(
         kind="ela_heatmap",
-        label="Bản đồ nhiệt vùng nghi chỉnh sửa (ELA)",
+        label="Bản đồ mức lỗi nén hỗ trợ ước lượng AI (ELA)",
         filename="ela_heatmap.png",
         png_bytes=buf.getvalue(),
         width=out_img.width,
@@ -75,12 +75,12 @@ def _block_statistics(
 
 
 class ElaSignal:
-    """Error Level Analysis detecting localized recompression anomalies + heatmap overlay."""
+    """Error Level Analysis providing compression-error evidence for AI likelihood estimation."""
 
     signal_name = "img_ela"
-    display_name = "Phân tích mức sai lệch nén ảnh (ELA)"
-    target_axis: SignalAxis = "manipulation"
-    default_weight = 0.28
+    display_name = "Mức lỗi nén phục vụ ước lượng AI (ELA)"
+    target_axis: SignalAxis = "ai"
+    default_weight = 0.20
 
     def analyze(self, ctx: ImageForensicsContext, thresholds: ForensicsThresholds) -> SignalOutcome:
         h, w = ctx.rgb_array.shape[:2]
@@ -145,18 +145,17 @@ class ElaSignal:
 
         if score >= 0.60:
             evidence = (
-                "Phát hiện một số vùng trên ảnh có mức sai lệch khi nén lại cao bất thường so với "
-                "phần nền xung quanh — dấu hiệu thường gặp khi có vùng bị cắt ghép hoặc chèn thêm."
+                "Phân bố mức lỗi nén (ELA) có chênh lệch cục bộ nổi bật so với nền ảnh — "
+                "bằng chứng hỗ trợ bổ sung cho ước lượng khả năng tạo sinh AI."
             )
         elif score >= 0.35:
             evidence = (
-                "Có vài điểm chênh lệch mức nén nhẹ so với nền "
-                "(có thể do vùng viền tương phản mạnh hoặc chỉnh sửa cục bộ nhẹ)."
+                "Mức lỗi nén phục vụ ước lượng AI (ELA) có chênh lệch nhẹ ở một vài vùng "
+                "(có thể do tương phản viền mạnh hoặc kết cấu tổng hợp)."
             )
         else:
             evidence = (
-                "Mức sai lệch khi nén lại phân bố khá đồng đều trên toàn ảnh, "
-                "chưa thấy vùng vá ghép nổi bật."
+                "Mức lỗi nén phục vụ ước lượng AI (ELA) phân bố tương đối đồng đều trên toàn ảnh."
             )
 
         return SignalOutcome(

@@ -144,11 +144,11 @@ test("Full E2E via Nginx: auth, upload, result, SSE stream, silent refresh, IDOR
     await expect(pageA).toHaveURL(/\/analyses\/[0-9a-f-]+$/);
     analysisPath = new URL(pageA.url()).pathname;
 
-    // Wait for worker to finish analysis and render both gauges + disclaimer + signals
+    // Wait for worker to finish analysis and render AI gauge + disclaimer + signals (no manipulation gauge in v2)
     await expect(pageA.getByRole("meter", { name: /Khả năng do AI tạo sinh/i })).toBeVisible({
       timeout: 45_000,
     });
-    await expect(pageA.getByRole("meter", { name: /Khả năng đã bị chỉnh sửa/i })).toBeVisible();
+    await expect(pageA.getByRole("meter", { name: /Khả năng đã bị chỉnh sửa/i })).toHaveCount(0);
     await expect(pageA.getByRole("note", { name: /Cảnh báo giới hạn ước lượng/i })).toBeVisible();
     await expect(pageA.getByRole("list", { name: /Danh sách tín hiệu phát hiện/i })).toBeVisible();
 

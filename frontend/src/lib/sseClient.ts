@@ -4,6 +4,7 @@
  */
 
 import { createParser } from "eventsource-parser";
+import { getActiveLocale } from "../i18n";
 import { translateErrorCode } from "../i18n/vi";
 import {
   ErrorResponseSchema,
@@ -133,6 +134,7 @@ async function postChatStream(
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "text/event-stream",
+    "Accept-Language": getActiveLocale(),
   };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;

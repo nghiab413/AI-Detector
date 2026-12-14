@@ -5,7 +5,9 @@
 
 import { FileText, Image as ImageIcon, UploadCloud, X } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { getActiveLocale, type SupportedLocale } from "../i18n";
 import { formatBytes } from "../i18n/vi";
 import {
   ApiError,
@@ -23,15 +25,6 @@ type UploadStage =
   | "completing"
   | "validating"
   | "starting_analysis";
-
-const STAGE_LABELS: Record<UploadStage, string> = {
-  idle: "",
-  presigning: "Đang xin liên kết tải lên an toàn...",
-  uploading: "Đang tải tệp lên kho lưu trữ riêng tư...",
-  completing: "Đang xác nhận tệp đã tải lên...",
-  validating: "Máy chủ đang kiểm tra định dạng thực và an toàn tệp...",
-  starting_analysis: "Đang đưa tệp vào hàng đợi phân tích...",
-};
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -52,6 +45,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export function UploadPage(): ReactNode {
+  const { t } = useTranslation("upload");
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -63,6 +57,7 @@ export function UploadPage(): ReactNode {
   const [stage, setStage] = useState<UploadStage>("idle");
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [outputLanguage, setOutputLanguage] = useState<SupportedLocale>(getActiveLocale());
 
   // Always revoke blob URLs to prevent memory leaks.
   useEffect(() => {
@@ -126,7 +121,7 @@ export function UploadPage(): ReactNode {
     abortRef.current = null;
     setStage("idle");
     setProgress(0);
-    setErrorMessage("Đã hủy quá trình tải lên.");
+    setErrorMessage(t("errors.aborted"));
   };
 
   const handleStartUpload = async (): Promise<void> => {
@@ -165,8 +160,7 @@ export function UploadPage(): ReactNode {
         }
         if (fileState.status === "rejected") {
           throw new Error(
-            fileState.reject_reason ||
-              "Tệp bị từ chối trong quá trình kiểm tra an toàn định dạng.",
+            fileState.reject_reason || t("errors.rejectedFallback"),
           );
         }
         await sleep(700, controller.signal);
@@ -174,21 +168,21 @@ export function UploadPage(): ReactNode {
       }
 
       if (fileState.status !== "ready") {
-        throw new Error("Quá thời gian chờ xác thực tệp, vui lòng kiểm tra lại sau.");
+        throw new Error(t("errors.validationTimeout"));
       }
 
       setStage("starting_analysis");
-      const analysis = await createAnalysis(presigned.file_id);
+      const analysis = await createAnalysis(presigned.file_id, outputLanguage);
       navigate(`/analyses/${analysis.id}`);
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === "AbortError") {
-        setErrorMessage("Đã hủy quá trình tải lên.");
+        setErrorMessage(t("errors.aborted"));
       } else if (err instanceof ApiError) {
         setErrorMessage(err.message);
       } else if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Tải tệp lên thất bại, vui lòng thử lại.");
+        setErrorMessage(t("errors.uploadFailed"));
       }
       setStage("idle");
     } finally {
@@ -202,11 +196,10 @@ export function UploadPage(): ReactNode {
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Tải tệp lên để phân tích
+          {t("title")}
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Hỗ trợ hình ảnh (JPEG, PNG, WebP ≤ 20 MB) và tài liệu (PDF, DOCX ≤ 25 MB). Kiểm tra phía
-          trình duyệt chỉ mang tính sơ bộ — máy chủ sẽ xác thực lại chữ ký tệp và bảo mật.
+          {t("subtitle")}
         </p>
       </div>
 
@@ -237,10 +230,10 @@ export function UploadPage(): ReactNode {
           aria-hidden="true"
         />
         <p className="mt-3 text-base font-semibold text-slate-900 dark:text-white">
-          Kéo thả tệp vào đây hoặc chọn từ máy
+          {t("dropzone.prompt")}
         </p>
         <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-          JPEG, PNG, WebP (≤ 20 MB) • PDF, DOCX (≤ 25 MB)
+          {t("dropzone.hint")}
         </p>
 
         <input
@@ -258,7 +251,7 @@ export function UploadPage(): ReactNode {
             isBusy ? "pointer-events-none opacity-50" : ""
           }`}
         >
-          <span>Chọn tệp từ thiết bị</span>
+          <span>{t("dropzone.chooseFile")}</span>
         </label>
       </div>
 
@@ -269,7 +262,7 @@ export function UploadPage(): ReactNode {
               {previewUrl ? (
                 <img
                   src={previewUrl}
-                  alt={`Xem trước ${selectedFile.name}`}
+                  alt={t("dropzone.previewAlt", { filename: selectedFile.name })}
                   className="h-16 w-16 rounded-xl border border-slate-200 object-cover dark:border-slate-700"
                 />
               ) : (
@@ -292,7 +285,7 @@ export function UploadPage(): ReactNode {
             {!isBusy && (
               <button
                 type="button"
-                aria-label="Bỏ chọn tệp"
+                aria-label={t("dropzone.clearAria")}
                 onClick={clearSelection}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
@@ -301,10 +294,32 @@ export function UploadPage(): ReactNode {
             )}
           </div>
 
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950">
+            <div>
+              <label
+                htmlFor="upload-output-language"
+                className="block text-xs font-semibold text-slate-800 dark:text-slate-200"
+              >
+                {t("outputLanguage.label")}
+              </label>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t("outputLanguage.hint")}</p>
+            </div>
+            <select
+              id="upload-output-language"
+              disabled={isBusy}
+              value={outputLanguage}
+              onChange={(e) => setOutputLanguage(e.target.value === "en" ? "en" : "vi")}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            >
+              <option value="vi">{t("outputLanguage.vi")}</option>
+              <option value="en">{t("outputLanguage.en")}</option>
+            </select>
+          </div>
+
           {isBusy && (
             <div className="mt-4 space-y-2" role="status" aria-live="polite">
               <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
-                <span>{STAGE_LABELS[stage]}</span>
+                <span>{t(`stages.${stage}`)}</span>
                 {stage === "uploading" && <span className="tabular-nums">{progress}%</span>}
               </div>
               <svg
@@ -340,7 +355,7 @@ export function UploadPage(): ReactNode {
                 onClick={handleCancel}
                 className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300"
               >
-                Hủy tải lên
+                {t("actions.cancelUpload")}
               </button>
             ) : (
               <button
@@ -348,7 +363,7 @@ export function UploadPage(): ReactNode {
                 onClick={() => void handleStartUpload()}
                 className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
               >
-                Tải lên & bắt đầu phân tích
+                {t("actions.startUpload")}
               </button>
             )}
           </div>

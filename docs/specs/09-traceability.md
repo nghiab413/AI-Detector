@@ -1,62 +1,50 @@
-# 09 — Ma trận Truy vết Yêu cầu (`docs/specs/09-traceability.md`)
+# Ma trận Truy vết Yêu cầu — AIDetector v2 (`docs/specs/09-traceability.md`)
 
-Tài liệu này ánh xạ toàn bộ yêu cầu chức năng (`FR-*`) và phi chức năng (`NFR-*`) sang tài liệu đặc tả gốc, phase triển khai, mã kịch bản kiểm thử (`TC-*`) và tệp test tự động đã chạy xanh tính đến bản phát hành **v1.0.0 (Phase 11)**.
-
----
-
-## 1. Bảng Truy vết Yêu cầu → Phase → Test (Đã kiểm chứng v1.0.0)
-
-| Mã Yêu cầu | Tóm tắt yêu cầu | Spec nguồn | Phase triển khai | Test Case & Tệp Test đã chạy xanh | Trạng thái (v1.0.0) |
-|---|---|---|---|---|---|
-| `FR-AUTH-01` | Đăng ký (chuẩn hóa email, mật khẩu 12–128, Argon2id, chống enumeration) | `01`, `03`, `04`, `06` | Phase 2, 3 | `TC-AUTH-01..03` (`backend/tests/integration/test_auth_and_jwt.py`) | **Đạt (Verified)** |
-| `FR-AUTH-02` | Đăng nhập (dummy hash, JWT 10–15m, cookie refresh, rate limit + lockout) | `01`, `04`, `06` | Phase 3 | `TC-AUTH-03`, `TC-AUTH-04`, `TC-AUTH-07` (`test_auth_and_jwt.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `FR-AUTH-03` | Xoay vòng refresh token + reuse detection thu hồi cả `family_id` | `02`, `03`, `04`, `06` | Phase 3 | `TC-AUTH-06`, `TC-AUTH-07`, `TC-RACE-01` (`test_auth_and_jwt.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `FR-AUTH-04` | Đăng xuất phiên hiện tại & đăng xuất mọi thiết bị | `01`, `04`, `06` | Phase 3 | `TC-AUTH-08` (`test_auth_and_jwt.py`) | **Đạt (Verified)** |
-| `FR-AUTH-05` | Lấy thông tin tài khoản hiện tại (`GET /auth/me`) | `04` | Phase 3 | `TC-AUTH-01`, `TC-AUTH-05` (`test_auth_and_jwt.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `FR-AUTH-06` | Xóa tài khoản & toàn bộ dữ liệu liên quan (yêu cầu mật khẩu) | `01`, `03`, `04`, `06` | Phase 3, 4, 11 | `TC-AUTH-08`, `TC-E2E-01` (`test_auth_and_jwt.py`, `frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `FR-FILE-01` | Xin presigned upload (whitelist, quota, server key `users/{uid}/{uuid4}`) | `01`, `02`, `04`, `06` | Phase 4 | `TC-PRESIGN-01`, `TC-PRESIGN-02` (`backend/tests/integration/test_rustfs_files.py`) | **Đạt (Verified)** |
-| `FR-FILE-02` | Xác nhận hoàn tất upload (`complete`, HEAD verify, idempotent, đẩy job) | `02`, `04` | Phase 4, 5 | `TC-PRESIGN-01`, `TC-PRESIGN-04` (`test_rustfs_files.py`, `test_upload_validation_and_extraction.py`) | **Đạt (Verified)** |
-| `FR-FILE-03` | Kiểm tra an toàn & trích xuất tệp trong worker cô lập (magic bytes, bomb, XML/PDF) | `01`, `02`, `05`, `06` | Phase 5 | `TC-UPLOAD-01..06` (`tests/unit/test_file_validator.py`, `test_upload_validation_and_extraction.py`) | **Đạt (Verified)** |
-| `FR-FILE-04` | Liệt kê, xem chi tiết & xin presigned download URL của chính user | `04`, `06` | Phase 4 | `TC-PRESIGN-01`, `TC-IDOR-01` (`test_rustfs_files.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `FR-FILE-05` | Xóa tệp (DB cascade + RustFS object/derived) & dọn rác `pending`/TTL | `03`, `04`, `06` | Phase 4, 8, 11 | `TC-PRESIGN-02`, `TC-IDOR-01` (`test_rustfs_files.py`, `test_analysis_pipeline_e2e.py`) | **Đạt (Verified)** |
-| `FR-DET-01` | Pháp y ảnh cục bộ đa tín hiệu + sinh heatmap overlay lưu RustFS | `02`, `05` | Phase 6 | `TC-FORENSIC-01`, `TC-FORENSIC-02` (`tests/unit/test_forensics_signals.py`, `tests/integration/test_forensics_artifacts.py`) | **Đạt (Verified)** |
-| `FR-DET-02` | Tín hiệu văn bản cục bộ (vi/en) + metadata tài liệu + ảnh nhúng | `05` | Phase 5, 6, 7 | `TC-TEXT-01` (`tests/unit/test_deepseek_and_scoring.py`, `test_upload_validation_and_extraction.py`) | **Đạt (Verified)** |
-| `FR-DET-03` | DeepSeek-judge (tín hiệu phụ có trọng số giới hạn, JSON + `suspicious_spans`) | `05` | Phase 7 | `TC-TEXT-03`, `TC-PROMPT-01` (`tests/unit/test_deepseek_and_scoring.py`) | **Đạt (Verified)** |
-| `FR-DET-04` | Aggregator tất định (`ai_probability`, `manipulation_probability`, `confidence`, `verdict_level`, chuẩn hóa trọng số) | `01`, `04`, `05` | Phase 7 | `TC-TEXT-02` (`tests/unit/test_deepseek_and_scoring.py`) | **Đạt (Verified)** |
-| `FR-DET-05` | Cache theo `(sha256, algorithm_version)` + báo cáo giải thích & hướng khắc phục (kèm fallback) | `04`, `05` | Phase 7, 8 | `TC-TEXT-03`, `TC-E2E-01` (`tests/unit/test_report_explainer.py`, `test_analysis_pipeline_e2e.py`) | **Đạt (Verified)** |
-| `FR-ANA-01` | Tạo phiên phân tích bất đồng bộ (`POST /analyses`, idempotent, file `ready`) | `02`, `04` | Phase 8 | `TC-IDOR-02`, `TC-RACE-01` (`tests/integration/test_analysis_pipeline_e2e.py`) | **Đạt (Verified)** |
-| `FR-ANA-02` | Theo dõi tiến trình & xem danh sách/chi tiết `AnalysisResult` (sort/filter whitelist) | `01`, `04` | Phase 8 | `TC-VAL-01`, `TC-IDOR-02`, `TC-E2E-01` (`test_analysis_pipeline_e2e.py`, `frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `FR-ANA-03` | Xóa kết quả phân tích & đối tượng dẫn xuất liên quan | `03`, `04` | Phase 8 | `TC-IDOR-02` (`test_analysis_pipeline_e2e.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `FR-CHAT-01` | Quản lý phiên chat gắn `analysis_id` thuộc sở hữu user | `03`, `04` | Phase 9 | `TC-IDOR-03` (`tests/integration/test_chat_sse.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `FR-CHAT-02` | Hỏi đáp chatbot qua SSE (`token`, `done`, `error`, heartbeat, đúng phạm vi) | `02`, `04`, `05` | Phase 9 | `TC-SSE-01`, `TC-PROMPT-02` (`tests/unit/test_chat_prompt_and_sse.py`, `test_chat_sse.py`) | **Đạt (Verified)** |
-| `FR-CHAT-03` | Xử lý client ngắt kết nối (`truncated`), lỗi upstream, giới hạn rate/stream/token | `02`, `04`, `06` | Phase 9 | `TC-SSE-02`, `TC-SSE-03` (`tests/integration/test_chat_sse.py`) | **Đạt (Verified)** |
-| `FR-UI-01` | Giao diện Auth (in-memory token, silent refresh, route guard) | `01`, `06` | Phase 10 | `TC-FE-01`, `TC-FE-02`, `TC-E2E-01` (`frontend/src/__tests__/auth.test.tsx`, `frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `FR-UI-02` | Giao diện Dashboard (lọc, phân trang, xóa tệp/phân tích/tài khoản) | `01` | Phase 10 | `TC-E2E-01` (`frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `FR-UI-03` | Giao diện Upload kéo-thả trực tiếp lên presigned URL có tiến trình & hủy | `01`, `02` | Phase 10 | `TC-E2E-01` (`frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `FR-UI-04` | Trang Kết quả (gauge màu+chữ+icon, cảnh báo bắt buộc, heatmap ảnh, highlight tài liệu, giải thích & checklist) | `01`, `04` | Phase 10 | `TC-FE-01`, `TC-E2E-01` (`frontend/src/__tests__/gauge-and-signals.test.tsx`, `frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `FR-UI-05` | Khung Chatbot SSE (`fetch` + `eventsource-parser`, nút dừng, Markdown sanitize) | `01`, `04`, `06` | Phase 10 | `TC-FE-01`, `TC-FE-02`, `TC-E2E-01` (`sse-parser.test.ts`, `markdown-xss.test.tsx`, `frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `NFR-SEC-01` | Quản lý bí mật (`SecretStr`, Docker secrets, redaction log, cấm rò bundle/image/git) | `06`, `tech-stack` | Phase 1, 2, 7, 10, 11 | `TC-LEAK-01`, `TC-FE-02` (`test_logging_and_errors.py`, `test_security_pentest_matrix.py`, `check-bundle.mjs`, `security-audit.ps1`, `gitleaks`) | **Đạt (Verified)** |
-| `NFR-SEC-02` | Bảo mật JWT (`kid` rotation), cookie `HttpOnly; Secure; SameSite=Strict` & CSRF | `06` | Phase 3, 11 | `TC-AUTH-05..07` (`test_auth_and_jwt.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `NFR-SEC-03` | Cô lập sở hữu theo `owner_id` & chống IDOR (trả 404 đồng nhất) | `03`, `04`, `06` | Phase 2, 3, 4, 8, 9, 11 | `TC-IDOR-01..04` (`test_security_pentest_matrix.py`, `frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `NFR-SEC-04` | Bảo mật RustFS (bucket private, IAM tối thiểu, presigned ngắn hạn, không lộ host nội bộ) | `02`, `06` | Phase 1, 4, 11 | `TC-PRESIGN-01..04` (`test_rustfs_files.py`, `scripts/security-audit.ps1`) | **Đạt (Verified)** |
-| `NFR-SEC-05` | Bảo mật mạng, Docker non-root & Nginx TLS/headers/rate-limit/SSE no-buffering | `02`, `06` | Phase 1, 9, 11 | `TC-LEAK-02`, `TC-SSE-01` (`test_nginx_edge.py`, `check-nginx.ps1`, `security-audit.ps1`, `trivy config`) | **Đạt (Verified)** |
-| `NFR-SEC-06` | Chống upload độc hại & sandbox worker (magic bytes, zip/pixel/XML bomb, macro, PDF JS) | `02`, `06`, `tech-stack` | Phase 5, 11 | `TC-UPLOAD-02..06` (`test_file_validator.py`, `test_upload_validation_and_extraction.py`) | **Đạt (Verified)** |
-| `NFR-SEC-07` | Chống Prompt Injection (nonce delimiter, Pydantic validate, phạm vi chat, output guardrail) | `05`, `06` | Phase 7, 9, 11 | `TC-PROMPT-01`, `TC-PROMPT-02` (`test_chat_prompt_and_sse.py`, `test_chat_sse.py`, `test_deepseek_and_scoring.py`) | **Đạt (Verified)** |
-| `NFR-SEC-08` | Rate limit, khóa tạm lũy tiến, chống giả IP (`X-Forwarded-For`) & quota tài nguyên/token | `04`, `06` | Phase 1, 3, 4, 7, 8, 9, 11 | `TC-AUTH-04`, `TC-TEXT-03`, `TC-SSE-03` (`test_security_pentest_matrix.py`, `test_chat_sse.py`) | **Đạt (Verified)** |
-| `NFR-SEC-09` | Audit logging phi-PII & exception handler thống nhất không lộ stacktrace | `03`, `04`, `06` | Phase 2, 3, 11 | `TC-LEAK-01`, `TC-VAL-01` (`test_logging_and_errors.py`, `test_security_pentest_matrix.py`) | **Đạt (Verified)** |
-| `NFR-SEC-10` | Quét bảo mật tự động (`bandit`, `npm audit`, `trivy`, `gitleaks`, pentest) | `06`, `07`, `tech-stack` | Phase 1, 3, 10, 11 | `make release-check`, `scripts/security-audit.ps1`, `docs/security-review.md` | **Đạt (Verified)** |
-| `NFR-PRIV-01` | Quyền riêng tư, không log PII/nội dung tệp, xóa sạch tài khoản/tệp & TTL tự động | `03`, `06` | Phase 2, 3, 4, 8, 11 | `TC-AUTH-08`, `TC-LEAK-01` (`test_auth_and_jwt.py`, `test_analysis_pipeline_e2e.py`, `frontend/e2e/app.spec.ts`) | **Đạt (Verified)** |
-| `NFR-PERF-01` | Bất đồng bộ worker, timeout từng tín hiệu, SSE không đệm, cache theo nội dung, tải nhẹ | `02`, `05` | Phase 5–11 | `TC-FORENSIC-01`, `TC-SSE-01`, `scripts/load-smoke.py` | **Đạt (Verified)** |
-| `NFR-REL-01` | Healthcheck, idempotency, retry backoff + circuit breaker DeepSeek, fallback, backup/restore | `02`, `05`, `tech-stack` | Phase 1, 4, 7–11 | `TC-TEXT-03`, `TC-RACE-01`, `test_security_pentest_matrix.py`, `scripts/backup-restore.ps1` | **Đạt (Verified)** |
-| `NFR-A11Y-01` | Chuẩn WCAG AA (màu+chữ+icon, tương phản, bàn phím/focus, aria, responsive, dark/light) | `01`, `07` | Phase 10 | `TC-FE-01`, `TC-E2E-01` (`frontend/src/__tests__/a11y.test.tsx`, `frontend/e2e/app.spec.ts` + `@axe-core/playwright`) | **Đạt (Verified)** |
+Tài liệu ánh xạ đầy đủ mọi yêu cầu chức năng (**FR-01..FR-15**) và phi chức năng (**NFR-01..NFR-06**) của **AIDetector v2.0.0** tới đặc tả (`docs/specs/01..17.md`), Phase triển khai (`Phase 0..14`), và bộ kiểm thử tự động đã vượt qua.
 
 ---
 
-## 2. Mâu thuẫn nhỏ đã phát hiện & Quyết định đã Chốt (Phase 0–11)
+## 1. Ma trận Truy vết Chức năng (FR → Spec → Phase v2 → Kiểm thử Xanh)
 
-1. **Đường dẫn cookie refresh**: chuẩn hóa thống nhất `Path=/api/v1/auth` khớp prefix API `/api/v1/auth/*`.
-2. **Đường dẫn tài liệu prompt**: sử dụng cấu trúc thực tế `docs/_context.md` và `docs/phase-*.md`.
-3. **Mạng Docker `egress`**: giữ 3 mạng tường minh `edge` (chỉ `nginx`), `internal: true` (toàn bộ dịch vụ nội bộ), `egress` (không publish port, chỉ `backend` và `worker` để gọi `api.deepseek.com`).
-4. **Chống account enumeration khi đăng ký**: trả đồng nhất `202 Accepted` kèm dummy Argon2id cho email trùng.
-5. **OCR & ClamAV**: giữ chế độ tùy chọn (tắt mặc định ở dev) để giữ image nhẹ và RAM hợp lý.
-6. **DeepSeek client**: sử dụng `httpx` trực tiếp (kiểm soát tuyệt đối timeout/retry/circuit breaker/stream cancel/redaction).
+| Mã FR | Tóm tắt yêu cầu | Spec | Phase | Bộ kiểm thử xác minh (Xanh) |
+|---|---|---|---|---|
+| **FR-01** | Auth v2: xác minh email (Mailpit), quên mật khẩu (15m single-use, `202`), OAuth Google/Facebook (PKCE + `state`/`nonce`, cấm auto-link chưa verify), hồ sơ, avatar strip EXIF, `login_events` | `03`, `04`, `06` | Phase 3, 4 | `tests/integration/test_phase03_auth_v2_profile.py`, `tests/integration/test_phase04_oauth.py`, `frontend/e2e/v2-journeys.spec.ts` |
+| **FR-02** | RBAC Policy Engine (`app/core/policy.py`, deny-by-default), `system_role × workspace_role`, route-permission scanner, IDOR `404` vs `403`, Admin đọc bài nộp ghi `audit_logs` | `02`, `06`, `10` | Phase 2, 13 | `tests/architecture/test_route_permissions.py`, `tests/unit/test_policy.py`, `tests/security/test_phase14_security_v2_matrix.py` |
+| **FR-03** | Workspace CRUD, quản trị thành viên, bảo vệ Owner cuối (`409`), chuyển quyền Owner, mời qua email & mã mời atomic `use_count` | `03`, `04`, `11` | Phase 5 | `tests/integration/test_phase05_workspaces.py`, `frontend/src/__tests__/phase05-workspaces.test.tsx` |
+| **FR-04** | Campaign CRUD (`draft/open/closed/archived`), bất biến `start_at ≤ deadline ≤ end_at`, nộp muộn (`is_late`), MIME whitelist, ngưỡng cờ AI & Similarity | `03`, `04`, `11` | Phase 6 | `tests/integration/test_phase06_campaigns_calendar.py`, `frontend/src/__tests__/phase06-campaigns-calendar.test.tsx` |
+| **FR-05** | Calendar quản lý đợt nộp (Month/Week/Day/Agenda), `PATCH /campaigns/{id}/schedule` với `If-Match`/ETag (`409`), múi giờ `Asia/Ho_Chi_Minh`, `.ics`, phân quyền kéo thả | `04`, `17` | Phase 6 | `tests/integration/test_phase06_campaigns_calendar.py`, `frontend/e2e/v2-journeys.spec.ts` |
+| **FR-06** | Documents & Versions, upload đa tệp, SHA-256 Dedupe (chặn cùng author `409`; cờ ẩn khác author + tách physical S3 object), Folders (≤5 cấp, chống cycle), Tags, Trash 30 ngày + cron purge, `HotkeyManager` | `03`, `04`, `12` | Phase 7 | `tests/integration/test_phase07_documents_versions_trash.py`, `frontend/src/__tests__/phase07-documents-trash.test.tsx` |
+| **FR-07** | Hàng đợi 2 queue (`analysis`, `default`), `jobs`, Redis Pub/Sub → SSE `/api/v1/events/stream` (`Last-Event-ID`, cấm query token), Notifications in-app + email/digest | `02`, `04`, `16` | Phase 1, 8 | `tests/integration/test_phase08_jobs_realtime_notifications.py`, `tests/security/test_phase14_security_v2_matrix.py`, `scripts/load-smoke.py` |
+| **FR-08** | Phân tích AI-only v2 (`algorithm_version="2.0"`): gỡ hoàn toàn `manipulation`, cây EXIF/XMP ẩn GPS với author, ELA hỗ trợ AI, Re-run (`run_no+1`), Compare v1 vs v2 | `03`, `04`, `05` | Phase 9 | `tests/integration/test_phase09_ai_core_v2.py`, `tests/architecture/test_four_layer_architecture.py` |
+| **FR-09** | Revision Advisor (giải thích đoạn nghi vấn, 3–5 gợi ý nguyên bản/minh bạch, câu hỏi tự kiểm, cấm mẹo lách/humanizer, fallback) & Chatbot SSE | `04`, `05` | Phase 9 | `tests/integration/test_phase09_ai_core_v2.py`, `tests/security/test_phase14_security_v2_matrix.py`, `tests/integration/test_chat_sse.py` |
+| **FR-10** | Hệ thống Tương đồng / Đạo văn tách biệt trục AI: Unicode NFC tiếng Việt, 5-word k-shingle + winnowing + `pg_trgm` + span alignment, loại self-version, pHash/dHash, Reference Library, cross-workspace opt-in che danh tính | `03`, `04`, `05`, `13` | Phase 10 | `tests/integration/test_phase10_similarity.py`, `scripts/load-smoke.py` (1.000 tài liệu < 3s) |
+| **FR-11** | Quy trình Kiểm duyệt & Kháng cáo: state machine nộp bài, Review Queue, Duyệt/Từ chối bắt buộc lý do, ghi chú `internal` vs `author_visible`, Appeal & khóa chung thẩm `is_final` | `03`, `04`, `14` | Phase 11 | `tests/integration/test_phase11_review_appeal.py`, `frontend/src/__tests__/phase11-review-appeal.test.tsx` |
+| **FR-12** | Secure Public Link (`/r/{token}`: Argon2id, TTL, atomic `max_views`, ẩn danh, `noindex`/`no-store`), Xuất PDF+QR HMAC (`/verify/{code}`) + SHA-256, CSV/XLSX chống formula injection | `04`, `06`, `15` | Phase 12 | `tests/integration/test_phase12_sharing_export_api.py`, `tests/security/test_phase14_security_v2_matrix.py`, `frontend/e2e/v2-journeys.spec.ts` |
+| **FR-13** | Personal API Keys (`Bearer ak_...`, `scopes ∩ quyền chủ key`, TTL, rate limit) & Webhooks (chống SSRF resolve-and-pin, cấm redirect, HMAC-SHA256 + retry) | `04`, `06`, `15` | Phase 12 | `tests/unit/test_ssrf.py`, `tests/integration/test_phase12_sharing_export_api.py`, `tests/security/test_phase14_security_v2_matrix.py` |
+| **FR-14** | Admin Console, Analytics Dashboard theo phạm vi quyền, `audit_logs` bất biến (trigger `trg_audit_logs_immutable` + hash-chain + redaction), `system_settings` động (Pydantic + Redis Pub/Sub + trần Nginx) | `03`, `04`, `06`, `16` | Phase 13 | `tests/integration/test_phase13_admin_analytics_audit.py`, `frontend/src/__tests__/phase13-admin-analytics.test.tsx`, `frontend/e2e/v2-journeys.spec.ts` |
+| **FR-15** | Tích hợp giao diện Stitch (`S00..S14`) sang React sạch, Tailwind v4 `@theme`, font Inter tự host, không CDN/inline script, song ngữ `vi`/`en`, dark/light, WCAG 2.1 AA | `01`, `02`, `06`, `docs/i18n.md` | Phase 2.1–14 | `npm run i18n:check`, `npm run check:bundle`, `frontend/src/__tests__/*`, `frontend/e2e/v2-journeys.spec.ts` (`@axe-core/playwright`) |
+
+---
+
+## 2. Ma trận Truy vết Phi chức năng (NFR → Kiểm chứng)
+
+| Mã NFR | Yêu cầu | Kiểm chứng thực tế (v2.0.0) |
+|---|---|---|
+| **NFR-01** | Kiến trúc 4 tầng (`routes → controllers → services → repositories`) | `lint-imports` (4/4 contracts kept) + `tests/architecture/` trong `make lint` & `make test`. |
+| **NFR-02** | Bảo mật (RBAC, OAuth PKCE, SSRF, CSV injection, immutable audit, strict CSP, 0 secrets) | `tests/security/`, `scripts/security-audit.ps1`, `bandit`, `npm audit`, `check:bundle`, `gitleaks` (0 leaks), `docs/security-review.md` (0 High/Critical). |
+| **NFR-03** | Hiệu năng & Tải (2 queue tách biệt, Similarity < 3s trên 1.000 tài liệu) | `scripts/load-smoke.py` (concurrent auth + multi-file presign + SSE + benchmark 1.000 tài liệu < 3s). |
+| **NFR-04** | Khả dụng & Phục hồi (SSE fallback, DeepSeek fallback, stale job recovery, backup/restore) | `tests/security/test_phase14_security_v2_matrix.py`, `scripts/backup-restore.ps1`/`.sh` (PostgreSQL + RustFS). |
+| **NFR-05** | Đa ngôn ngữ `vi`/`en` & Accessibility WCAG 2.1 AA + Responsive | `npm run i18n:check` (15 namespaces, 1.692 khóa), `@axe-core/playwright` (0 Serious/Critical), Desktop/Tablet/Mobile overflow check. |
+| **NFR-06** | Coverage & Release Gate (`make release-check`) | Backend coverage ≥ 85% tổng (≥ 95% `auth`, `policy`, `ssrf`, `storage`), Frontend 100% pass, Playwright E2E xanh. |
+
+---
+
+## 3. Quyết định Kiến trúc v2 Đã Chốt
+
+1. **Thư mục Prompt v2**: Giữ nguyên tại `Prompts/` ở thư mục gốc repo.
+2. **Thư viện OAuth**: `httpx` + `PyJWT[crypto]` + `cryptography` (nhẹ, kiểm soát toàn phần PKCE/JWKS/`appsecret_proof`).
+3. **Thư viện xuất PDF**: `reportlab` + `qrcode` (0 rủi ro SSRF HTML-to-PDF).
+4. **Thuật toán Similarity**: Tự cài 5-word k-shingle + winnowing + PostgreSQL `pg_trgm` (tất định 100%, giữ chính xác char offset tiếng Việt).
+5. **Calendar FE**: Tự dựng khớp 100% design token Stitch và strict CSP (0 inline style).
+6. **Worker 2 hàng đợi**: 2 container độc lập `worker-analysis` (`arq:analysis`) và `worker-default` (`arq:default`).
+7. **Tính bất biến `audit_logs`**: Trigger PostgreSQL `trg_audit_logs_immutable` + hash-chain `prev_hash`/`entry_hash` + khuyến nghị DB role `SELECT, INSERT` ở `prod`.
