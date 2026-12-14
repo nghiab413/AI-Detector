@@ -26,6 +26,7 @@ import {
 } from "../../lib/apiClient";
 import { putFileWithProgress, validateFileClientSide } from "../../lib/uploadClient";
 import type { CampaignOut, FolderOut } from "../../schemas/api";
+import { AiDisclosureForm, type AiDisclosureValue } from "../AiDisclosureForm";
 
 const MAX_QUEUE_FILES = 50;
 const INIT_BATCH_SIZE = 20;
@@ -101,17 +102,25 @@ export function DocumentUploadQueueModal({
   const [dragActive, setDragActive] = useState(false);
   const [running, setRunning] = useState(false);
   const [queueWarning, setQueueWarning] = useState<string | null>(null);
+  const [disclosure, setDisclosure] = useState<AiDisclosureValue>({
+    level: null,
+    tools: "",
+    note: "",
+  });
 
   const selectedCampaign = useMemo(
     () => campaigns.find((c) => c.id === campaignId) ?? null,
     [campaigns, campaignId],
   );
+  const disclosureRequired = Boolean(selectedCampaign?.require_ai_disclosure);
+  const disclosureMissing = disclosureRequired && disclosure.level === null;
 
   useEffect(() => {
     if (open) {
       setCampaignId(defaultCampaignId ?? "");
       setFolderId(defaultFolderId ?? "");
       setQueueWarning(null);
+      setDisclosure({ level: null, tools: "", note: "" });
     }
   }, [open, defaultCampaignId, defaultFolderId]);
 
@@ -224,6 +233,16 @@ export function DocumentUploadQueueModal({
               content_type: it.contentType,
               size_bytes: it.file.size,
             })),
+            ...(disclosure.level
+              ? {
+                  ai_disclosure_level: disclosure.level,
+                  ai_disclosure_tools:
+                    disclosure.level !== "none" && disclosure.tools.trim()
+                      ? disclosure.tools.trim()
+                      : undefined,
+                  ai_disclosure_note: disclosure.note.trim() || undefined,
+                }
+              : {}),
           });
           slots = initRes.items;
         } catch (err) {
@@ -486,6 +505,24 @@ export function DocumentUploadQueueModal({
             </button>
           </section>
 
+          {/* AI Usage Transparency Disclosure */}
+          <div className="space-y-2">
+            {disclosureRequired && (
+              <div
+                role="note"
+                className="rounded border border-indigo-200 bg-indigo-50/70 px-3 py-2 font-body text-body-sm text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200"
+              >
+                {t("upload.disclosureRequiredNotice", { ns: "documents" })}
+              </div>
+            )}
+            <AiDisclosureForm
+              value={disclosure}
+              onChange={setDisclosure}
+              disabled={running}
+              compact
+            />
+          </div>
+
           {/* Queue Items List */}
           {items.length > 0 && (
             <div className="space-y-2">
@@ -644,7 +681,7 @@ export function DocumentUploadQueueModal({
             </button>
             <button
               type="button"
-              disabled={running || queuedCount === 0}
+              disabled={running || queuedCount === 0 || disclosureMissing}
               onClick={() => void handleStartUpload()}
               className="rounded bg-light-primary px-4 py-1.5 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary"
             >

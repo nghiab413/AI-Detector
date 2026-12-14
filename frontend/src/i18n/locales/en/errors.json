@@ -78,6 +78,7 @@
     "DOCUMENT_NOT_IN_TRASH": "Only documents in Trash can be permanently purged.",
     "DOCUMENT_SIZE_EXCEEDED": "File size exceeds the selected campaign maximum limit.",
     "DUPLICATE_SUBMISSION_BY_SAME_AUTHOR": "You have already submitted an identical file in this campaign.",
+    "AI_DISCLOSURE_REQUIRED": "This campaign requires an AI usage transparency disclosure before submitting.",
     "FOLDER_CYCLE_DETECTED": "Cannot move a folder into itself or one of its descendants.",
     "FOLDER_MAX_DEPTH_EXCEEDED": "Folder hierarchy cannot exceed 5 nested levels.",
     "FOLDER_NAME_CONFLICT": "A folder with this name already exists in the parent folder.",

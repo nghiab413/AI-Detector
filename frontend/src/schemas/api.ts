@@ -691,6 +691,10 @@ export const DocumentVersionOutSchema = z.object({
   image_dhash: z.string().nullable(),
   upload_status: VersionUploadStatusSchema,
   validation_error: z.string().nullable(),
+  ai_disclosure_level: AiDisclosureLevelSchema.nullable().optional(),
+  ai_disclosure_tools: z.string().nullable().optional(),
+  ai_disclosure_note: z.string().nullable().optional(),
+  ai_disclosed_at: z.string().nullable().optional(),
   created_by: z.string().min(1),
   created_at: z.string(),
 });

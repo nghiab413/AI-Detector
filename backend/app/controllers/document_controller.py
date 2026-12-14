@@ -33,6 +33,7 @@ from app.schemas.document import (
     TagOut,
     TrashListResponse,
 )
+from app.schemas.file import UpdateFileDisclosureRequest
 from app.services.auth import RequestContext
 from app.services.documents import DocumentService
 
@@ -314,6 +315,33 @@ class DocumentController:
                 actor=actor,
                 document_id=document_id,
                 version_id=version_id,
+                ctx=ctx,
+            )
+            await self._session.commit()
+            return out
+        except Exception:
+            await self._session.rollback()
+            raise
+
+    async def update_version_disclosure(
+        self,
+        *,
+        scope: AccessScope,
+        actor: User,
+        document_id: uuid.UUID,
+        version_id: uuid.UUID,
+        payload: UpdateFileDisclosureRequest,
+        ctx: RequestContext,
+    ) -> DocumentVersionOut:
+        """Declare or update AI usage transparency disclosure on a document version."""
+        try:
+            out = await self._service.update_version_disclosure(
+                self._session,
+                scope=scope,
+                actor=actor,
+                document_id=document_id,
+                version_id=version_id,
+                payload=payload,
                 ctx=ctx,
             )
             await self._session.commit()

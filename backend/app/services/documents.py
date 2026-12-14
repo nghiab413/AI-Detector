@@ -24,6 +24,7 @@ from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.repositories.workspace_access_repository import WorkspaceAccessRepository
 from app.schemas.audit import AuditEventCreate
 from app.schemas.campaign import CampaignColorLiteral
+from app.schemas.file import AiDisclosureLevel, UpdateFileDisclosureRequest
 from app.schemas.document import (
     ClipboardItemSnapshot,
     ClipboardRequest,
@@ -99,6 +100,9 @@ def _to_tag_out(tag: Tag) -> TagOut:
 def _to_version_out(ver: DocumentVersion) -> DocumentVersionOut:
     media: MediaKindLiteral = ver.media_kind  # type: ignore[assignment]
     up_status: VersionUploadStatusLiteral = ver.upload_status  # type: ignore[assignment]
+    disc_level: AiDisclosureLevel | None = (
+        ver.ai_disclosure_level  # type: ignore[assignment]
+    )
     return DocumentVersionOut(
         id=ver.id,
         document_id=ver.document_id,
@@ -113,6 +117,10 @@ def _to_version_out(ver: DocumentVersion) -> DocumentVersionOut:
         image_dhash=ver.image_dhash,
         upload_status=up_status,
         validation_error=ver.validation_error,
+        ai_disclosure_level=disc_level,
+        ai_disclosure_tools=ver.ai_disclosure_tools,
+        ai_disclosure_note=ver.ai_disclosure_note,
+        ai_disclosed_at=ver.ai_disclosed_at,
         created_by=ver.created_by,
         created_at=ver.created_at,
     )
@@ -713,6 +721,13 @@ class DocumentService:
                     message_key="RESOURCE_NOT_FOUND",
                 )
             is_late = self._validate_campaign_upload_window(campaign, datetime.now(UTC))
+            if campaign.require_ai_disclosure and payload.ai_disclosure_level is None:
+                raise AppError(
+                    status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+                    code="AI_DISCLOSURE_REQUIRED",
+                    message="Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài.",
+                    message_key="AI_DISCLOSURE_REQUIRED",
+                )
 
         if payload.folder_id is not None:
             folder = await self._folders.get_active(
@@ -760,6 +775,9 @@ class DocumentService:
                     is_late=is_late,
                 ),
             )
+            disclosed_at = (
+                datetime.now(UTC) if payload.ai_disclosure_level is not None else None
+            )
             ver = await self._docs.add_version(
                 session,
                 DocumentVersion(
@@ -771,6 +789,10 @@ class DocumentService:
                     media_kind=_media_kind_for_mime(item.content_type),
                     size_bytes=item.size_bytes,
                     upload_status="pending",
+                    ai_disclosure_level=payload.ai_disclosure_level,
+                    ai_disclosure_tools=payload.ai_disclosure_tools,
+                    ai_disclosure_note=payload.ai_disclosure_note,
+                    ai_disclosed_at=disclosed_at,
                     created_by=actor.id,
                 ),
             )
@@ -845,6 +867,13 @@ class DocumentService:
             )
             if campaign is not None:
                 is_late = self._validate_campaign_upload_window(campaign, datetime.now(UTC))
+            if campaign.require_ai_disclosure and payload.ai_disclosure_level is None:
+                raise AppError(
+                    status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+                    code="AI_DISCLOSURE_REQUIRED",
+                    message="Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài.",
+                    message_key="AI_DISCLOSURE_REQUIRED",
+                )
                 if not campaign.allow_resubmission:
                     raise AppError(
                         status_code=HTTPStatus.CONFLICT,
@@ -854,6 +883,13 @@ class DocumentService:
                     )
                 if is_late:
                     doc.is_late = True
+                if campaign.require_ai_disclosure and payload.ai_disclosure_level is None:
+                    raise AppError(
+                        status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+                        code="AI_DISCLOSURE_REQUIRED",
+                        message="Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài.",
+                        message_key="AI_DISCLOSURE_REQUIRED",
+                    )
 
         await self._validate_upload_policy_items(
             session,
@@ -873,6 +909,7 @@ class DocumentService:
 
         clean_name = sanitize_filename(payload.filename)
         object_key = f"workspaces/{ws.id}/users/{doc.owner_id}/{uuid.uuid4()}"
+        disclosed_at = datetime.now(UTC) if payload.ai_disclosure_level is not None else None
         ver = await self._docs.add_version(
             session,
             DocumentVersion(
@@ -884,6 +921,10 @@ class DocumentService:
                 media_kind=_media_kind_for_mime(payload.content_type),
                 size_bytes=payload.size_bytes,
                 upload_status="pending",
+                ai_disclosure_level=payload.ai_disclosure_level,
+                ai_disclosure_tools=payload.ai_disclosure_tools,
+                ai_disclosure_note=payload.ai_disclosure_note,
+                ai_disclosed_at=disclosed_at,
                 created_by=actor.id,
             ),
         )
@@ -1177,6 +1218,70 @@ class DocumentService:
         return DocumentVersionDownloadOut(
             download_url=presigned.url, expires_at=presigned.expires_at
         )
+
+    async def update_version_disclosure(
+        self,
+        session: AsyncSession,
+        *,
+        scope: AccessScope,
+        actor: User,
+        document_id: uuid.UUID,
+        version_id: uuid.UUID,
+        payload: UpdateFileDisclosureRequest,
+        ctx: RequestContext,
+    ) -> DocumentVersionOut:
+        """Declare or update AI usage transparency disclosure on an owned document version."""
+        await self._require_workspace(session, scope)
+        pair = await self._docs.get_version_scoped(
+            session, scope=scope, document_id=document_id, version_id=version_id
+        )
+        if pair is None:
+            raise AppError(
+                status_code=HTTPStatus.NOT_FOUND,
+                code="RESOURCE_NOT_FOUND",
+                message="Không tìm thấy phiên bản tài liệu.",
+                message_key="RESOURCE_NOT_FOUND",
+            )
+        doc, ver = pair
+        if doc.owner_id != actor.id and scope.system_role != "admin":
+            raise AppError(
+                status_code=HTTPStatus.FORBIDDEN,
+                code="FORBIDDEN",
+                message="Chỉ tác giả bài nộp mới có quyền cập nhật khai báo sử dụng AI.",
+                message_key="FORBIDDEN",
+            )
+        if doc.is_final:
+            raise AppError(
+                status_code=HTTPStatus.CONFLICT,
+                code="SUBMISSION_FINALIZED",
+                message="Bài nộp đã chốt kết quả cuối cùng, không thể sửa khai báo.",
+                message_key="SUBMISSION_FINALIZED",
+            )
+
+        old_level = ver.ai_disclosure_level
+        ver.ai_disclosure_level = payload.ai_disclosure_level
+        ver.ai_disclosure_tools = payload.ai_disclosure_tools
+        ver.ai_disclosure_note = payload.ai_disclosure_note
+        ver.ai_disclosed_at = datetime.now(UTC)
+
+        await self._audit.record(
+            session,
+            AuditEventCreate(
+                actor_user_id=actor.id,
+                event_type="document_version.disclosure_updated",
+                resource_type="document",
+                resource_id=doc.id,
+                outcome="success",
+                request_id=ctx.request_id,
+                ip_address=ctx.ip_address,
+                metadata={
+                    "version_id": str(ver.id),
+                    "old_level": old_level,
+                    "new_level": ver.ai_disclosure_level,
+                },
+            ),
+        )
+        return _to_version_out(ver)
 
     async def update_document(
         self,

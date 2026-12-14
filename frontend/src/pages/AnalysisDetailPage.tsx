@@ -636,10 +636,13 @@ export function AnalysisDetailPage(): ReactNode {
                 />
               </div>
 
-              {fileId && (
+              {(fileId || (analysis.workspace_id && analysis.document_id && analysis.document_version_id)) && (
                 <AiDisclosureCard
                   analysisId={analysis.id}
                   fileId={fileId}
+                  workspaceId={analysis.workspace_id}
+                  documentId={analysis.document_id}
+                  documentVersionId={analysis.document_version_id}
                   disclosure={analysis.ai_disclosure}
                   aiProbability={analysis.ai_probability}
                   confidence={analysis.confidence}

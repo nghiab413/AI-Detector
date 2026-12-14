@@ -43,6 +43,7 @@ from app.schemas.document import (
     TagOut,
     TrashListResponse,
 )
+from app.schemas.file import UpdateFileDisclosureRequest
 
 ws_docs_router = APIRouter(prefix="/workspaces/{ws_id}", tags=["documents"])
 
@@ -340,6 +341,33 @@ async def init_new_document_version(
     """Initialize presigned PUT slot for uploading v2+ on an existing document."""
     return await controller.init_new_version(
         scope=scope, actor=current_user, document_id=doc_id, payload=payload, ctx=ctx
+    )
+
+
+@ws_docs_router.patch(
+    "/documents/{doc_id}/versions/{ver_id}/disclosure",
+    response_model=DocumentVersionOut,
+)
+async def update_document_version_disclosure(
+    doc_id: uuid.UUID,
+    ver_id: uuid.UUID,
+    payload: UpdateFileDisclosureRequest,
+    current_user: CurrentUserDep,
+    controller: DocumentCtrlDep,
+    ctx: RequestCtxDep,
+    scope: Annotated[
+        AccessScope,
+        Depends(require(Permission.DOCUMENT_CREATE, workspace_id_param="ws_id")),
+    ],
+) -> DocumentVersionOut:
+    """Declare or update AI usage transparency disclosure on an owned document version."""
+    return await controller.update_version_disclosure(
+        scope=scope,
+        actor=current_user,
+        document_id=doc_id,
+        version_id=ver_id,
+        payload=payload,
+        ctx=ctx,
     )
 
 

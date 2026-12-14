@@ -113,6 +113,7 @@
   "SETTING_EXCEEDS_INFRA_LIMIT": "Upload limit exceeds the static Nginx infrastructure ceiling.",
   "LAST_ADMIN_PROTECTED": "Cannot lock or demote yourself or the last active system administrator.",
   "DOCUMENT_EXTENSION_BANNED": "This file extension is banned by system policy.",
+  "AI_DISCLOSURE_REQUIRED": "This campaign requires an AI usage transparency disclosure before submitting.",
   "VALIDATION.default": "Invalid value.",
   "VALIDATION.missing": "This field is required.",
   "VALIDATION.extra_forbidden": "Extra fields are not permitted.",

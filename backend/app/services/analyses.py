@@ -413,11 +413,12 @@ class AnalysisService:
         )
         ai_prob = _decimal_to_float(analysis.ai_probability)
         conf = _decimal_to_float(analysis.confidence)
+        disc_source = ver if ver is not None else file_rec
         ai_disclosure = build_disclosure_comparison(
-            level=file_rec.ai_disclosure_level if file_rec is not None else None,
-            tools=file_rec.ai_disclosure_tools if file_rec is not None else None,
-            note=file_rec.ai_disclosure_note if file_rec is not None else None,
-            disclosed_at=file_rec.ai_disclosed_at if file_rec is not None else None,
+            level=disc_source.ai_disclosure_level if disc_source is not None else None,
+            tools=disc_source.ai_disclosure_tools if disc_source is not None else None,
+            note=disc_source.ai_disclosure_note if disc_source is not None else None,
+            disclosed_at=disc_source.ai_disclosed_at if disc_source is not None else None,
             ai_probability=ai_prob,
             confidence=conf,
         )

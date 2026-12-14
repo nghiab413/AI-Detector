@@ -280,6 +280,7 @@ class AnalysisRepository(ScopedRepository):
                 DocumentVersion.original_filename,
                 DocumentVersion.document_id,
                 FileRecord.ai_disclosure_level,
+                DocumentVersion.ai_disclosure_level,
             )
             .outerjoin(FileRecord, Analysis.file_id == FileRecord.id)
             .outerjoin(DocumentVersion, Analysis.document_version_id == DocumentVersion.id)
@@ -298,7 +299,8 @@ class AnalysisRepository(ScopedRepository):
                 cat = _mime_to_category(str(row[3] or "application/pdf"))
                 fname = str(row[4] or "submission")
             doc_id = row[5]
-            disc_level = str(row[6]) if row[6] is not None else None
+            raw_disc = row[7] if row[7] is not None else row[6]
+            disc_level = str(raw_disc) if raw_disc is not None else None
             rows.append((analysis_obj, cat, fname, doc_id, disc_level))
         return rows, total
 

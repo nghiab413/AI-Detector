@@ -113,6 +113,7 @@
   "SETTING_EXCEEDS_INFRA_LIMIT": "Giới hạn tải lên vượt quá trần cấu hình hạ tầng Nginx.",
   "LAST_ADMIN_PROTECTED": "Không thể tự khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng.",
   "DOCUMENT_EXTENSION_BANNED": "Phần mở rộng tệp nằm trong danh sách bị cấm bởi quản trị hệ thống.",
+  "AI_DISCLOSURE_REQUIRED": "Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài.",
   "VALIDATION.default": "Giá trị không hợp lệ.",
   "VALIDATION.missing": "Trường này là bắt buộc.",
   "VALIDATION.extra_forbidden": "Không cho phép gửi trường ngoài danh sách.",

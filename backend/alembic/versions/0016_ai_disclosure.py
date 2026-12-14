@@ -54,9 +54,41 @@ def upgrade() -> None:
         ),
     )
 
+    op.add_column(
+        "document_versions",
+        sa.Column("ai_disclosure_level", sa.String(length=32), nullable=True),
+    )
+    op.add_column(
+        "document_versions",
+        sa.Column("ai_disclosure_tools", sa.String(length=200), nullable=True),
+    )
+    op.add_column(
+        "document_versions",
+        sa.Column("ai_disclosure_note", sa.Text(), nullable=True),
+    )
+    op.add_column(
+        "document_versions",
+        sa.Column("ai_disclosed_at", sa.DateTime(timezone=True), nullable=True),
+    )
+    op.create_check_constraint(
+        "ck_document_versions_ai_disclosure_level_valid",
+        "document_versions",
+        (
+            "ai_disclosure_level IS NULL OR ai_disclosure_level IN "
+            "('none', 'grammar_only', 'outline_brainstorm', 'assisted_draft', 'co_authored')"
+        ),
+    )
+
 
 def downgrade() -> None:
-    """Revert AI Disclosure columns and check constraint."""
+    """Revert AI Disclosure columns and check constraints."""
+    op.drop_constraint(
+        "ck_document_versions_ai_disclosure_level_valid", "document_versions", type_="check"
+    )
+    op.drop_column("document_versions", "ai_disclosed_at")
+    op.drop_column("document_versions", "ai_disclosure_note")
+    op.drop_column("document_versions", "ai_disclosure_tools")
+    op.drop_column("document_versions", "ai_disclosure_level")
     op.drop_constraint("ck_files_ai_disclosure_level_valid", "files", type_="check")
     op.drop_column("files", "ai_disclosed_at")
     op.drop_column("files", "ai_disclosure_note")

@@ -1251,6 +1251,9 @@ export async function initDocumentsBatchUpload(
     campaign_id?: string | null;
     folder_id?: string | null;
     files: DocumentUploadFilePayload[];
+    ai_disclosure_level?: AiDisclosureLevel;
+    ai_disclosure_tools?: string;
+    ai_disclosure_note?: string;
   },
 ): Promise<DocumentUploadInitResponse> {
   return apiRequest(
@@ -1263,12 +1266,36 @@ export async function initDocumentsBatchUpload(
 export async function initDocumentNewVersion(
   wsId: string,
   docId: string,
-  payload: { filename: string; content_type: string; size_bytes: number },
+  payload: {
+    filename: string;
+    content_type: string;
+    size_bytes: number;
+    ai_disclosure_level?: AiDisclosureLevel;
+    ai_disclosure_tools?: string;
+    ai_disclosure_note?: string;
+  },
 ): Promise<DocumentUploadSlotOut> {
   return apiRequest(
     `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}/versions`,
     { method: "POST", body: payload },
     DocumentUploadSlotOutSchema,
+  );
+}
+
+export async function updateDocumentVersionDisclosure(
+  wsId: string,
+  docId: string,
+  versionId: string,
+  payload: {
+    ai_disclosure_level: AiDisclosureLevel;
+    ai_disclosure_tools?: string | null;
+    ai_disclosure_note?: string | null;
+  },
+): Promise<DocumentVersionOut> {
+  return apiRequest(
+    `/workspaces/${encodeURIComponent(wsId)}/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(versionId)}/disclosure`,
+    { method: "PATCH", body: payload },
+    DocumentVersionOutSchema,
   );
 }
 

@@ -115,6 +115,7 @@
   },
   "upload": {
     "modalTitle": "Upload Documents",
+    "disclosureRequiredNotice": "This campaign requires declaring your AI usage level before uploading.",
     "dropTitle": "Drag and drop files here or browse",
     "dropSubtitle": "Supports JPEG, PNG, WebP (≤20 MB) and PDF, DOCX (≤25 MB). Up to 50 files per queue (20/batch).",
     "chooseFiles": "Choose Files",

@@ -78,6 +78,7 @@
     "DOCUMENT_NOT_IN_TRASH": "Chỉ có thể xóa vĩnh viễn tài liệu đang nằm trong Thùng rác.",
     "DOCUMENT_SIZE_EXCEEDED": "Kích thước tệp vượt quá giới hạn dung lượng của đợt thu nhận.",
     "DUPLICATE_SUBMISSION_BY_SAME_AUTHOR": "Bạn đã nộp tệp có nội dung trùng khớp hoàn toàn trong đợt thu nhận này.",
+    "AI_DISCLOSURE_REQUIRED": "Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài.",
     "FOLDER_CYCLE_DETECTED": "Không thể di chuyển thư mục vào chính nó hoặc thư mục con của nó.",
     "FOLDER_MAX_DEPTH_EXCEEDED": "Cây thư mục vượt quá độ sâu tối đa 5 cấp.",
     "FOLDER_NAME_CONFLICT": "Tên thư mục đã tồn tại trong cùng thư mục cha.",

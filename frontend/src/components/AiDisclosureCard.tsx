@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, Edit3, HelpCircle, ShieldCheck, X } from "
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDateTime } from "../i18n/vi";
-import { ApiError, updateFileDisclosure } from "../lib/apiClient";
+import { ApiError, updateDocumentVersionDisclosure, updateFileDisclosure } from "../lib/apiClient";
 import type { AiDisclosureComparison, DisclosureAlignmentStatus } from "../schemas/api";
 import { AiDisclosureForm, type AiDisclosureValue } from "./AiDisclosureForm";
 
@@ -28,7 +28,10 @@ function alignmentBadgeStyle(status: DisclosureAlignmentStatus): string {
 
 interface AiDisclosureCardProps {
   analysisId: string;
-  fileId: string;
+  fileId?: string | null;
+  workspaceId?: string | null;
+  documentId?: string | null;
+  documentVersionId?: string | null;
   disclosure: AiDisclosureComparison | null | undefined;
   aiProbability: number | null;
   confidence: number | null;
@@ -37,6 +40,9 @@ interface AiDisclosureCardProps {
 export function AiDisclosureCard({
   analysisId,
   fileId,
+  workspaceId,
+  documentId,
+  documentVersionId,
   disclosure,
   aiProbability,
   confidence,
@@ -53,22 +59,36 @@ export function AiDisclosureCard({
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const canEdit = Boolean(fileId || (workspaceId && documentId && documentVersionId));
+
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!formValue.level) {
         throw new Error(t("disclosure.selectLevelRequired"));
       }
-      return updateFileDisclosure(fileId, {
+      const payload = {
         ai_disclosure_level: formValue.level,
         ai_disclosure_tools: formValue.tools.trim() || null,
         ai_disclosure_note: formValue.note.trim() || null,
-      });
+      };
+      if (workspaceId && documentId && documentVersionId) {
+        return updateDocumentVersionDisclosure(workspaceId, documentId, documentVersionId, payload);
+      }
+      if (fileId) {
+        return updateFileDisclosure(fileId, payload);
+      }
+      throw new Error(t("disclosure.saveError"));
     },
     onSuccess: () => {
       setEditing(false);
       setErrorMsg(null);
       void queryClient.invalidateQueries({ queryKey: ["analysis", analysisId] });
-      void queryClient.invalidateQueries({ queryKey: ["file", fileId] });
+      if (fileId) {
+        void queryClient.invalidateQueries({ queryKey: ["file", fileId] });
+      }
+      if (documentId) {
+        void queryClient.invalidateQueries({ queryKey: ["version-analyses"] });
+      }
       void queryClient.invalidateQueries({ queryKey: ["analyses"] });
     },
     onError: (err: unknown) => {
@@ -121,7 +141,7 @@ export function AiDisclosureCard({
             <span>{t(`disclosure.alignment.${alignment}.label`)}</span>
           </span>
 
-          {!editing && (
+          {!editing && canEdit && (
             <button
               type="button"
               onClick={openEditor}

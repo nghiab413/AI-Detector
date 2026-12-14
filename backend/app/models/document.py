@@ -208,6 +208,11 @@ class DocumentVersion(Base):
             "upload_status IN ('pending', 'uploaded', 'validated', 'failed')",
             name="upload_status_valid",
         ),
+        CheckConstraint(
+            "ai_disclosure_level IS NULL OR ai_disclosure_level IN "
+            "('none', 'grammar_only', 'outline_brainstorm', 'assisted_draft', 'co_authored')",
+            name="ai_disclosure_level_valid",
+        ),
         UniqueConstraint("document_id", "version_no", name="uq_doc_versions_doc_ver"),
         Index("idx_doc_versions_sha256", "sha256"),
     )
@@ -235,6 +240,10 @@ class DocumentVersion(Base):
     )
     upload_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
     validation_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    ai_disclosure_level: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ai_disclosure_tools: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    ai_disclosure_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_disclosed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )

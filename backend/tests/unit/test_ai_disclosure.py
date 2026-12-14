@@ -6,6 +6,11 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.campaign import CampaignCreateRequest
+from app.schemas.document import (
+    DocumentUploadFileItem,
+    DocumentUploadInitRequest,
+    DocumentVersionInitRequest,
+)
 from app.schemas.file import (
     AiDisclosureLevel,
     DisclosureAlignmentStatus,
@@ -118,3 +123,37 @@ def test_campaign_create_require_ai_disclosure_flag() -> None:
         require_ai_disclosure=True,
     )
     assert enabled_req.require_ai_disclosure is True
+
+
+def test_v2_document_upload_disclosure_validation() -> None:
+    """DocumentUploadInitRequest and DocumentVersionInitRequest enforce disclosure coherence."""
+    file_item = DocumentUploadFileItem(
+        filename="thesis.pdf",
+        content_type="application/pdf",
+        size_bytes=4096,
+    )
+    with pytest.raises(ValidationError):
+        DocumentUploadInitRequest(
+            files=[file_item],
+            ai_disclosure_note="Orphan note without level",
+        )
+
+    batch_ok = DocumentUploadInitRequest(
+        files=[file_item],
+        ai_disclosure_level="none",
+        ai_disclosure_tools="Should be cleared",
+        ai_disclosure_note="  Self-authored. ",
+    )
+    assert batch_ok.ai_disclosure_level == "none"
+    assert batch_ok.ai_disclosure_tools is None
+    assert batch_ok.ai_disclosure_note == "Self-authored."
+
+    ver_ok = DocumentVersionInitRequest(
+        filename="thesis-v2.pdf",
+        content_type="application/pdf",
+        size_bytes=4096,
+        ai_disclosure_level="grammar_only",
+        ai_disclosure_tools="Grammarly",
+    )
+    assert ver_ok.ai_disclosure_level == "grammar_only"
+    assert ver_ok.ai_disclosure_tools == "Grammarly"

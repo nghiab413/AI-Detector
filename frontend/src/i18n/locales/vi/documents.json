@@ -115,6 +115,7 @@
   },
   "upload": {
     "modalTitle": "Tải lên nhiều tài liệu",
+    "disclosureRequiredNotice": "Đợt thu nhận này bắt buộc tác giả chọn mức độ khai báo sử dụng AI trước khi tải lên.",
     "dropTitle": "Kéo thả tệp vào đây hoặc chọn từ máy",
     "dropSubtitle": "Hỗ trợ JPEG, PNG, WebP (≤20 MB) và PDF, DOCX (≤25 MB). Tối đa 50 tệp trong hàng đợi (từng lô 20 tệp).",
     "chooseFiles": "Chọn tệp",

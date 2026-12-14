@@ -4,11 +4,11 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.sanitize import sanitize_display_name, sanitize_filename
 from app.schemas.campaign import CampaignColorLiteral
-from app.schemas.file import AllowedMime
+from app.schemas.file import AiDisclosureLevel, AllowedMime
 
 MediaKindLiteral = Literal["image", "document"]
 SubmissionStatusLiteral = Literal[
@@ -39,6 +39,14 @@ def _reject_null_byte(value: str) -> str:
     if "\x00" in value:
         raise ValueError("Null bytes are not allowed.")
     return value
+
+
+def _clean_optional_disclosure_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    _reject_null_byte(value)
+    cleaned = value.strip()
+    return cleaned or None
 
 
 class FolderCreateRequest(BaseModel):
@@ -175,6 +183,24 @@ class DocumentUploadInitRequest(BaseModel):
     campaign_id: uuid.UUID | None = None
     folder_id: uuid.UUID | None = None
     files: list[DocumentUploadFileItem] = Field(min_length=1, max_length=20)
+    ai_disclosure_level: AiDisclosureLevel | None = None
+    ai_disclosure_tools: str | None = Field(default=None, max_length=200)
+    ai_disclosure_note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("ai_disclosure_tools", "ai_disclosure_note")
+    @classmethod
+    def _clean_disclosure_fields(cls, value: str | None) -> str | None:
+        return _clean_optional_disclosure_text(value)
+
+    @model_validator(mode="after")
+    def _validate_disclosure(self) -> "DocumentUploadInitRequest":
+        if self.ai_disclosure_level is None and (
+            self.ai_disclosure_tools is not None or self.ai_disclosure_note is not None
+        ):
+            raise ValueError("Phải chọn mức độ khai báo AI trước khi nhập công cụ hoặc ghi chú.")
+        if self.ai_disclosure_level == "none":
+            self.ai_disclosure_tools = None
+        return self
 
 
 class DocumentUploadSlotOut(BaseModel):
@@ -209,12 +235,30 @@ class DocumentVersionInitRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=255)
     content_type: AllowedMime
     size_bytes: int = Field(ge=16, le=_MAX_DOC_UPLOAD_BYTES)
+    ai_disclosure_level: AiDisclosureLevel | None = None
+    ai_disclosure_tools: str | None = Field(default=None, max_length=200)
+    ai_disclosure_note: str | None = Field(default=None, max_length=1000)
 
     @field_validator("filename")
     @classmethod
     def _clean_filename(cls, value: str) -> str:
         _reject_null_byte(value)
         return sanitize_filename(value, max_len=180)
+
+    @field_validator("ai_disclosure_tools", "ai_disclosure_note")
+    @classmethod
+    def _clean_disclosure_fields(cls, value: str | None) -> str | None:
+        return _clean_optional_disclosure_text(value)
+
+    @model_validator(mode="after")
+    def _validate_disclosure(self) -> "DocumentVersionInitRequest":
+        if self.ai_disclosure_level is None and (
+            self.ai_disclosure_tools is not None or self.ai_disclosure_note is not None
+        ):
+            raise ValueError("Phải chọn mức độ khai báo AI trước khi nhập công cụ hoặc ghi chú.")
+        if self.ai_disclosure_level == "none":
+            self.ai_disclosure_tools = None
+        return self
 
 
 class DocumentVersionCompleteRequest(BaseModel):
@@ -243,6 +287,10 @@ class DocumentVersionOut(BaseModel):
     image_dhash: str | None
     upload_status: VersionUploadStatusLiteral
     validation_error: str | None
+    ai_disclosure_level: AiDisclosureLevel | None = None
+    ai_disclosure_tools: str | None = None
+    ai_disclosure_note: str | None = None
+    ai_disclosed_at: datetime | None = None
     created_by: uuid.UUID
     created_at: datetime
 
