@@ -9,6 +9,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
+from app.core.evidence_pack import EvidencePdfEntry, build_evidence_pack_zip
 from app.core.pdf_report import (
     PdfReportPayload,
     generate_verification_pdf,
@@ -332,7 +333,56 @@ async def process_tabular_export(
                     ]
                 )
 
-            if fmt == "xlsx":
+            if fmt == "evidence_zip":
+                flagged_pdfs: list[EvidencePdfEntry] = []
+                for doc, owner, ai_val, sim_val in row_tuples:
+                    if doc.submission_status not in ("flagged", "rejected", "appealed"):
+                        continue
+                    if len(flagged_pdfs) >= 25:
+                        break
+                    author_label = (
+                        (owner.display_name or owner.email)
+                        if owner is not None
+                        else str(doc.owner_id)
+                    )
+                    verify_code = f"evp_{doc.id.hex[:12]}"
+                    verify_url = f"{settings.public_origin.rstrip('/')}/verify/{verify_code}"
+                    pdf_payload = PdfReportPayload(
+                        title=doc.title,
+                        document_ref=str(doc.id)[:8],
+                        workspace_name=str(artifact.workspace_id)[:8],
+                        campaign_title=str(raw_cid)[:8] if raw_cid else None,
+                        author_display=author_label,
+                        anonymized=False,
+                        submission_status=doc.submission_status,
+                        ai_probability=ai_val,
+                        ai_confidence=None,
+                        ai_verdict_level=None,
+                        ai_summary=None,
+                        similarity_score=sim_val,
+                        signals=[],
+                        verify_url=verify_url,
+                        verify_code=verify_code,
+                        locale="en" if locale == "en" else "vi",
+                    )
+                    pdf_bytes = generate_verification_pdf(pdf_payload)
+                    flagged_pdfs.append(
+                        EvidencePdfEntry(
+                            document_id=str(doc.id),
+                            title=doc.title,
+                            pdf_bytes=pdf_bytes,
+                        )
+                    )
+                data_bytes = build_evidence_pack_zip(
+                    workspace_id=str(artifact.workspace_id),
+                    campaign_id=str(raw_cid) if raw_cid else None,
+                    headers=headers,
+                    rows=rows,
+                    flagged_pdfs=flagged_pdfs,
+                )
+                ext = "zip"
+                mime = "application/zip"
+            elif fmt == "xlsx":
                 data_bytes = build_xlsx_bytes("Submissions", headers, rows)
                 ext = "xlsx"
                 mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

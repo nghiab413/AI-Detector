@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.document import SubmissionStatusLiteral
 
-ExportTypeLiteral = Literal["pdf_report", "csv_summary", "xlsx_summary"]
+ExportTypeLiteral = Literal["pdf_report", "csv_summary", "xlsx_summary", "evidence_zip"]
 ExportStatusLiteral = Literal["queued", "running", "completed", "failed"]
-TabularFormatLiteral = Literal["csv", "xlsx"]
+TabularFormatLiteral = Literal["csv", "xlsx", "evidence_zip"]
 WebhookDeliveryStatusLiteral = Literal["pending", "delivered", "retrying", "failed"]
 
 ApiKeyScopeLiteral = Literal[

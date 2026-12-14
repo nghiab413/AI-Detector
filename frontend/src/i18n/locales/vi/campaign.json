@@ -96,6 +96,9 @@
   "detail": {
     "backToList": "Quay lại Danh sách",
     "openInCalendar": "Xem trên Lịch",
+    "exportEvidencePack": "Xuất Hồ sơ Minh chứng (.zip)",
+    "exportingEvidencePack": "Đang tạo gói ZIP...",
+    "evidencePackQueued": "Đã đưa gói Hồ sơ Minh chứng (.zip) vào hàng đợi xử lý nền.",
     "deadlineCountdown": "Hạn chót: {{date}}",
     "lateAllowed": "Cho phép nộp muộn đến {{date}}",
     "lateDisallowed": "Đóng nhận bài đúng hạn chót",

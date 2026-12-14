@@ -89,7 +89,7 @@ class ExportArtifact(Base):
     __tablename__ = "export_artifacts"
     __table_args__ = (
         CheckConstraint(
-            "export_type IN ('pdf_report', 'csv_summary', 'xlsx_summary')",
+            "export_type IN ('pdf_report', 'csv_summary', 'xlsx_summary', 'evidence_zip')",
             name="type_valid",
         ),
         CheckConstraint(

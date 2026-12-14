@@ -172,7 +172,12 @@ class ExportService:
         """Stage a role-scoped CSV (UTF-8 BOM) or XLSX export job on `queue: default`."""
         assert scope.workspace_id is not None
         export_id = uuid.uuid4()
-        export_type = "csv_summary" if payload.format == "csv" else "xlsx_summary"
+        if payload.format == "csv":
+            export_type = "csv_summary"
+        elif payload.format == "xlsx":
+            export_type = "xlsx_summary"
+        else:
+            export_type = "evidence_zip"
         expires_at = datetime.now(UTC) + timedelta(hours=self._settings.export_ttl_hours)
         job = await self._job_repo.add(
             session,

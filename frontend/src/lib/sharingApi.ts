@@ -106,7 +106,7 @@ export async function requestPdfExport(
 export async function requestTabularExport(
   workspaceId: string,
   payload: {
-    format: "csv" | "xlsx";
+    format: "csv" | "xlsx" | "evidence_zip";
     campaign_id?: string | null;
     status?: string | null;
     locale: "vi" | "en";

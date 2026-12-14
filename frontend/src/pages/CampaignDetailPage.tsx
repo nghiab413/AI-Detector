@@ -5,12 +5,13 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, CalendarDays, Edit3, Lock, Play, Square } from "lucide-react";
+import { Archive, ArrowLeft, CalendarDays, Edit3, FileArchive, Lock, Play, Square } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { useToast } from "../components/ToastProvider";
 import { CampaignWizardModal } from "../components/campaigns/CampaignWizardModal";
+import { getActiveLocale } from "../i18n";
 import { formatDateTime } from "../i18n/vi";
 import {
   ApiError,
@@ -21,6 +22,7 @@ import {
 } from "../lib/apiClient";
 import { getCampaignColorClasses } from "../lib/calendarTz";
 import { setActiveWorkspaceId, useCan } from "../lib/permissions";
+import { requestTabularExport } from "../lib/sharingApi";
 import { useAuth } from "../lib/useAuth";
 import type { CampaignStatus } from "../schemas/api";
 
@@ -36,7 +38,31 @@ export function CampaignDetailPage(): ReactNode {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
+  const [exportingPack, setExportingPack] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const canExportPack = can("export:create", wsId);
+
+  const handleExportEvidencePack = async (): Promise<void> => {
+    if (!wsId || !cid || exportingPack) return;
+    setExportingPack(true);
+    setErrorMsg(null);
+    try {
+      await requestTabularExport(wsId, {
+        format: "evidence_zip",
+        campaign_id: cid,
+        locale: getActiveLocale(),
+      });
+      pushToast({
+        variant: "success",
+        title: t("detail.evidencePackQueued", { ns: "campaign" }),
+      });
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof ApiError ? err.message : t("unknown", { ns: "errors" }));
+    } finally {
+      setExportingPack(false);
+    }
+  };
 
   useEffect(() => {
     if (wsId) setActiveWorkspaceId(wsId);
@@ -131,6 +157,21 @@ export function CampaignDetailPage(): ReactNode {
             <CalendarDays className="h-4 w-4" aria-hidden="true" />
             <span>{t("detail.openInCalendar", { ns: "campaign" })}</span>
           </Link>
+          {canExportPack && (
+            <button
+              type="button"
+              disabled={exportingPack}
+              onClick={() => void handleExportEvidencePack()}
+              className="inline-flex items-center gap-2 rounded border border-light-outline-variant px-3.5 py-2 font-label text-label-md hover:bg-light-surface-container-low disabled:opacity-60 dark:border-dark-outline-variant"
+            >
+              <FileArchive className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {exportingPack
+                  ? t("detail.exportingEvidencePack", { ns: "campaign" })
+                  : t("detail.exportEvidencePack", { ns: "campaign" })}
+              </span>
+            </button>
+          )}
           {canManage && campaign.status !== "archived" && (
             <button
               type="button"

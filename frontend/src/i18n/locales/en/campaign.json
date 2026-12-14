@@ -96,6 +96,9 @@
   "detail": {
     "backToList": "Back to Campaigns",
     "openInCalendar": "Open in Calendar",
+    "exportEvidencePack": "Export Evidence Pack (.zip)",
+    "exportingEvidencePack": "Packaging ZIP...",
+    "evidencePackQueued": "Campaign Evidence Pack (.zip) queued for background generation.",
     "deadlineCountdown": "Deadline: {{date}}",
     "lateAllowed": "Late submissions accepted until {{date}}",
     "lateDisallowed": "Strict cutoff at deadline",

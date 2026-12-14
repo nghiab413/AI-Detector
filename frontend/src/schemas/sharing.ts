@@ -69,7 +69,7 @@ export const ExportArtifactOutSchema = z.object({
   workspace_id: z.string().uuid(),
   created_by: z.string().uuid(),
   job_id: z.string().uuid().nullable(),
-  export_type: z.enum(["pdf_report", "csv_summary", "xlsx_summary"]),
+  export_type: z.enum(["pdf_report", "csv_summary", "xlsx_summary", "evidence_zip"]),
   resource_id: z.string().uuid(),
   status: z.enum(["queued", "running", "completed", "failed"]),
   filename: z.string().nullable(),
