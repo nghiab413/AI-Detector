@@ -347,7 +347,15 @@ class ReviewService:
         rows, counts, total = await self._repo.list_review_queue(
             session, scope=scope, filters=filters
         )
-        items = [self._map_queue_row(r, actor_id=scope.actor_id, now=now) for r in rows]
+        items = [
+            self._map_queue_row(
+                r,
+                actor_id=scope.actor_id,
+                now=now,
+                is_admin=(scope.system_role == "admin"),
+            )
+            for r in rows
+        ]
         counts_out = ReviewQueueCountsOut(
             flagged=counts.get("flagged", 0),
             appealed=counts.get("appealed", 0),
@@ -365,17 +373,32 @@ class ReviewService:
         )
 
     def _map_queue_row(
-        self, row: ReviewQueueRow, *, actor_id: uuid.UUID, now: datetime
+        self,
+        row: ReviewQueueRow,
+        *,
+        actor_id: uuid.UUID,
+        now: datetime,
+        is_admin: bool = False,
     ) -> ReviewQueueItemOut:
         doc = row.document
+        blind_active = (
+            row.blind_grading
+            and not is_admin
+            and doc.submission_status not in ("approved", "rejected")
+        )
+        owner_id_out: uuid.UUID | None = None if blind_active else doc.owner_id
+        owner_name_out = (
+            f"Anonymous #{doc.id.hex[:6].upper()}" if blind_active else row.owner_name
+        )
         return ReviewQueueItemOut(
             document_id=doc.id,
             workspace_id=doc.workspace_id,
             campaign_id=doc.campaign_id,
             campaign_title=row.campaign_title,
             title=doc.title,
-            owner_id=doc.owner_id,
-            owner_name=row.owner_name,
+            owner_id=owner_id_out,
+            owner_name=owner_name_out,
+            blind_grading_active=blind_active,
             current_version_id=doc.current_version_id,
             media_kind=cast(MediaKindLiteral, row.media_kind) if row.media_kind else None,
             submission_status=cast(SubmissionStatusLiteral, doc.submission_status),

@@ -544,6 +544,11 @@ export function ReviewQueuePage(): ReactNode {
                           {item.owner_name || "—"}
                         </p>
                         <div className="mt-1.5 flex flex-wrap gap-1">
+                          {item.blind_grading_active && (
+                            <span className="inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-900 dark:bg-violet-950 dark:text-violet-200">
+                              {t("queue.table.blindBadge", { ns: "review" })}
+                            </span>
+                          )}
                           {item.is_late && (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                               <Clock className="h-2.5 w-2.5" aria-hidden="true" />

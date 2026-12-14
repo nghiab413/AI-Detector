@@ -261,6 +261,9 @@ export function CampaignDetailPage(): ReactNode {
                 ? t("detail.aiDisclosureRequired", { ns: "campaign" })
                 : t("detail.aiDisclosureOptional", { ns: "campaign" })}
             </p>
+            {campaign.blind_grading && (
+              <p>{t("detail.blindGradingEnabled", { ns: "campaign" })}</p>
+            )}
             <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
               MIME: {campaign.allowed_mime_types.join(", ")}
             </p>

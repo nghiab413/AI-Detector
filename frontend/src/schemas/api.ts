@@ -581,6 +581,7 @@ export const CampaignOutSchema = z.object({
   max_resubmissions: z.number().int(),
   auto_scan: z.boolean(),
   require_ai_disclosure: z.boolean().optional().default(false),
+  blind_grading: z.boolean().optional().default(false),
   ai_flag_threshold: z.number().int(),
   similarity_flag_threshold: z.number().int(),
   similarity_exclude_quotes: z.boolean().default(false),

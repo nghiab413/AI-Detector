@@ -89,6 +89,7 @@ function makeCampaign(overrides: Partial<CampaignOut> = {}): CampaignOut {
     max_resubmissions: 3,
     auto_scan: true,
     require_ai_disclosure: false,
+    blind_grading: false,
     ai_flag_threshold: 70,
     similarity_flag_threshold: 40,
     similarity_exclude_quotes: false,

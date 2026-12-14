@@ -76,6 +76,9 @@ class Campaign(Base):
     require_ai_disclosure: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
+    blind_grading: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
     ai_flag_threshold: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default="70"
     )

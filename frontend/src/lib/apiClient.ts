@@ -1035,6 +1035,7 @@ export interface CampaignCreatePayload {
   max_resubmissions: number;
   auto_scan: boolean;
   require_ai_disclosure?: boolean;
+  blind_grading?: boolean;
   ai_flag_threshold: number;
   similarity_flag_threshold: number;
   similarity_exclude_quotes?: boolean;
@@ -1059,6 +1060,7 @@ export interface CampaignUpdatePayload {
   max_resubmissions?: number;
   auto_scan?: boolean;
   require_ai_disclosure?: boolean;
+  blind_grading?: boolean;
   ai_flag_threshold?: number;
   similarity_flag_threshold?: number;
   similarity_exclude_quotes?: boolean;

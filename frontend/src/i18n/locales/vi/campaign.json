@@ -59,6 +59,7 @@
       "maxResubmissions": "Số lần nộp lại tối đa",
       "autoScan": "Tự động quét AI & tương đồng ngay khi tải lên",
       "requireAiDisclosure": "Yêu cầu tác giả khai báo minh bạch mức độ sử dụng AI khi nộp bài",
+      "blindGrading": "Bật chế độ Chấm ẩn danh (ẩn tên tác giả với Reviewer cho tới khi chốt kết quả)",
       "aiThreshold": "Ngưỡng gắn cờ AI (%)",
       "similarityThreshold": "Ngưỡng gắn cờ tương đồng (%)",
       "excludeQuotes": "Loại trừ trích dẫn trong ngoặc kép khi kiểm tra tương đồng",
@@ -100,6 +101,7 @@
     "lateDisallowed": "Đóng nhận bài đúng hạn chót",
     "aiDisclosureRequired": "Bắt buộc khai báo minh bạch sử dụng AI khi nộp bài",
     "aiDisclosureOptional": "Khai báo sử dụng AI là tùy chọn",
+    "blindGradingEnabled": "Đang bật chế độ Chấm ẩn danh (ẩn danh tính tác giả khi kiểm duyệt)",
     "tabs": {
       "policy": "Cài đặt & Chính sách",
       "submissions": "Bài nộp & Thống kê"

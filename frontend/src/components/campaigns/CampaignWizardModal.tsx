@@ -62,6 +62,7 @@ const wizardFormSchema = z
     max_resubmissions: z.number().int().min(0).max(50),
     auto_scan: z.boolean(),
     require_ai_disclosure: z.boolean(),
+    blind_grading: z.boolean(),
     ai_flag_threshold: z.number().int().min(0).max(100),
     similarity_flag_threshold: z.number().int().min(0).max(100),
     similarity_exclude_quotes: z.boolean(),
@@ -123,6 +124,7 @@ export function CampaignWizardModal({
         max_resubmissions: existingCampaign.max_resubmissions,
         auto_scan: existingCampaign.auto_scan,
         require_ai_disclosure: existingCampaign.require_ai_disclosure ?? false,
+        blind_grading: existingCampaign.blind_grading ?? false,
         ai_flag_threshold: existingCampaign.ai_flag_threshold,
         similarity_flag_threshold: existingCampaign.similarity_flag_threshold,
         similarity_exclude_quotes: existingCampaign.similarity_exclude_quotes,
@@ -152,6 +154,7 @@ export function CampaignWizardModal({
       max_resubmissions: 3,
       auto_scan: true,
       require_ai_disclosure: false,
+      blind_grading: false,
       ai_flag_threshold: defaultAiThreshold,
       similarity_flag_threshold: defaultSimilarityThreshold,
       similarity_exclude_quotes: false,
@@ -255,6 +258,7 @@ export function CampaignWizardModal({
           max_resubmissions: v.allow_resubmission ? v.max_resubmissions : 0,
           auto_scan: v.auto_scan,
           require_ai_disclosure: v.require_ai_disclosure,
+          blind_grading: v.blind_grading,
           ai_flag_threshold: v.ai_flag_threshold,
           similarity_flag_threshold: v.similarity_flag_threshold,
           similarity_exclude_quotes: v.similarity_exclude_quotes,
@@ -280,6 +284,7 @@ export function CampaignWizardModal({
           max_resubmissions: v.allow_resubmission ? v.max_resubmissions : 0,
           auto_scan: v.auto_scan,
           require_ai_disclosure: v.require_ai_disclosure,
+          blind_grading: v.blind_grading,
           ai_flag_threshold: v.ai_flag_threshold,
           similarity_flag_threshold: v.similarity_flag_threshold,
           similarity_exclude_quotes: v.similarity_exclude_quotes,
@@ -678,6 +683,17 @@ export function CampaignWizardModal({
                   />
                   <span className="font-body text-body-md">
                     {t("wizard.fields.requireAiDisclosure", { ns: "campaign" })}
+                  </span>
+                </label>
+
+                <label className="flex items-center gap-3 rounded border border-light-outline-variant p-3.5 dark:border-dark-outline-variant">
+                  <input
+                    type="checkbox"
+                    {...form.register("blind_grading")}
+                    className="h-4 w-4 accent-light-primary"
+                  />
+                  <span className="font-body text-body-md">
+                    {t("wizard.fields.blindGrading", { ns: "campaign" })}
                   </span>
                 </label>
 

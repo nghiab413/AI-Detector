@@ -36,6 +36,7 @@
       "openReview": "Review",
       "unassigned": "Unassigned",
       "lateBadge": "Late",
+      "blindBadge": "Blind Grading",
       "dupBadge": "Cross-author match",
       "finalBadge": "Finalized",
       "lockedByMe": "Locked by you",

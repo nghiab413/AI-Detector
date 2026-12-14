@@ -59,6 +59,7 @@
       "maxResubmissions": "Max resubmissions",
       "autoScan": "Automatically enqueue AI & similarity scans on upload",
       "requireAiDisclosure": "Require authors to declare AI usage transparency upon submission",
+      "blindGrading": "Enable Blind Grading mode (anonymize author identity in Review Queue until finalized)",
       "aiThreshold": "AI flag threshold (%)",
       "similarityThreshold": "Similarity flag threshold (%)",
       "excludeQuotes": "Exclude quoted passages during similarity matching",
@@ -100,6 +101,7 @@
     "lateDisallowed": "Strict cutoff at deadline",
     "aiDisclosureRequired": "AI usage transparency disclosure is required on submission",
     "aiDisclosureOptional": "AI usage disclosure is optional",
+    "blindGradingEnabled": "Blind Grading mode enabled (author identity anonymized during review)",
     "tabs": {
       "policy": "Settings & Policy",
       "submissions": "Submissions & Stats"

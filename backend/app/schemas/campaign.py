@@ -89,6 +89,7 @@ class CampaignCreateRequest(BaseModel):
     max_resubmissions: int = Field(default=3, ge=0, le=50)
     auto_scan: bool = True
     require_ai_disclosure: bool = False
+    blind_grading: bool = False
     ai_flag_threshold: int = Field(default=70, ge=0, le=100)
     similarity_flag_threshold: int = Field(default=40, ge=0, le=100)
     similarity_exclude_quotes: bool = False
@@ -155,6 +156,7 @@ class CampaignUpdateRequest(BaseModel):
     max_resubmissions: int | None = Field(default=None, ge=0, le=50)
     auto_scan: bool | None = None
     require_ai_disclosure: bool | None = None
+    blind_grading: bool | None = None
     ai_flag_threshold: int | None = Field(default=None, ge=0, le=100)
     similarity_flag_threshold: int | None = Field(default=None, ge=0, le=100)
     similarity_exclude_quotes: bool | None = None
@@ -214,6 +216,7 @@ class CampaignOut(BaseModel):
     max_resubmissions: int
     auto_scan: bool
     require_ai_disclosure: bool
+    blind_grading: bool
     ai_flag_threshold: int
     similarity_flag_threshold: int
     similarity_exclude_quotes: bool = False

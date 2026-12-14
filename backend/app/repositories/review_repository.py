@@ -51,6 +51,7 @@ class ReviewQueueRow:
     similarity_score: float | None
     open_appeal_id: uuid.UUID | None
     notes_count: int
+    blind_grading: bool = False
 
 
 def _latest_ai_subquery() -> Select[tuple[Decimal | None]]:
@@ -203,6 +204,7 @@ class ReviewRepository(ScopedRepository):
                 sim_col,
                 open_appeal_col,
                 notes_col,
+                Campaign.blind_grading,
             )
             .outerjoin(Campaign, Campaign.id == Document.campaign_id)
             .outerjoin(owner_u, owner_u.id == Document.owner_id)
@@ -227,6 +229,7 @@ class ReviewRepository(ScopedRepository):
                 similarity_score=float(row[7]) if row[7] is not None else None,
                 open_appeal_id=row[8],
                 notes_count=int(row[9] or 0),
+                blind_grading=bool(row[10]) if row[10] is not None else False,
             )
             for row in raw_rows
         ]

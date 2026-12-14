@@ -198,8 +198,9 @@ class ReviewQueueItemOut(BaseModel):
     campaign_id: uuid.UUID | None = None
     campaign_title: str | None = None
     title: str
-    owner_id: uuid.UUID
+    owner_id: uuid.UUID | None = None
     owner_name: str | None = None
+    blind_grading_active: bool = False
     current_version_id: uuid.UUID | None = None
     media_kind: MediaKindLiteral | None = None
     submission_status: SubmissionStatusLiteral
