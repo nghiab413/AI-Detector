@@ -24,7 +24,6 @@ from app.repositories.system_settings_repository import SystemSettingsRepository
 from app.repositories.workspace_access_repository import WorkspaceAccessRepository
 from app.schemas.audit import AuditEventCreate
 from app.schemas.campaign import CampaignColorLiteral
-from app.schemas.file import AiDisclosureLevel, UpdateFileDisclosureRequest
 from app.schemas.document import (
     ClipboardItemSnapshot,
     ClipboardRequest,
@@ -52,7 +51,11 @@ from app.schemas.document import (
     TrashListResponse,
     VersionUploadStatusLiteral,
 )
-from app.schemas.file import category_for_mime
+from app.schemas.file import (
+    AiDisclosureLevel,
+    UpdateFileDisclosureRequest,
+    category_for_mime,
+)
 from app.services.audit import AuditService
 from app.services.auth import RequestContext
 from app.services.jobs import JobService, StagedDispatch
@@ -100,9 +103,7 @@ def _to_tag_out(tag: Tag) -> TagOut:
 def _to_version_out(ver: DocumentVersion) -> DocumentVersionOut:
     media: MediaKindLiteral = ver.media_kind  # type: ignore[assignment]
     up_status: VersionUploadStatusLiteral = ver.upload_status  # type: ignore[assignment]
-    disc_level: AiDisclosureLevel | None = (
-        ver.ai_disclosure_level  # type: ignore[assignment]
-    )
+    disc_level: AiDisclosureLevel | None = ver.ai_disclosure_level  # type: ignore[assignment]
     return DocumentVersionOut(
         id=ver.id,
         document_id=ver.document_id,
@@ -775,9 +776,7 @@ class DocumentService:
                     is_late=is_late,
                 ),
             )
-            disclosed_at = (
-                datetime.now(UTC) if payload.ai_disclosure_level is not None else None
-            )
+            disclosed_at = datetime.now(UTC) if payload.ai_disclosure_level is not None else None
             ver = await self._docs.add_version(
                 session,
                 DocumentVersion(
@@ -867,13 +866,6 @@ class DocumentService:
             )
             if campaign is not None:
                 is_late = self._validate_campaign_upload_window(campaign, datetime.now(UTC))
-            if campaign.require_ai_disclosure and payload.ai_disclosure_level is None:
-                raise AppError(
-                    status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
-                    code="AI_DISCLOSURE_REQUIRED",
-                    message="Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài.",
-                    message_key="AI_DISCLOSURE_REQUIRED",
-                )
                 if not campaign.allow_resubmission:
                     raise AppError(
                         status_code=HTTPStatus.CONFLICT,
@@ -887,7 +879,9 @@ class DocumentService:
                     raise AppError(
                         status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
                         code="AI_DISCLOSURE_REQUIRED",
-                        message="Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài.",
+                        message=(
+                            "Đợt thu nhận yêu cầu khai báo mức độ sử dụng AI trước khi nộp bài."
+                        ),
                         message_key="AI_DISCLOSURE_REQUIRED",
                     )
 

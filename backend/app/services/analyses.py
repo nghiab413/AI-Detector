@@ -436,7 +436,9 @@ class AnalysisService:
         fp_extracted_meta = (
             file_rec.extracted_meta
             if file_rec is not None
-            else (dict(analysis.extracted_doc_meta_json) if analysis.extracted_doc_meta_json else None)
+            else (
+                dict(analysis.extracted_doc_meta_json) if analysis.extracted_doc_meta_json else None
+            )
         )
         fp_guard = (
             evaluate_false_positive_guard(

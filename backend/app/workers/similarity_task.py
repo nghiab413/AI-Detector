@@ -359,8 +359,8 @@ async def _evaluate_document_matches(
     cross_used = False
 
     template_excluded_tokens: set[int] = set()
-    for rid, ref_doc in ref_map.items():
-        if not ref_doc.is_template_exclusion:
+    for rid, tpl_ref in ref_map.items():
+        if not tpl_ref.is_template_exclusion:
             continue
         tpl_raw = cand_texts.get(("reference", rid), "")
         if not tpl_raw:
@@ -386,7 +386,7 @@ async def _evaluate_document_matches(
             aligned = subtract_template_tokens(
                 aligned,
                 excluded_tokens=template_excluded_tokens,
-                total_countable_tokens=tokenized.total_countable_words,
+                total_countable_tokens=tokenized.countable_count,
             )
             if aligned is None:
                 continue

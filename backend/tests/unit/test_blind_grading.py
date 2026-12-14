@@ -44,7 +44,7 @@ def _make_row(*, status: str, blind_grading: bool) -> ReviewQueueRow:
 
 
 def test_blind_grading_masks_author_identity_during_active_review() -> None:
-    """When blind_grading is enabled, non-admin reviewers see an anonymous alias and null owner_id."""
+    """When blind_grading is enabled, non-admin reviewers see an anonymous alias."""
     svc = ReviewService.__new__(ReviewService)
     row = _make_row(status="flagged", blind_grading=True)
     out = svc._map_queue_row(row, actor_id=uuid.uuid4(), now=datetime.now(UTC), is_admin=False)

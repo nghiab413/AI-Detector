@@ -348,24 +348,29 @@ async def process_tabular_export(
                     verify_code = f"evp_{doc.id.hex[:12]}"
                     verify_url = f"{settings.public_origin.rstrip('/')}/verify/{verify_code}"
                     pdf_payload = PdfReportPayload(
-                        title=doc.title,
-                        document_ref=str(doc.id)[:8],
+                        export_id=str(artifact.id),
+                        verify_code=verify_code,
+                        verify_url=verify_url,
+                        locale="en" if locale == "en" else "vi",
+                        exported_at=datetime.now(UTC),
                         workspace_name=str(artifact.workspace_id)[:8],
                         campaign_title=str(raw_cid)[:8] if raw_cid else None,
+                        document_ref=str(doc.id)[:8],
+                        document_title=doc.title,
                         author_display=author_label,
                         anonymized=False,
+                        file_sha256=None,
                         submission_status=doc.submission_status,
                         ai_probability=ai_val,
                         ai_confidence=None,
-                        ai_verdict_level=None,
-                        ai_summary=None,
+                        ai_explanation=None,
+                        signals=(),
+                        similarity_included=sim_val is not None,
                         similarity_score=sim_val,
-                        signals=[],
-                        verify_url=verify_url,
-                        verify_code=verify_code,
-                        locale="en" if locale == "en" else "vi",
+                        similarity_sources=(),
+                        reviews=(),
                     )
-                    pdf_bytes = generate_verification_pdf(pdf_payload)
+                    pdf_bytes, _pdf_sha256 = generate_verification_pdf(pdf_payload)
                     flagged_pdfs.append(
                         EvidencePdfEntry(
                             document_id=str(doc.id),

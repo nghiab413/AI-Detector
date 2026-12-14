@@ -16,7 +16,7 @@ def test_build_evidence_pack_zip_contains_valid_manifest_and_entries() -> None:
         campaign_id="22222222-2222-2222-2222-222222222222",
         headers=["Document ID", "Title", "AI Probability (%)"],
         rows=[
-            ["doc-1", "=HYPERLINK(\"http://evil\")", 88.5],
+            ["doc-1", '=HYPERLINK("http://evil")', 88.5],
             ["doc-2", "Clean Essay", 12.0],
         ],
         flagged_pdfs=[

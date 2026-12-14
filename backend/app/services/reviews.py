@@ -387,9 +387,7 @@ class ReviewService:
             and doc.submission_status not in ("approved", "rejected")
         )
         owner_id_out: uuid.UUID | None = None if blind_active else doc.owner_id
-        owner_name_out = (
-            f"Anonymous #{doc.id.hex[:6].upper()}" if blind_active else row.owner_name
-        )
+        owner_name_out = f"Anonymous #{doc.id.hex[:6].upper()}" if blind_active else row.owner_name
         return ReviewQueueItemOut(
             document_id=doc.id,
             workspace_id=doc.workspace_id,

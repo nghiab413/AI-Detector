@@ -36,7 +36,7 @@ def test_template_exclusion_removes_shared_prompt_boilerplate() -> None:
     filtered = subtract_template_tokens(
         raw_match,
         excluded_tokens=tpl_match.covered_token_indices,
-        total_countable_tokens=tok_a.total_countable_words,
+        total_countable_tokens=tok_a.countable_count,
     )
     assert filtered is None
 
@@ -65,7 +65,7 @@ def test_template_exclusion_preserves_non_template_overlap() -> None:
     filtered = subtract_template_tokens(
         raw_match,
         excluded_tokens=tpl_match.covered_token_indices,
-        total_countable_tokens=tok_a.total_countable_words,
+        total_countable_tokens=tok_a.countable_count,
     )
     assert filtered is not None
     assert filtered.matched_word_count < raw_match.matched_word_count
