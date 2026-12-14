@@ -1096,6 +1096,7 @@ export const ReferenceDocumentOutSchema = z.object({
   workspace_id: z.string().min(1),
   title: z.string(),
   source_label: z.string().nullable().optional(),
+  is_template_exclusion: z.boolean().optional().default(false),
   original_filename: z.string(),
   mime_type: z.string(),
   media_kind: z.enum(["image", "document"]),

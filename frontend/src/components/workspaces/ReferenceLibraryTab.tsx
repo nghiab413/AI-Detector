@@ -33,6 +33,7 @@ export function ReferenceLibraryTab({ workspaceId }: ReferenceLibraryTabProps): 
   const [searchQuery, setSearchQuery] = useState("");
   const [title, setTitle] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
+  const [isTemplateExclusion, setIsTemplateExclusion] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -75,6 +76,7 @@ export function ReferenceLibraryTab({ workspaceId }: ReferenceLibraryTabProps): 
       const init = await initReferenceUpload(workspaceId, {
         title: title.trim(),
         source_label: sourceLabel.trim() || null,
+        is_template_exclusion: isTemplateExclusion,
         original_filename: selectedFile.name,
         mime_type: selectedFile.type || "application/pdf",
         size_bytes: Math.max(1, selectedFile.size),
@@ -88,6 +90,7 @@ export function ReferenceLibraryTab({ workspaceId }: ReferenceLibraryTabProps): 
       await completeReferenceUpload(workspaceId, init.reference_id);
       setTitle("");
       setSourceLabel("");
+      setIsTemplateExclusion(false);
       setSelectedFile(null);
       pushToast({
         variant: "success",
@@ -158,6 +161,16 @@ export function ReferenceLibraryTab({ workspaceId }: ReferenceLibraryTabProps): 
                 className="w-full rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-sm dark:border-dark-outline-variant dark:bg-dark-surface"
               />
             </div>
+
+            <label className="sm:col-span-2 flex cursor-pointer items-center gap-2.5 rounded border border-light-outline-variant bg-light-surface-container-low/60 px-3 py-2 text-xs text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-low/60 dark:text-dark-on-surface">
+              <input
+                type="checkbox"
+                checked={isTemplateExclusion}
+                onChange={(e) => setIsTemplateExclusion(e.target.checked)}
+                className="h-4 w-4 accent-light-primary"
+              />
+              <span>{t("detail.references.templateExclusionLabel", { ns: "workspace" })}</span>
+            </label>
 
             <div className="sm:col-span-2 flex flex-wrap items-end justify-between gap-3">
               <div className="flex-1 min-w-60">
@@ -237,6 +250,11 @@ export function ReferenceLibraryTab({ workspaceId }: ReferenceLibraryTabProps): 
                     >
                       {t(`detail.references.status.${ref.status}`, { ns: "workspace" })}
                     </span>
+                    {ref.is_template_exclusion && (
+                      <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
+                        {t("detail.references.templateExclusionBadge", { ns: "workspace" })}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {ref.original_filename}

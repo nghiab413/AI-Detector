@@ -149,6 +149,8 @@
       "titlePlaceholder": "Ví dụ: Giáo trình Nhập môn AI 2025",
       "sourceLabel": "Nguồn / Tác giả (tùy chọn)",
       "sourcePlaceholder": "Bộ môn Khoa học máy tính",
+      "templateExclusionLabel": "Đánh dấu là Mẫu đề bài / Khung báo cáo (tự động loại trừ đoạn trùng khỏi điểm tương đồng)",
+      "templateExclusionBadge": "Mẫu loại trừ",
       "fileLabel": "Chọn tệp PDF, DOCX hoặc ảnh",
       "uploadBtn": "Tải lên & Lập chỉ mục",
       "uploading": "Đang tải lên…",

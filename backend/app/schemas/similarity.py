@@ -168,6 +168,7 @@ class ReferenceUploadInitRequest(BaseModel):
 
     title: str = Field(min_length=2, max_length=255)
     source_label: str | None = Field(default=None, max_length=255)
+    is_template_exclusion: bool = False
     original_filename: str = Field(min_length=1, max_length=255)
     mime_type: str = Field(min_length=3, max_length=128)
     size_bytes: int = Field(gt=0, le=_MAX_REFERENCE_UPLOAD_BYTES)
@@ -213,6 +214,7 @@ class ReferenceDocumentOut(BaseModel):
     workspace_id: uuid.UUID
     title: str
     source_label: str | None = None
+    is_template_exclusion: bool = False
     original_filename: str
     mime_type: str
     media_kind: ReferenceMediaKindLiteral

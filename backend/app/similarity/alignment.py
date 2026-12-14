@@ -203,3 +203,46 @@ def compute_union_similarity_score(
     matched_count = len(union_tokens)
     score = round(min(100.0, (matched_count / total_countable_tokens) * 100.0), 2)
     return score, matched_count
+
+
+def subtract_template_tokens(
+    match: CandidateMatchResult,
+    *,
+    excluded_tokens: set[int],
+    total_countable_tokens: int,
+    min_remaining: int = SHINGLE_K,
+) -> CandidateMatchResult | None:
+    """Remove boilerplate/template token indices from a candidate match.
+
+    Returns `None` if fewer than `min_remaining` non-template tokens remain.
+    """
+    if not excluded_tokens:
+        return match
+    remaining = match.covered_token_indices - excluded_tokens
+    if len(remaining) < min_remaining:
+        return None
+
+    filtered_spans: list[AlignedSpan] = []
+    for sp in match.matched_spans:
+        span_non_template = sum(
+            1 for pos in range(sp.token_start, sp.token_end) if pos not in excluded_tokens
+        )
+        if span_non_template >= min_remaining:
+            filtered_spans.append(sp)
+
+    if not filtered_spans:
+        return None
+
+    matched_words = len(remaining)
+    denom = max(1, total_countable_tokens)
+    pct = round(min(100.0, (matched_words / denom) * 100.0), 2)
+    match_type: Literal["text_exact", "text_winnowing"] = (
+        "text_exact" if pct >= 98.0 and len(filtered_spans) == 1 else "text_winnowing"
+    )
+    return CandidateMatchResult(
+        matched_word_count=matched_words,
+        similarity_percent=pct,
+        match_type=match_type,
+        matched_spans=filtered_spans,
+        covered_token_indices=remaining,
+    )

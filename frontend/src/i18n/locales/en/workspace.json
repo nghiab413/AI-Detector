@@ -149,6 +149,8 @@
       "titlePlaceholder": "e.g., Applied Machine Learning Lecture Notes",
       "sourceLabel": "Source / Author label (optional)",
       "sourcePlaceholder": "CS Department Textbook",
+      "templateExclusionLabel": "Mark as Assignment Template / Boilerplate (automatically exclude matching passages from similarity scores)",
+      "templateExclusionBadge": "Template Exclusion",
       "fileLabel": "Select PDF, DOCX, or image file",
       "uploadBtn": "Upload & Index",
       "uploading": "Uploading…",

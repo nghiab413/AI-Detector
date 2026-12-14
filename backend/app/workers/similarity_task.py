@@ -44,6 +44,7 @@ from app.similarity import (
     normalize_document_text,
     tokenize_vietnamese_document,
 )
+from app.similarity.alignment import subtract_template_tokens
 from app.workers.job_runner import (
     JobCancelledError,
     advance_job_progress,
@@ -357,7 +358,23 @@ async def _evaluate_document_matches(
     covered_sets: list[set[int]] = []
     cross_used = False
 
+    template_excluded_tokens: set[int] = set()
+    for rid, ref_doc in ref_map.items():
+        if not ref_doc.is_template_exclusion:
+            continue
+        tpl_raw = cand_texts.get(("reference", rid), "")
+        if not tpl_raw:
+            continue
+        tpl_tok: TokenizedDocument = tokenize_vietnamese_document(tpl_raw)
+        tpl_aligned = align_candidate_tokens(tokenized, tpl_tok)
+        if tpl_aligned is not None:
+            template_excluded_tokens.update(tpl_aligned.covered_token_indices)
+
     for stype, sid in ordered_cands:
+        if stype == "reference":
+            ref_check = ref_map.get(sid)
+            if ref_check is not None and ref_check.is_template_exclusion:
+                continue
         cand_raw = cand_texts.get((stype, sid), "")
         if not cand_raw:
             continue
@@ -365,6 +382,14 @@ async def _evaluate_document_matches(
         aligned = align_candidate_tokens(tokenized, cand_tok)
         if aligned is None:
             continue
+        if template_excluded_tokens:
+            aligned = subtract_template_tokens(
+                aligned,
+                excluded_tokens=template_excluded_tokens,
+                total_countable_tokens=tokenized.total_countable_words,
+            )
+            if aligned is None:
+                continue
 
         raw_spans: list[dict[str, object]] = [
             {

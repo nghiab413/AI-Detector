@@ -1629,6 +1629,7 @@ export async function initReferenceUpload(
   payload: {
     title: string;
     source_label?: string | null;
+    is_template_exclusion?: boolean;
     original_filename: string;
     mime_type: string;
     size_bytes: number;

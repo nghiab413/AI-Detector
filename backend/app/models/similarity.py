@@ -50,6 +50,9 @@ class ReferenceDocument(Base):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     source_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_template_exclusion: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
     object_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     extracted_text_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
