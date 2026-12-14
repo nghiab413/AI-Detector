@@ -66,3 +66,27 @@ class WorkspaceAccessService:
     ) -> uuid.UUID | None:
         """Resolve active owning workspace ID for a campaign ID prior to RBAC checks."""
         return await self._access.resolve_campaign_workspace_id(session, campaign_id=campaign_id)
+
+    async def resolve_document_workspace_id(
+        self, session: AsyncSession, *, document_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for a document ID prior to RBAC checks."""
+        return await self._access.resolve_document_workspace_id(session, document_id=document_id)
+
+    async def resolve_appeal_workspace_id(
+        self, session: AsyncSession, *, appeal_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for an appeal ID prior to RBAC checks."""
+        return await self._access.resolve_appeal_workspace_id(session, appeal_id=appeal_id)
+
+    async def resolve_note_workspace_id(
+        self, session: AsyncSession, *, note_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for a review note ID prior to RBAC checks."""
+        return await self._access.resolve_note_workspace_id(session, note_id=note_id)
+
+    async def resolve_export_workspace_id(
+        self, session: AsyncSession, *, export_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Resolve active owning workspace ID for an export artifact ID prior to RBAC checks."""
+        return await self._access.resolve_export_workspace_id(session, export_id=export_id)

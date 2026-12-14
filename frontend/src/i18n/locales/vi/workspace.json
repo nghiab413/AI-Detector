@@ -59,6 +59,7 @@
     "tabs": {
       "overview": "Tổng quan",
       "campaigns": "Đợt thu nhận",
+      "references": "Thư viện tham chiếu",
       "members": "Thành viên & Lời mời",
       "settings": "Cài đặt"
     },
@@ -138,6 +139,34 @@
       "deleteBtn": "Lưu trữ Workspace",
       "confirmDeleteTitle": "Xác nhận lưu trữ Workspace {{name}}?",
       "deletedToast": "Đã lưu trữ Workspace."
+    },
+    "references": {
+      "sectionAria": "Thư viện tài liệu tham chiếu của Workspace",
+      "title": "Thư viện Tham chiếu (Reference Library)",
+      "subtitle": "Reviewer quản lý tài liệu mẫu/giáo trình để hệ thống đối chiếu tương đồng tự động (Author không có quyền truy cập).",
+      "uploadTitle": "Thêm tài liệu mẫu vào kho tham chiếu",
+      "titleLabel": "Tên tài liệu tham chiếu",
+      "titlePlaceholder": "Ví dụ: Giáo trình Nhập môn AI 2025",
+      "sourceLabel": "Nguồn / Tác giả (tùy chọn)",
+      "sourcePlaceholder": "Bộ môn Khoa học máy tính",
+      "fileLabel": "Chọn tệp PDF, DOCX hoặc ảnh",
+      "uploadBtn": "Tải lên & Lập chỉ mục",
+      "uploading": "Đang tải lên…",
+      "uploadedToast": "Đã tải lên tài liệu tham chiếu và đang lập chỉ mục.",
+      "searchPlaceholder": "Tìm theo tiêu đề hoặc tên nguồn...",
+      "empty": "Chưa có tài liệu nào trong Thư viện Tham chiếu.",
+      "status": {
+        "pending": "Đang lập chỉ mục",
+        "indexed": "Đã sẵn sàng",
+        "failed": "Lỗi xử lý"
+      },
+      "wordsBadge": "{{count}} từ",
+      "deleteBtn": "Xóa tài liệu mẫu",
+      "confirmDeleteTitle": "Xác nhận xóa tài liệu tham chiếu \"{{title}}\"?",
+      "confirmDeleteDesc": "Thao tác này xóa vĩnh viễn tệp tham chiếu và toàn bộ dấu vân tay đối chiếu khỏi Workspace.",
+      "confirmDeleteSubmit": "Xóa vĩnh viễn",
+      "confirmCancel": "Hủy",
+      "deletedToast": "Đã xóa tài liệu tham chiếu và cập nhật lại kho đối chiếu."
     }
   }
 }

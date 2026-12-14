@@ -1,10 +1,9 @@
-"""Isolated worker task executing image forensics or document scoring & report explanation."""
+"""Isolated worker task executing File v1 image forensics or document AI scoring."""
 
 import asyncio
 import shutil
 import uuid
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 
 import structlog
@@ -12,33 +11,19 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.i18n import normalize_locale
-from app.forensics.artifacts import persist_derived_overlays
-from app.forensics.base import SignalResult
-from app.forensics.pipeline import run_image_forensics
-from app.models.analysis import AnalysisSignal
 from app.repositories.analysis_repository import AnalysisRepository
 from app.repositories.file_repository import FileRepository
-from app.schemas.analysis import VerdictLevel
-from app.schemas.extraction import ExtractedDocx, ExtractedPdf
 from app.schemas.file import FileCategory
 from app.services.analysis_cache import AnalysisCache
 from app.services.deepseek import DeepSeekBudgetExceededError, DeepSeekClient
-from app.services.doc_signals import (
-    extract_embedded_images_from_docx,
-    extract_embedded_images_from_pdf,
-)
-from app.services.document_scoring import DocumentScoringReport, score_document
-from app.services.report_explainer import generate_report_explanation
+from app.services.document_scoring import DocumentScoringReport
 from app.services.storage import StorageService
-from app.workers.extractors import extract_docx, extract_pdf
+from app.workers.ai_pipeline import (
+    apply_pipeline_outcome_to_analysis,
+    execute_ai_pipeline,
+)
 
 logger = structlog.get_logger(__name__)
-
-
-async def _stream_to_path(storage: StorageService, *, object_key: str, dest: Path) -> None:
-    with dest.open("wb") as handle:
-        async for chunk in storage.get_object_stream(object_key):
-            handle.write(chunk)
 
 
 async def _set_progress(
@@ -70,70 +55,6 @@ async def _mark_failed(
         await session.commit()
 
 
-def _to_decimal(val: float | None) -> Decimal | None:
-    if val is None:
-        return None
-    return Decimal(f"{val:.4f}")
-
-
-async def _persist_completed_analysis(
-    *,
-    session_factory: async_sessionmaker[AsyncSession],
-    analysis_id: uuid.UUID,
-    owner_id: uuid.UUID,
-    content_sha256: str | None,
-    ai_probability: float,
-    confidence: float,
-    verdict_level: VerdictLevel,
-    signals: list[SignalResult],
-    explanation: str,
-    remediation: list[dict[str, object]],
-    limitations: list[str],
-    suspicious_spans: list[dict[str, object]],
-    derived_artifacts: list[dict[str, object]],
-) -> str:
-    """Atomically replace any partial signals and mark the analysis done (retry-safe)."""
-    repo = AnalysisRepository()
-    async with session_factory() as session:
-        rec = await repo.get_by_id_worker(session, analysis_id=analysis_id)
-        if rec is None:
-            return "missing"
-
-        signal_rows = [
-            AnalysisSignal(
-                analysis_id=analysis_id,
-                owner_id=owner_id,
-                signal_name=sig.signal_name[:64],
-                target_axis=sig.target_axis,
-                value=_to_decimal(sig.value),
-                weight=Decimal(f"{sig.weight:.4f}"),
-                effective_weight=Decimal(f"{sig.effective_weight:.4f}"),
-                status=sig.status,
-                evidence=sig.evidence,
-                details=sig.details,
-                duration_ms=sig.duration_ms,
-            )
-            for sig in signals
-        ]
-        await repo.replace_signals(session, analysis_id=analysis_id, signals=signal_rows)
-
-        rec.content_sha256 = content_sha256
-        rec.status = "done"
-        rec.progress = 100
-        rec.ai_probability = Decimal(f"{ai_probability:.2f}")
-        rec.confidence = Decimal(f"{confidence:.2f}")
-        rec.verdict_level = verdict_level
-        rec.explanation = explanation
-        rec.remediation = remediation
-        rec.limitations = limitations
-        rec.suspicious_spans = suspicious_spans
-        rec.derived_artifacts = derived_artifacts
-        rec.error_code = None
-        rec.completed_at = datetime.now(UTC)
-        await session.commit()
-    return "done"
-
-
 async def process_analysis_job(
     *,
     analysis_id: uuid.UUID,
@@ -144,7 +65,7 @@ async def process_analysis_job(
     analysis_cache: AnalysisCache[DocumentScoringReport] | None = None,
     output_language: str = "vi",
 ) -> str:
-    """Run complete image forensics or document scoring pipeline for an Analysis record."""
+    """Run complete image forensics or document scoring pipeline for a File Analysis record."""
     lang = normalize_locale(output_language)
     analysis_repo = AnalysisRepository()
     file_repo = FileRepository()
@@ -153,8 +74,12 @@ async def process_analysis_job(
         if analysis is None or analysis.status == "done":
             return "skipped"
 
-        file_rec = await file_repo.get_by_id_scoped(
-            session, file_id=analysis.file_id, owner_id=analysis.owner_id
+        file_rec = (
+            await file_repo.get_by_id_scoped(
+                session, file_id=analysis.file_id, owner_id=analysis.owner_id
+            )
+            if analysis.file_id is not None
+            else None
         )
         if file_rec is None or file_rec.status != "ready":
             analysis.status = "failed"
@@ -180,104 +105,37 @@ async def process_analysis_job(
     local_file = job_dir / "input.bin"
 
     try:
-        await asyncio.wait_for(
-            _stream_to_path(storage, object_key=object_key, dest=local_file),
-            timeout=settings.worker_validate_timeout_seconds,
-        )
         await _set_progress(session_factory, analysis_id, 30)
-
-        derived_records: list[dict[str, object]] = []
-        suspicious_spans: list[dict[str, object]] = []
-        content_sha256: str | None = file_sha256 or None
-
-        if file_category == "image":
-            raw_bytes = await asyncio.to_thread(local_file.read_bytes)
-            img_report = await run_image_forensics(
-                raw_bytes,
-                per_signal_timeout=settings.forensics_signal_timeout_seconds,
-                total_timeout=settings.forensics_total_timeout_seconds,
-                max_working_dim=settings.forensics_max_working_dim,
-                output_language=lang,
-            )
-            await _set_progress(session_factory, analysis_id, 65)
-
-            if img_report.overlays:
-                stored_overlays = await persist_derived_overlays(
-                    storage=storage,
-                    owner_id=owner_id,
-                    analysis_id=analysis_id,
-                    overlays=img_report.overlays,
-                )
-                derived_records = [item.model_dump() for item in stored_overlays]
-
-            ai_prob = img_report.ai_probability
-            confidence = img_report.confidence
-            verdict_level = img_report.verdict_level
-            signals = img_report.signals
-            limitations = img_report.limitations
-        else:
-            raw_bytes = await asyncio.to_thread(local_file.read_bytes)
-            extracted_doc: ExtractedPdf | ExtractedDocx
-            if file_category == "pdf":
-                extracted_doc = await asyncio.to_thread(extract_pdf, local_file, sha256=file_sha256)
-                embedded_imgs = await asyncio.to_thread(extract_embedded_images_from_pdf, raw_bytes)
-            else:
-                extracted_doc = await asyncio.to_thread(
-                    extract_docx, local_file, sha256=file_sha256
-                )
-                embedded_imgs = await asyncio.to_thread(
-                    extract_embedded_images_from_docx, raw_bytes
-                )
-
-            if deepseek_client is None:
-                raise RuntimeError("DeepSeek client is required for document analysis")
-            doc_report = await score_document(
-                extracted_doc,
-                deepseek_client=deepseek_client,
-                owner_id=owner_id,
-                algorithm_version=algorithm_version,
-                embedded_images=embedded_imgs,
-                cache=analysis_cache,
-                output_language=lang,
-            )
-            await _set_progress(session_factory, analysis_id, 65)
-
-            content_sha256 = doc_report.content_sha256
-            ai_prob = doc_report.ai_probability
-            confidence = doc_report.confidence
-            verdict_level = doc_report.verdict_level
-            signals = doc_report.signals
-            limitations = doc_report.limitations
-            suspicious_spans = [sp.model_dump() for sp in doc_report.suspicious_spans]
-
-        explainer_out, _used_fallback = await generate_report_explanation(
-            deepseek_client=deepseek_client,
+        outcome = await execute_ai_pipeline(
+            analysis_id=analysis_id,
+            owner_id=owner_id,
+            object_key=object_key,
+            local_file=local_file,
             file_category=file_category,
-            ai_probability=ai_prob,
-            confidence=confidence,
-            verdict_level=verdict_level,
-            signals=signals,
-            limitations=limitations,
-            user_id=str(owner_id),
+            file_sha256=file_sha256,
+            algorithm_version=algorithm_version,
+            storage=storage,
+            settings=settings,
+            deepseek_client=deepseek_client,
+            analysis_cache=analysis_cache,
             output_language=lang,
+            generate_revisions=False,
         )
         await _set_progress(session_factory, analysis_id, 85)
 
-        return await _persist_completed_analysis(
-            session_factory=session_factory,
-            analysis_id=analysis_id,
-            owner_id=owner_id,
-            content_sha256=content_sha256,
-            ai_probability=ai_prob,
-            confidence=confidence,
-            verdict_level=verdict_level,
-            signals=signals,
-            explanation=explainer_out.explanation,
-            remediation=[step.model_dump() for step in explainer_out.remediation],
-            limitations=limitations,
-            suspicious_spans=suspicious_spans,
-            derived_artifacts=derived_records,
-        )
+        async with session_factory() as session:
+            rec = await analysis_repo.get_by_id_worker(session, analysis_id=analysis_id)
+            if rec is None:
+                return "missing"
+            await apply_pipeline_outcome_to_analysis(
+                session,
+                repo=analysis_repo,
+                analysis=rec,
+                owner_id=owner_id,
+                outcome=outcome,
+            )
+            await session.commit()
+        return "done"
     except DeepSeekBudgetExceededError:
         await _mark_failed(session_factory, analysis_id, "TOKEN_BUDGET_EXCEEDED")
         return "failed"
@@ -295,3 +153,4 @@ async def process_analysis_job(
         return "failed"
     finally:
         shutil.rmtree(job_dir, ignore_errors=True)
+        await asyncio.sleep(0)

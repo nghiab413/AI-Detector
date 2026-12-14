@@ -1,8 +1,8 @@
 """Add AI Disclosure columns on campaigns and files.
 
-Revision ID: 0008_ai_disclosure
-Revises: 0007_phase6_campaigns
-Create Date: 2026-12-13
+Revision ID: 0016_ai_disclosure
+Revises: 0015_phase14_audit_immutable
+Create Date: 2026-12-14
 """
 
 from collections.abc import Sequence
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0008_ai_disclosure"
-down_revision: str | None = "0007_phase6_campaigns"
+revision: str = "0016_ai_disclosure"
+down_revision: str | None = "0015_phase14_audit_immutable"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

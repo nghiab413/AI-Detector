@@ -8,7 +8,9 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -56,6 +58,17 @@ function ToastIcon({ variant }: { variant: ToastVariant }): ReactNode {
 export function ToastProvider({ children }: { children: ReactNode }): ReactNode {
   const { t } = useTranslation("common");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timerId of timers) {
+        window.clearTimeout(timerId);
+      }
+      timers.clear();
+    };
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -65,9 +78,11 @@ export function ToastProvider({ children }: { children: ReactNode }): ReactNode 
     (toast: Omit<ToastItem, "id">) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setToasts((prev) => [...prev.slice(-4), { ...toast, id }]);
-      window.setTimeout(() => {
+      const timerId = window.setTimeout(() => {
+        timersRef.current.delete(timerId);
         dismissToast(id);
       }, 5000);
+      timersRef.current.add(timerId);
     },
     [dismissToast],
   );

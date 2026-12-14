@@ -25,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useToast } from "../components/ToastProvider";
 import { CampaignWizardModal } from "../components/campaigns/CampaignWizardModal";
+import { ReferenceLibraryTab } from "../components/workspaces/ReferenceLibraryTab";
 import { formatDateTime } from "../i18n/vi";
 import {
   ApiError,
@@ -51,7 +52,7 @@ import { putFileWithProgress } from "../lib/uploadClient";
 import { useAuth } from "../lib/useAuth";
 import type { WorkspaceRole, WorkspaceType } from "../schemas/api";
 
-type WorkspaceTab = "overview" | "campaigns" | "members" | "settings";
+type WorkspaceTab = "overview" | "campaigns" | "references" | "members" | "settings";
 
 export function WorkspaceDetailPage(): ReactNode {
   const { wsId = "" } = useParams<{ wsId: string }>();
@@ -114,6 +115,7 @@ export function WorkspaceDetailPage(): ReactNode {
   const canReadMembers = can("member:read", wsId);
   const canReadCampaigns = can("campaign:read", wsId);
   const canManageCampaigns = can("campaign:manage", wsId);
+  const canReadReferences = can("reference:read", wsId);
   const canManageMembers = can("member:manage", wsId);
   const canInviteMembers = can("member:invite", wsId);
   const canUpdateWorkspace = can("workspace:update", wsId);
@@ -490,6 +492,19 @@ export function WorkspaceDetailPage(): ReactNode {
             {t("detail.tabs.campaigns", { ns: "workspace" })}
           </button>
         )}
+        {canReadReferences && (
+          <button
+            type="button"
+            onClick={() => setTab("references")}
+            className={`rounded px-3.5 py-2 font-label text-label-lg ${
+              tab === "references"
+                ? "bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary"
+                : "text-light-on-surface-variant hover:bg-light-surface-container-low"
+            }`}
+          >
+            {t("detail.tabs.references", { ns: "workspace" })}
+          </button>
+        )}
         {canReadMembers && (
           <button
             type="button"
@@ -630,6 +645,11 @@ export function WorkspaceDetailPage(): ReactNode {
             }}
           />
         </div>
+      )}
+
+      {/* REFERENCE LIBRARY TAB (Reviewer / Owner / Admin) */}
+      {tab === "references" && canReadReferences && (
+        <ReferenceLibraryTab workspaceId={wsId} />
       )}
 
       {/* MEMBERS & INVITES TAB */}

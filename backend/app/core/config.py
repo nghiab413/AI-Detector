@@ -1,5 +1,8 @@
 """Application configuration with strict secret validation."""
 
+import base64
+import hashlib
+import hmac
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -137,6 +140,44 @@ class Settings(BaseSettings):
     analyses_daily_limit: int = Field(default=50, ge=1, le=10000)
     analyses_list_rate_limit: int = Field(default=60, ge=1, le=2000)
     analyses_get_rate_limit: int = Field(default=120, ge=1, le=5000)
+    analyses_rerun_rate_limit: int = Field(default=10, ge=1, le=500)
+    analyses_rerun_window_seconds: int = Field(default=600, ge=1, le=86400)
+    campaign_batch_rerun_max_docs: int = Field(default=50, ge=1, le=200)
+
+    # Similarity / plagiarism settings (Phase 10)
+    similarity_algorithm_version: str = "1.0"
+    similarity_rerun_rate_limit: int = Field(default=10, ge=1, le=500)
+    similarity_rerun_window_seconds: int = Field(default=600, ge=1, le=86400)
+    similarity_max_candidates: int = Field(default=20, ge=1, le=100)
+    similarity_max_meta_candidates: int = Field(default=10, ge=1, le=50)
+    reference_max_per_workspace: int = Field(default=500, ge=1, le=10000)
+
+    # Review Queue, Annotations & Appeals (Phase 11)
+    review_lock_ttl_minutes: int = Field(default=15, ge=1, le=120)
+    max_appeals_per_review: int = Field(default=1, ge=1, le=5)
+    appeal_max_attachments: int = Field(default=5, ge=1, le=10)
+    appeal_attachment_max_bytes: int = Field(default=20_971_520, ge=1024, le=52_428_800)
+    review_bulk_max_items: int = Field(default=50, ge=1, le=200)
+
+    # Sharing, Exports, API Keys & Webhooks (Phase 12)
+    pdf_qr_hmac_secret: SecretStr | None = None
+    webhook_secret_key: SecretStr | None = None
+    share_link_max_ttl_days: int = Field(default=90, ge=1, le=365)
+    share_link_max_views: int = Field(default=1000, ge=1, le=10000)
+    share_password_rate_limit: int = Field(default=5, ge=1, le=100)
+    share_password_window_seconds: int = Field(default=900, ge=60, le=86400)
+    export_ttl_hours: int = Field(default=24, ge=1, le=168)
+    export_max_rows: int = Field(default=10_000, ge=100, le=50_000)
+    api_key_max_ttl_days: int = Field(default=365, ge=1, le=730)
+    api_key_rate_limit_per_minute: int = Field(default=120, ge=10, le=1000)
+    webhook_max_per_workspace: int = Field(default=20, ge=1, le=100)
+    webhook_max_attempts: int = Field(default=5, ge=1, le=10)
+    webhook_connect_timeout_seconds: float = Field(default=3.0, gt=0.2, le=15.0)
+    webhook_read_timeout_seconds: float = Field(default=10.0, gt=0.5, le=30.0)
+
+    # Admin, Analytics, Audit & Dynamic System Settings (Phase 13)
+    analytics_cache_ttl_seconds: int = Field(default=60, ge=5, le=600)
+    settings_cache_ttl_seconds: int = Field(default=300, ge=10, le=3600)
 
     # Chatbot SSE limits (04-api-spec & 06-security-spec)
     chat_session_rate_limit: int = Field(default=20, ge=1, le=1000)
@@ -187,6 +228,17 @@ class Settings(BaseSettings):
     forensics_signal_timeout_seconds: float = Field(default=8.0, gt=0.1, le=60.0)
     forensics_total_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)
     forensics_max_working_dim: int = Field(default=2048, ge=256, le=4096)
+
+    # Realtime SSE, Jobs & Notification Digest limits (Phase 8)
+    sse_max_concurrent_connections_per_user: int = Field(default=3, ge=1, le=20)
+    sse_heartbeat_interval_seconds: float = Field(default=15.0, gt=0.05, le=60.0)
+    sse_stream_buffer_ttl_seconds: int = Field(default=300, ge=30, le=3600)
+    sse_stream_max_events: int = Field(default=500, ge=50, le=5000)
+    sse_max_duration_seconds: float = Field(default=3600.0, gt=0.2, le=86400.0)
+    job_stale_timeout_seconds: int = Field(default=300, ge=10, le=7200)
+    job_retry_base_seconds: int = Field(default=30, ge=1, le=3600)
+    large_file_bytes_threshold: int = Field(default=5_242_880, ge=1024, le=104_857_600)
+    large_doc_word_threshold: int = Field(default=5000, ge=50, le=500_000)
 
     @field_validator("jwt_secret", "jwt_secret_prev")
     @classmethod
@@ -288,6 +340,30 @@ class Settings(BaseSettings):
             raise RuntimeError("jwt_secret is not configured for this process")
         return self.jwt_secret.get_secret_value()
 
+    def effective_pdf_qr_hmac_secret(self) -> str:
+        """Return PDF QR HMAC secret (explicit in prod; deterministic dev/test derivation)."""
+        if self.pdf_qr_hmac_secret is not None:
+            raw = self.pdf_qr_hmac_secret.get_secret_value().strip()
+            if raw:
+                return raw
+        if self.app_env == "prod":
+            raise RuntimeError("pdf_qr_hmac_secret is required in production")
+        base = self.db_password.get_secret_value().encode("utf-8")
+        return hmac.new(base, b"aidetector:pdf_qr_hmac:v2", hashlib.sha256).hexdigest()
+
+    def effective_webhook_fernet_key(self) -> bytes:
+        """Return 32-byte urlsafe-base64 Fernet key for encrypting webhook signing secrets."""
+        if self.webhook_secret_key is not None:
+            raw = self.webhook_secret_key.get_secret_value().strip()
+            if raw:
+                digest = hashlib.sha256(raw.encode("utf-8")).digest()
+                return base64.urlsafe_b64encode(digest)
+        if self.app_env == "prod":
+            raise RuntimeError("webhook_secret_key is required in production")
+        base = self.db_password.get_secret_value().encode("utf-8")
+        digest = hmac.new(base, b"aidetector:webhook_secret:v2", hashlib.sha256).digest()
+        return base64.urlsafe_b64encode(digest)
+
     def build_database_url(self, *, database_override: str | None = None) -> str:
         """Assemble asyncpg SQLAlchemy DSN without storing raw credentials on self."""
         user = quote_plus(self.postgres_user)
@@ -321,6 +397,10 @@ class Settings(BaseSettings):
             raw = self.oauth_facebook_app_secret.get_secret_value().strip()
             if "unconfigured" not in raw.lower():
                 values.append(raw)
+        if self.pdf_qr_hmac_secret is not None:
+            values.append(self.pdf_qr_hmac_secret.get_secret_value())
+        if self.webhook_secret_key is not None:
+            values.append(self.webhook_secret_key.get_secret_value())
         return tuple(values)
 
 

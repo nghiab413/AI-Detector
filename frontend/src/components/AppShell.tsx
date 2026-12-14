@@ -7,7 +7,6 @@
 import {
   Activity,
   BarChart3,
-  Bell,
   Calendar,
   CheckSquare,
   ChevronLeft,
@@ -27,7 +26,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { logoutUser } from "../lib/apiClient";
@@ -35,6 +34,9 @@ import { type Permission, useCan } from "../lib/permissions";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/useAuth";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { JobsDrawer } from "./realtime/JobsDrawer";
+import { NotificationBellPopover } from "./realtime/NotificationBellPopover";
+import { useRealtime } from "./realtime/RealtimeContext";
 import { RoleGate } from "./RoleGate";
 
 interface NavItem {
@@ -99,11 +101,41 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const { isAuthenticated, user } = useAuth();
   const { can, memberships, activeWorkspaceId, setActiveWorkspaceId } = useCan();
   const { theme, toggleTheme } = useTheme();
+  const { activeJobsCount, jobsDrawerOpen, setJobsDrawerOpen } = useRealtime();
   const location = useLocation();
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    function onKeyDown(e: KeyboardEvent): void {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isAuthenticated]);
+
+  function handleGlobalSearch(e: FormEvent<HTMLFormElement>): void {
+    e.preventDefault();
+    const trimmed = globalQuery.trim();
+    const params = new URLSearchParams();
+    if (trimmed) {
+      params.set("q", trimmed);
+    }
+    if (activeWorkspaceId) {
+      params.set("workspace_id", activeWorkspaceId);
+    }
+    const qs = params.toString();
+    navigate(qs ? `/documents?${qs}` : "/documents");
+  }
 
   async function handleLogout(): Promise<void> {
     setLoggingOut(true);
@@ -330,13 +362,20 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
                 {t("brand.name")}
               </span>
             </Link>
-            <div className="relative hidden w-full max-w-md items-center sm:flex">
+            <form
+              onSubmit={handleGlobalSearch}
+              role="search"
+              className="relative hidden w-full max-w-md items-center sm:flex"
+            >
               <Search
                 className="pointer-events-none absolute left-3 h-4 w-4 text-light-on-surface-variant dark:text-dark-on-surface-variant"
                 aria-hidden="true"
               />
               <input
+                ref={searchInputRef}
                 type="search"
+                value={globalQuery}
+                onChange={(e) => setGlobalQuery(e.target.value)}
                 aria-label={t("shell.searchAria")}
                 placeholder={t("shell.searchPlaceholder")}
                 className="w-full rounded border border-light-outline-variant bg-light-surface-container-low py-1.5 pr-16 pl-9 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:placeholder:text-dark-on-surface-variant"
@@ -344,29 +383,30 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
               <kbd className="pointer-events-none absolute right-2 rounded-sm border border-light-outline-variant bg-light-surface px-1.5 py-0.5 font-mono text-mono-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface-variant">
                 Ctrl+K
               </kbd>
-            </div>
+            </form>
           </div>
 
           {/* Right Controls: Jobs, Notifications, Language, Theme, Avatar, Logout */}
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setJobsDrawerOpen(!jobsDrawerOpen)}
+              aria-expanded={jobsDrawerOpen}
               aria-label={t("shell.jobsIndicator")}
               title={t("shell.jobsTitle")}
-              className="inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-variant text-light-on-surface-variant transition hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
-            >
-              <Activity className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              aria-label={t("shell.notificationsAria")}
-              title={t("shell.notificationsTitle")}
               className="relative inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-variant text-light-on-surface-variant transition hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"
             >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">{t("shell.noNewNotifications")}</span>
+              <Activity className="h-4 w-4" aria-hidden="true" />
+              {activeJobsCount > 0 ? (
+                <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-light-primary px-1 font-label text-label-sm leading-4 text-light-on-primary tabular-nums dark:bg-dark-primary dark:text-dark-on-primary">
+                  {activeJobsCount > 99 ? "99+" : activeJobsCount}
+                </span>
+              ) : (
+                <span className="sr-only">{t("shell.jobsIdle")}</span>
+              )}
             </button>
+
+            <NotificationBellPopover />
 
             <LanguageSwitcher />
 
@@ -410,6 +450,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
           {children}
         </main>
       </div>
+      <JobsDrawer />
     </div>
   );
 }

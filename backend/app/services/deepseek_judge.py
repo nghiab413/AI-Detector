@@ -161,7 +161,7 @@ async def _evaluate_chunk(
 async def evaluate_deepseek_judge(
     text: str,
     *,
-    client: DeepSeekClient,
+    client: DeepSeekClient | None,
     user_id: str | None = None,
     weight: float = DEFAULT_JUDGE_WEIGHT,
     max_concurrency: int = 3,
@@ -195,6 +195,29 @@ async def evaluate_deepseek_judge(
                 status="n/a",
                 evidence=short_evidence,
                 details={"word_count": total_words, "chunks": 0},
+            ),
+            suspicious_spans=[],
+            edit_signs=[],
+            total_tokens=0,
+            chunk_count=0,
+        )
+
+    if client is None:
+        na_evidence = (
+            "DeepSeek auxiliary judge is disabled; score computed from local signals."
+            if lang == "en"
+            else "Chưa bật đánh giá bổ trợ DeepSeek; điểm được tính từ các tín hiệu cục bộ."
+        )
+        return DeepSeekJudgeResult(
+            signal=SignalResult(
+                signal_name=signal_name,
+                display_name=display_name,
+                target_axis="ai",
+                value=None,
+                weight=capped_weight,
+                status="n/a",
+                evidence=na_evidence,
+                details={"word_count": total_words, "chunks": len(chunks)},
             ),
             suspicious_spans=[],
             edit_signs=[],
@@ -266,10 +289,17 @@ async def evaluate_deepseek_judge(
                 break
             global_start = min(len(text), ch.start_char + sp.start)
             global_end = min(len(text), max(global_start, ch.start_char + sp.end))
+            snippet = (
+                sanitize_text(text[global_start:global_end], max_len=400)
+                if global_end > global_start
+                else None
+            )
             merged_spans.append(
                 SuspiciousSpanOut(
                     start=global_start,
                     end=global_end,
+                    quote=snippet or None,
+                    score=round(parsed.ai_likelihood, 4),
                     reason=sp.reason,
                     severity=sp.severity,
                 )

@@ -14,7 +14,8 @@ from app.core.middleware import register_middlewares
 from app.core.rate_limit import AuthRateLimiter, create_redis_client
 from app.core.security import PasswordService, TokenService
 from app.db.session import dispose_db, init_db
-from app.routes.analyses import analyses_router
+from app.routes.admin_analytics import router as admin_analytics_router
+from app.routes.analyses import analyses_router, v2_analyses_router
 from app.routes.auth import account_router, auth_router
 from app.routes.campaigns import (
     calendar_router,
@@ -22,10 +23,17 @@ from app.routes.campaigns import (
     workspace_campaigns_router,
 )
 from app.routes.chat import chat_router
+from app.routes.documents import ws_docs_router
+from app.routes.events import events_router
 from app.routes.files import files_router
 from app.routes.health import router as health_router
+from app.routes.jobs import jobs_router, ws_scan_router
+from app.routes.notifications import me_notifications_router, notifications_router
 from app.routes.oauth import oauth_auth_router, oauth_me_router
 from app.routes.profile import me_router
+from app.routes.reviews import reviews_router
+from app.routes.sharing_export import router as sharing_export_router
+from app.routes.similarity import references_router, similarity_router
 from app.routes.workspaces import invites_router, workspaces_router
 from app.services.chat import ConcurrentStreamLimiter
 from app.services.deepseek import (
@@ -36,6 +44,7 @@ from app.services.deepseek import (
 )
 from app.services.oauth_client import HttpOAuthProviderClient, OAuthProviderClient
 from app.services.queue import JobQueueService
+from app.services.realtime import RealtimePublisher, SseConnectionLimiter
 from app.services.storage import StorageService
 
 
@@ -101,6 +110,12 @@ def create_app(
     application.state.chat_stream_limiter = ConcurrentStreamLimiter(
         active_redis, max_concurrent=cfg.chat_max_concurrent_streams_per_user
     )
+    application.state.realtime_publisher = RealtimePublisher(active_redis, cfg)
+    application.state.sse_connection_limiter = SseConnectionLimiter(
+        active_redis,
+        max_concurrent=cfg.sse_max_concurrent_connections_per_user,
+        slot_ttl_seconds=int(cfg.sse_max_duration_seconds) + 60,
+    )
     application.state.db_session_factory = db_session_factory
     application.state.oauth_client = oauth_client or HttpOAuthProviderClient(cfg)
 
@@ -114,12 +129,24 @@ def create_app(
     application.include_router(oauth_me_router, prefix="/api/v1")
     application.include_router(files_router, prefix="/api/v1")
     application.include_router(analyses_router, prefix="/api/v1")
+    application.include_router(v2_analyses_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
     application.include_router(invites_router, prefix="/api/v1")
     application.include_router(workspace_campaigns_router, prefix="/api/v1")
     application.include_router(campaign_schedule_router, prefix="/api/v1")
     application.include_router(calendar_router, prefix="/api/v1")
+    application.include_router(ws_docs_router, prefix="/api/v1")
+    application.include_router(events_router, prefix="/api/v1")
+    application.include_router(jobs_router, prefix="/api/v1")
+    application.include_router(ws_scan_router, prefix="/api/v1")
+    application.include_router(notifications_router, prefix="/api/v1")
+    application.include_router(me_notifications_router, prefix="/api/v1")
+    application.include_router(similarity_router, prefix="/api/v1")
+    application.include_router(references_router, prefix="/api/v1")
+    application.include_router(reviews_router, prefix="/api/v1")
+    application.include_router(sharing_export_router, prefix="/api/v1")
+    application.include_router(admin_analytics_router, prefix="/api/v1")
     return application
 
 

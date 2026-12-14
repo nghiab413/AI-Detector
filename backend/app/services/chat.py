@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.domain_errors import AppError
 from app.core.i18n import get_current_locale, normalize_locale
+from app.core.policy import AccessScope
 from app.core.rate_limit import AuthRateLimiter
 from app.forensics.base import sanitize_text
 from app.models.analysis import Analysis, AnalysisSignal
@@ -26,6 +27,7 @@ from app.models.chat import ChatSession
 from app.models.user import User
 from app.repositories.analysis_repository import AnalysisRepository
 from app.repositories.chat_repository import ChatRepository
+from app.repositories.similarity_repository import SimilarityRepository
 from app.schemas.chat import (
     ChatMessageOut,
     ChatSessionDetail,
@@ -307,8 +309,10 @@ class ChatService:
             limit=self._settings.chat_session_rate_limit,
             window_seconds=self._settings.chat_session_window_seconds,
         )
-        analysis = await self._analyses.get_by_id_scoped(
-            session, analysis_id=payload.analysis_id, owner_id=user.id
+        analysis = await self._analyses.get_accessible_analysis(
+            session,
+            analysis_id=payload.analysis_id,
+            scope=AccessScope(actor_id=user.id, system_role=user.system_role),  # type: ignore[arg-type]
         )
         if analysis is None:
             raise AppError(
@@ -393,8 +397,10 @@ class ChatService:
         chat_session = await self._get_owned_session(
             session, session_id=session_id, owner_id=user.id, for_update=True
         )
-        analysis = await self._analyses.get_by_id_scoped(
-            session, analysis_id=chat_session.analysis_id, owner_id=user.id
+        analysis = await self._analyses.get_accessible_analysis(
+            session,
+            analysis_id=chat_session.analysis_id,
+            scope=AccessScope(actor_id=user.id, system_role=user.system_role),  # type: ignore[arg-type]
         )
         if analysis is None:
             raise AppError(
@@ -426,8 +432,8 @@ class ChatService:
             )
 
         try:
-            signals = await self._analyses.list_signals_scoped(
-                session, analysis_id=analysis.id, owner_id=user.id
+            signals = await self._analyses.list_signals_for_analysis_checked(
+                session, analysis_id=analysis.id
             )
             hist_rows = await self._chats.list_messages_scoped(
                 session, session_id=chat_session.id, owner_id=user.id
@@ -451,6 +457,15 @@ class ChatService:
 
         lang = normalize_locale(get_current_locale())
         summary = build_analysis_context_summary(analysis, signals)
+        if analysis.document_version_id is not None:
+            sim_res = await SimilarityRepository().get_latest_completed_for_version_system(
+                session, version_id=analysis.document_version_id
+            )
+            if sim_res is not None and sim_res.similarity_score is not None:
+                summary["similarity_score"] = round(float(sim_res.similarity_score), 2)
+                summary["similarity_axis_note"] = (
+                    "Separate text/image matching metric; never blend with AI score."
+                )
         prompt_messages, nonce = build_chat_prompt_messages(
             analysis_summary=summary,
             history=history_pairs,
@@ -527,6 +542,13 @@ class ChatService:
                 await queue.put(_STREAM_DONE)
 
         producer_task = asyncio.create_task(_producer())
+
+        async def _stop_producer() -> None:
+            if not producer_task.done():
+                producer_task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await producer_task
+
         collected: list[str] = []
         collected_len = 0
         truncated = False
@@ -562,6 +584,7 @@ class ChatService:
 
                 if isinstance(item, Exception):
                     truncated = True
+                    await _stop_producer()
                     if collected:
                         await self._persist_assistant_message(
                             session_factory,
@@ -596,6 +619,9 @@ class ChatService:
                 collected.append(safe_delta)
                 collected_len += len(safe_delta)
                 yield format_sse_event("token", {"delta": safe_delta})
+
+            if truncated:
+                await _stop_producer()
 
             final_text = "".join(collected).strip()
             if final_text:
@@ -633,10 +659,7 @@ class ChatService:
             truncated = True
             raise
         finally:
-            if not producer_task.done():
-                producer_task.cancel()
-            with suppress(asyncio.CancelledError, Exception):
-                await producer_task
+            await _stop_producer()
 
             if not persisted and collected:
                 with suppress(Exception):

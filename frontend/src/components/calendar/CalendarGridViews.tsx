@@ -404,7 +404,7 @@ function MonthView({
                       ? "bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary"
                       : inMonth
                         ? "text-light-on-surface dark:text-dark-on-surface"
-                        : "text-light-on-surface-variant/60"
+                        : "text-light-on-surface-variant dark:text-dark-on-surface-variant"
                   }`}
                 >
                   {Number.parseInt(dayKey.slice(8, 10), 10)}

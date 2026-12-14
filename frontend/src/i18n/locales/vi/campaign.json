@@ -61,10 +61,15 @@
       "requireAiDisclosure": "Yêu cầu tác giả khai báo minh bạch mức độ sử dụng AI khi nộp bài",
       "aiThreshold": "Ngưỡng gắn cờ AI (%)",
       "similarityThreshold": "Ngưỡng gắn cờ tương đồng (%)",
+      "excludeQuotes": "Loại trừ trích dẫn trong ngoặc kép khi kiểm tra tương đồng",
+      "excludeReferences": "Loại trừ mục Tài liệu tham khảo (cuối bài)",
+      "authorSimilarityVisible": "Cho phép Author xem tỷ lệ tương đồng tổng của bài mình (vẫn ẩn nguồn của người khác)",
       "appealWindow": "Thời hạn khiếu nại sau khi có kết quả",
       "appealDays0": "Không cho phép",
       "appealDays7": "7 ngày",
-      "appealDays14": "14 ngày"
+      "appealDays14": "14 ngày",
+      "stateOn": "Bật",
+      "stateOff": "Tắt"
     },
     "mimes": {
       "pdf": "PDF (.pdf)",

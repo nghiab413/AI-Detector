@@ -45,4 +45,4 @@ migrate:
 	docker compose exec -T backend alembic upgrade head
 
 seed-dev:
-	@echo "Use POST /api/v1/auth/register in dev to create local test accounts safely."
+	docker compose exec -T backend python - < scripts/seed_dev.py

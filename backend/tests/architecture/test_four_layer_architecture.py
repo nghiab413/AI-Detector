@@ -15,12 +15,13 @@ _ROUTES_FORBIDDEN_ROOTS = frozenset(
         "app.repositories",
         "app.services",
         "app.forensics",
+        "app.similarity",
         "app.workers",
     }
 )
 _SERVICES_FORBIDDEN_ROOTS = frozenset({"fastapi", "app.routes", "app.controllers"})
 _CONTROLLERS_FORBIDDEN_ROOTS = frozenset(
-    {"app.routes", "app.repositories", "app.forensics", "app.workers", "httpx"}
+    {"app.routes", "app.repositories", "app.forensics", "app.similarity", "app.workers", "httpx"}
 )
 _REPOSITORIES_FORBIDDEN_ROOTS = frozenset(
     {"fastapi", "app.routes", "app.controllers", "app.services"}

@@ -325,9 +325,10 @@ def _compact_signals_json(
     verdict_level: VerdictLevel,
     signals: Sequence[SignalResult],
     limitations: Sequence[str],
+    campaign_context: dict[str, object] | None = None,
 ) -> str:
     """Serialize ONLY safe quantitative signal summaries (never pixels, S3 keys, or raw files)."""
-    compact = {
+    compact: dict[str, object] = {
         "file_category": file_category,
         "ai_probability": ai_probability,
         "confidence": confidence,
@@ -346,6 +347,8 @@ def _compact_signals_json(
         ],
         "limitations": list(limitations[:6]),
     }
+    if campaign_context:
+        compact["campaign"] = campaign_context
     return json.dumps(compact, ensure_ascii=False)
 
 
@@ -358,6 +361,7 @@ async def generate_report_explanation(
     verdict_level: VerdictLevel,
     signals: Sequence[SignalResult],
     limitations: Sequence[str],
+    campaign_context: dict[str, object] | None = None,
     user_id: str | None = None,
     output_language: str = "vi",
 ) -> tuple[ReportExplanationOutput, bool]:
@@ -384,6 +388,7 @@ async def generate_report_explanation(
         verdict_level=verdict_level,
         signals=signals,
         limitations=limitations,
+        campaign_context=campaign_context,
     )
     wrapped = wrap_untrusted_content(signal_json, max_chars=12_000, output_language=lang)
     messages = [

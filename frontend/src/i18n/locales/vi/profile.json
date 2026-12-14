@@ -10,7 +10,7 @@
     "language": "Ngôn ngữ & khu vực",
     "notifications": "Thông báo"
   },
-  "phaseHintBanner": "Hồ sơ cá nhân, ảnh đại diện, đổi mật khẩu, thống kê đăng nhập và quản lý phiên đã kết nối API thật. Liên kết Google/Facebook thuộc Phase 4; tùy chọn thông báo chi tiết thuộc Phase 7 (xem docs/v2/design-gaps.md).",
+  "phaseHintBanner": "Hồ sơ cá nhân, ảnh đại diện, đổi mật khẩu, thống kê đăng nhập, phiên hoạt động, liên kết Google/Facebook OAuth và tùy chọn thông báo/Email Digest đã kết nối API thật.",
   "profile": {
     "avatarTitle": "Ảnh đại diện",
     "avatarHint": "Định dạng JPG, PNG, WebP ≤ 2MB · Tự động loại bỏ siêu dữ liệu EXIF khi tải lên.",

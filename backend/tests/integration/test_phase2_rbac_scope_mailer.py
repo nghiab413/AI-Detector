@@ -164,7 +164,8 @@ async def test_live_require_dependency_idor_404_guest_403_and_me_memberships(
             "argon2_parallelism": 1,
         }
     )
-    redis_client = create_redis_client(cfg, db=1)
+    redis_client = create_redis_client(cfg, db=10)
+    await redis_client.flushdb()
     factory = async_sessionmaker(phase2_engine, expire_on_commit=False)
     app = create_app(cfg, redis_client=redis_client, db_session_factory=factory)
 
@@ -265,6 +266,7 @@ async def test_live_require_dependency_idor_404_guest_403_and_me_memberships(
             assert me_body["memberships"][0]["role"] == "reviewer"
             assert me_body["memberships"][0]["is_owner"] is True
     finally:
+        await redis_client.flushdb()
         await redis_client.aclose()
 
 
